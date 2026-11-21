@@ -53,6 +53,28 @@ setblock 41 79 16 lava
 setblock 39 80 16 infestusfrontier:boiler_chamber[facing=east]
 setblock 40 80 15 infestusfrontier:generating_chamber[facing=south]
 setblock 40 80 13 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"3. ELECTRIC BODY"','"Add Generator"','"Open heart: Charge"','"Cells carry power"']}}
+# Growing one body: left to right each stage grafts one more chamber onto the same kind of heart.
+fill 27 79 6 45 79 8 infestusfrontier:living_substrate[stage=mature]
+setblock 28 80 7 infestusfrontier:thermal_heart
+setblock 32 80 7 infestusfrontier:thermal_heart
+setblock 33 80 7 infestusfrontier:heat_collector[facing=west]
+setblock 33 79 7 lava
+setblock 36 80 7 infestusfrontier:thermal_heart
+setblock 37 80 7 infestusfrontier:heat_collector[facing=west]
+setblock 37 79 7 lava
+setblock 35 80 7 infestusfrontier:boiler_chamber[facing=east]
+setblock 40 80 7 infestusfrontier:thermal_heart{power:{heat:0,water:16000,steam:0,charge:0,cycles:0},items:[{},{},{},{}],discharge:0b}
+setblock 41 80 7 infestusfrontier:heat_collector[facing=west]
+setblock 41 79 7 lava
+setblock 39 80 7 infestusfrontier:boiler_chamber[facing=east]
+setblock 40 80 6 infestusfrontier:generating_chamber[facing=south]
+setblock 44 80 7 infestusfrontier:thermal_heart{power:{heat:0,water:16000,steam:0,charge:0,cycles:0},items:[{},{},{},{}],discharge:0b}
+setblock 45 80 7 infestusfrontier:heat_collector[facing=west]
+setblock 45 79 7 lava
+setblock 43 80 7 infestusfrontier:boiler_chamber[facing=east]
+setblock 44 80 6 infestusfrontier:generating_chamber[facing=south]
+setblock 44 80 8 infestusfrontier:pressure_outlet[facing=north]
+setblock 30 80 9 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"GROWING ONE BODY"','"Heart alone, then"','"each chamber grafts"','"and reshapes it"']}}
 setblock 35 80 9 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"ONE LIVING BODY"','"Parts face the core"','"Remove a chamber"','"to stop that stage"']}}
 setblock 22 80 23 infestusfrontier:vigil_nest{tank:{stored:16000,capacity:16000},mask:16,paid:0,enabled:0b,egg:1b}
 setblock 21 80 23 infestusfrontier:vigil_feeder

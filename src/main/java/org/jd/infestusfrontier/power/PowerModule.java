@@ -61,10 +61,12 @@ public final class PowerModule {
     public static final DeferredBlock<ThermalHeartBlock> HEART = core("thermal_heart");
     public static final DeferredBlock<ThermalHeartBlock> RECEIVER = core("thermal_receiver");
     public static final DeferredBlock<ThermalHeartBlock> DRIVER = core("steam_driver");
-    public static final DeferredBlock<PowerPartBlock> COLLECTOR = part("heat_collector");
-    public static final DeferredBlock<PowerPartBlock> BOILER = part("boiler_chamber");
-    public static final DeferredBlock<PowerPartBlock> GENERATOR = part("generating_chamber");
-    public static final DeferredBlock<PowerPartBlock> OUTLET = part("pressure_outlet");
+    public static final DeferredBlock<PowerPartBlock> COLLECTOR =
+            part("heat_collector", PowerPartBlock.COLLECTOR_BOXES);
+    public static final DeferredBlock<PowerPartBlock> BOILER = part("boiler_chamber", PowerPartBlock.BOILER_BOXES);
+    public static final DeferredBlock<PowerPartBlock> GENERATOR =
+            part("generating_chamber", PowerPartBlock.GENERATOR_BOXES);
+    public static final DeferredBlock<PowerPartBlock> OUTLET = part("pressure_outlet", PowerPartBlock.OUTLET_BOXES);
     public static final DeferredItem<Item> HEAT_CAPSULE =
             ITEMS.registerSimpleItem("heat_capsule", new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> HOT_CAPSULE =
@@ -109,8 +111,8 @@ public final class PowerModule {
         return block;
     }
 
-    private static DeferredBlock<PowerPartBlock> part(String name) {
-        var block = BLOCKS.register(name, () -> new PowerPartBlock(properties()));
+    private static DeferredBlock<PowerPartBlock> part(String name, double[][] boxes) {
+        var block = BLOCKS.register(name, () -> new PowerPartBlock(properties(), boxes));
         ITEMS.registerSimpleBlockItem(block);
         return block;
     }

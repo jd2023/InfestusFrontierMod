@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jd.infestusfrontier.foundation.FacingShapes;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jetbrains.annotations.Nullable;
 

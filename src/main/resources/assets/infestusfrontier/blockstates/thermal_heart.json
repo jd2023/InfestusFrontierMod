@@ -1,7 +1,68 @@
 {
-  "variants": {
-    "": {
-      "model": "infestusfrontier:block/thermal_heart"
+  "multipart": [
+    {
+      "when": {
+        "working": "false"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/thermal_heart"
+      }
+    },
+    {
+      "when": {
+        "working": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/thermal_heart_working"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/power_graft_north"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/power_graft_east"
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/power_graft_south"
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/power_graft_west"
+      }
+    },
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/power_graft_up"
+      }
+    },
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/power_graft_down"
+      }
     }
-  }
+  ]
 }

@@ -16,6 +16,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jd.infestusfrontier.core.foundation.Biomass;
@@ -248,8 +249,16 @@ final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, Bi
         return true;
     }
 
+    /** Mirrors a seeded egg that has not woken into the block state, so every client sees it in the bowl. */
+    private void show(Level level) {
+        BlockState shown = getBlockState().setValue(VigilNestBlock.EGG, unreadable.isEmpty() && egg() && !enabled());
+        if (shown != getBlockState()) level.setBlock(worldPosition, shown, Block.UPDATE_CLIENTS);
+    }
+
     static void tick(Level level, BlockPos pos, BlockState state, VigilNestBlockEntity nest) {
-        if (!(level instanceof ServerLevel server) || nest.unreadable.isPresent() || !nest.enabled()) return;
+        if (!(level instanceof ServerLevel server)) return;
+        nest.show(level);
+        if (nest.unreadable.isPresent() || !nest.enabled()) return;
         Entity creature = nest.contents.keeper().map(server::getEntity).orElse(null);
         if (!(creature instanceof VigilKeeper keeper) || !keeper.isAlive() || !keeper.belongsTo(pos)) {
             if (nest.grace > 0 && creature == null) {

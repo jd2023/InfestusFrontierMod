@@ -11,6 +11,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
@@ -28,7 +29,16 @@ public final class NetherPowerDemoTests {
     private static final BlockPos STEAM = new BlockPos(31, 80, 16);
     private static final BlockPos ELECTRIC = new BlockPos(40, 80, 16);
 
-    @GameTest(template = "empty", batch = "nether_power_demo", timeoutTicks = 260)
+    /** Ticks the workshop needs once its chunks tick: a jaw's cut, the stop with one stage missing and the restart. */
+    private static final int WORK_TICKS = 260;
+    /**
+     * Ticks allowed for the forced Nether chunks to start ticking. Their block entities tick only once the chunks are
+     * entity-ticking, which the chunk system reaches on wall-clock time while the GameTest server ticks unpaced: under
+     * the full suite that took about 200 ticks.
+     */
+    private static final int CHUNK_TICKS = 400;
+
+    @GameTest(template = "empty", batch = "nether_power_demo", timeoutTicks = WORK_TICKS + CHUNK_TICKS)
     public static void playableDemoProducesOnlyWithItsConnectedMultiblockParts(GameTestHelper h) throws Exception {
         try (var in = NetherPowerDemoTests.class.getResourceAsStream("/captures/demo.json")) {
             h.assertTrue(in != null, "playable demo exists");
@@ -69,6 +79,13 @@ public final class NetherPowerDemoTests {
         }
         int[] before = new int[3];
         h.startSequence()
+                .thenWaitUntil(() -> {
+                    for (int x = 1; x <= 2; x++)
+                        for (int z = 0; z <= 1; z++)
+                            h.assertTrue(
+                                    nether.isPositionEntityTicking(new ChunkPos(x, z).getWorldPosition()),
+                                    "workshop chunks tick");
+                })
                 .thenWaitUntil(() -> {
                     h.assertTrue(heat.store().heat() > 0, "two-block heat body produces");
                     h.assertTrue(steam.store().water() < 16000, "boiler uses water");

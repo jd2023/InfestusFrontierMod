@@ -2,6 +2,7 @@ package org.jd.infestusfrontier.vigil;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -11,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -18,31 +20,69 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jd.infestusfrontier.foundation.FacingShapes;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
 import org.jetbrains.annotations.Nullable;
 
-/** A supplied nest and its fixed territory. Breaking releases tickets; unloading does not. */
+/**
+ * A supplied nest and its fixed territory. Breaking releases tickets; unloading does not. The block state shows the
+ * nest: {@link #EGG} while a seeded egg waits to wake, and a feeding duct on each side a Feeder joins
+ * (FeedingDucts).
+ */
 public final class VigilNestBlock extends BaseEntityBlock {
     private static final MapCodec<VigilNestBlock> CODEC = simpleCodec(VigilNestBlock::new);
+    public static final BooleanProperty EGG = BooleanProperty.create("egg");
 
-    /** The model's boxes as {x1, y1, z1, x2, y2, z2}: the bone rim and soft nesting bed. */
-    static final double[][] BOXES = {{1, 0, 1, 15, 3, 15}, {3, 3, 3, 13, 8, 13}};
+    /** The model's boxes as {x1, y1, z1, x2, y2, z2}: root foot, bowl and lip, four ribs and their tips. */
+    static final double[][] BOXES = {
+        {1, 0, 1, 15, 2, 15},
+        {2, 2, 2, 14, 7, 14},
+        {1.5, 2, 1.5, 3, 9, 3},
+        {13, 2, 1.5, 14.5, 9, 3},
+        {1.5, 2, 13, 3, 9, 14.5},
+        {13, 2, 13, 14.5, 9, 14.5},
+        {2.5, 9, 2.5, 4, 12, 4},
+        {12, 9, 2.5, 13.5, 12, 4},
+        {2.5, 9, 12, 4, 12, 13.5},
+        {12, 9, 12, 13.5, 12, 13.5}
+    };
 
-    private static final VoxelShape SHAPE = shape();
+    /** The waiting egg, standing in the bowl. */
+    static final double[][] EGG_BOXES = {{5.5, 5, 5.5, 10.5, 11, 10.5}};
+
+    private static final VoxelShape[] EMPTY_SHAPES =
+            FeedingDucts.shapes(FacingShapes.of(BOXES).get(Direction.NORTH));
+    private static final VoxelShape[] EGG_SHAPES = FeedingDucts.shapes(Shapes.or(
+            FacingShapes.of(BOXES).get(Direction.NORTH),
+            FacingShapes.of(EGG_BOXES).get(Direction.NORTH)));
 
     VigilNestBlock(Properties properties) {
         super(properties);
+        registerDefaultState(FeedingDucts.unjoined(stateDefinition.any()).setValue(EGG, false));
     }
 
-    private static VoxelShape shape() {
-        VoxelShape shape = Shapes.empty();
-        for (double[] box : BOXES) shape = Shapes.or(shape, Block.box(box[0], box[1], box[2], box[3], box[4], box[5]));
-        return shape.optimize();
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(EGG);
+        FeedingDucts.JOINED.values().forEach(builder::add);
+    }
+
+    @Override
+    protected BlockState updateShape(
+            BlockState state,
+            Direction side,
+            BlockState neighbour,
+            LevelAccessor level,
+            BlockPos pos,
+            BlockPos neighbourPos) {
+        return FeedingDucts.updated(state, side, neighbour, VigilModule.FEEDER.get());
     }
 
     @Override
@@ -57,13 +97,16 @@ public final class VigilNestBlock extends BaseEntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        return (state.getValue(EGG) ? EGG_SHAPES : EMPTY_SHAPES)[FeedingDucts.mask(state)];
     }
 
-    /** Placed by hand on a foundation. */
+    /** Placed by hand on a foundation, joined to the Feeders already beside it. */
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        return Organs.hasFoundation(context.getLevel(), context.getClickedPos()) ? defaultBlockState() : null;
+        return Organs.hasFoundation(context.getLevel(), context.getClickedPos())
+                ? FeedingDucts.joined(
+                        defaultBlockState(), context.getLevel(), context.getClickedPos(), VigilModule.FEEDER.get())
+                : null;
     }
 
     /** The placer becomes the steward. */

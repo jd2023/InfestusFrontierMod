@@ -16,6 +16,7 @@
     "setblock 216 -60 12 infestusfrontier:thermal_heart",
     "setblock 217 -60 12 infestusfrontier:heat_collector[facing=west]",
     "setblock 217 -61 12 magma_block",
+    "setblock 216 -59 12 infestusfrontier:boiler_chamber[facing=down]",
     "setblock 214 -60 17 infestusfrontier:steam_driver{power:{heat:0,water:0,steam:0,charge:0,cycles:0},items:[{},{},{},{}],discharge:0b}",
     "setblock 212 -60 12 infestusfrontier:vascular_junction[west=intake,down=outlet]",
     "fill 212 -61 12 214 -61 12 infestusfrontier:fluid_vein[sealed=true]",
@@ -32,7 +33,9 @@
     "setblock 200 -61 20 infestusfrontier:living_substrate[stage=mature]",
     "setblock 200 -60 20 infestusfrontier:vigil_nest{tank:{stored:0,capacity:16000},mask:16,paid:0,enabled:1b,egg:1b,keeper:[I;711,222,333,444]}",
     "summon infestusfrontier:vigil_keeper 200.5 -57.5 20.5 {UUID:[I;711,222,333,444],VigilNest:54975581474756L,Health:30.0f,PersistenceRequired:1b}",
-    "setblock 200 -60 18 oak_sign[rotation=0]{is_waxed:1b,front_text:{messages:['\"VIGIL GROWTH\"','\"One egg + 8,000 BU\"','\"Rest keeps injuries\"','\"Starvation kills\"']}}"
+    "setblock 200 -60 18 oak_sign[rotation=0]{is_waxed:1b,front_text:{messages:['\"VIGIL GROWTH\"','\"One egg + 8,000 BU\"','\"Rest keeps injuries\"','\"Starvation kills\"']}}",
+    "setblock 206 -60 12 infestusfrontier:digestive_sac",
+    "setblock 206 -60 15 infestusfrontier:bio_furnace"
   ],
   "views": [
     {
@@ -207,6 +210,72 @@
       "pitch": 30,
       "book": "infestusfrontier:contact/vigil_nest",
       "page": 4
+    },
+    {
+      "name": "nest_family_front",
+      "x": 200.5,
+      "y": -57.8,
+      "z": 9,
+      "yaw": 0,
+      "pitch": 38
+    },
+    {
+      "name": "nest_family_back",
+      "x": 200.5,
+      "y": -57.8,
+      "z": 15.6,
+      "yaw": 180,
+      "pitch": 38
+    },
+    {
+      "name": "nest_family_side",
+      "x": 203.4,
+      "y": -57.8,
+      "z": 12.5,
+      "yaw": 90,
+      "pitch": 38
+    },
+    {
+      "name": "nest_family_top",
+      "x": 200.5,
+      "y": -55.2,
+      "z": 12.5,
+      "yaw": 0,
+      "pitch": 89
+    },
+    {
+      "name": "vigil_keeper_motion",
+      "x": 200.5,
+      "y": -57.6,
+      "z": 17.2,
+      "yaw": 180,
+      "pitch": -4,
+      "frames": 8,
+      "frameTicks": 5
+    },
+    {
+      "name": "power_receiver_side",
+      "x": 210.5,
+      "y": -57.5,
+      "z": 15.4,
+      "yaw": 180,
+      "pitch": 38
+    },
+    {
+      "name": "heart_up_graft",
+      "x": 218.6,
+      "y": -57.6,
+      "z": 14.6,
+      "yaw": 140,
+      "pitch": 30
+    },
+    {
+      "name": "compare_receiver_body",
+      "x": 207.5,
+      "y": -58.4,
+      "z": 18.2,
+      "yaw": 160,
+      "pitch": 32
     }
   ]
 }

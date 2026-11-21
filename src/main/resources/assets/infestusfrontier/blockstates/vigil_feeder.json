@@ -1,7 +1,41 @@
 {
-  "variants": {
-    "": {
-      "model": "infestusfrontier:block/vigil_feeder"
+  "multipart": [
+    {
+      "apply": {
+        "model": "infestusfrontier:block/vigil_feeder"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/feed_graft_north"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/feed_graft_east"
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/feed_graft_south"
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "infestusfrontier:block/feed_graft_west"
+      }
     }
-  }
+  ]
 }

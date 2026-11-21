@@ -8,7 +8,6 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -47,7 +46,8 @@ public final class VigilModule {
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, InfestusFrontier.MOD_ID);
     public static final DeferredBlock<VigilNestBlock> NEST =
             BLOCKS.register("vigil_nest", () -> new VigilNestBlock(properties()));
-    public static final DeferredBlock<Block> FEEDER = BLOCKS.register("vigil_feeder", () -> new Block(properties()));
+    public static final DeferredBlock<VigilFeederBlock> FEEDER =
+            BLOCKS.register("vigil_feeder", () -> new VigilFeederBlock(properties()));
     public static final DeferredItem<BlockItem> NEST_ITEM =
             ITEMS.registerSimpleBlockItem(NEST, new Item.Properties().stacksTo(1));
     public static final DeferredItem<BlockItem> FEEDER_ITEM = ITEMS.registerSimpleBlockItem(FEEDER);

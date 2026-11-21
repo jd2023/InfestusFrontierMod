@@ -190,9 +190,22 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
         heart.pulse(server);
     }
 
+    /** Mirrors whether the body works into the block state, so every client sees it (ThermalHeartBlock.WORKING). */
+    private void show(boolean working) {
+        if (level == null || !live()) return;
+        BlockState shown = getBlockState().setValue(ThermalHeartBlock.WORKING, working);
+        if (shown != getBlockState()) level.setBlock(worldPosition, shown, Block.UPDATE_CLIENTS);
+    }
+
+    /** A Steam Driver works while it holds the steam of one cut. */
+    private void showSteam() {
+        show(usable() && store.steam() >= CUT_STEAM);
+    }
+
     private void pulse(ServerLevel server) {
         if (!usable()) {
             stop = 1;
+            show(false);
             return;
         }
         PowerStore before = store;
@@ -218,10 +231,12 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
             else stop = store.steam() < PowerStore.GENERATOR_STEAM ? 7 : 8;
         }
         cells();
-        if (!store.equals(before)) {
+        boolean worked = !store.equals(before);
+        if (worked) {
             setChanged();
             steward.worked(server, PowerModule.HEART.getId());
         }
+        show(worked);
     }
 
     private void capsules() {
@@ -275,6 +290,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
         if (!simulate) {
             store = store.steam(Math.subtractExact(store.steam(), CUT_STEAM));
             setChanged();
+            showSteam();
         }
         return Outcome.done(CUT_STEAM);
     }
@@ -326,6 +342,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
                             ? store.water(Math.addExact(store.water(), amount))
                             : store.steam(Math.addExact(store.steam(), amount));
                     setChanged();
+                    if (driver()) showSteam();
                 }
                 return amount;
             }
@@ -345,6 +362,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
                             ? store.water(Math.subtractExact(store.water(), amount))
                             : store.steam(Math.subtractExact(store.steam(), amount));
                     setChanged();
+                    if (driver()) showSteam();
                 }
                 return new FluidStack(waterPort ? Fluids.WATER : PowerModule.STEAM.get(), amount);
             }

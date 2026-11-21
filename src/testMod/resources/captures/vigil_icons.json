@@ -1,0 +1,38 @@
+{
+  "commands": [
+    "forceload add 232 -2 252 10",
+    "fill 232 -60 -2 252 -54 10 air",
+    "fill 232 -61 -2 252 -61 10 grass_block",
+    "fill 238 -61 1 244 -61 5 infestusfrontier:living_substrate[stage=mature]",
+    "clear @s",
+    "item replace entity @s hotbar.0 with infestusfrontier:vigil_feeder",
+    "item replace entity @s hotbar.1 with infestusfrontier:vigil_egg",
+    "item replace entity @s hotbar.2 with infestusfrontier:heat_capsule",
+    "item replace entity @s hotbar.3 with infestusfrontier:hot_heat_capsule",
+    "item replace entity @s hotbar.4 with infestusfrontier:charge_cell",
+    "item replace entity @s hotbar.5 with infestusfrontier:charged_cell",
+    "item replace entity @s hotbar.6 with infestusfrontier:digestive_sac",
+    "item replace entity @s hotbar.7 with infestusfrontier:bio_furnace"
+  ],
+  "views": [
+    {
+      "name": "hotbar",
+      "x": 241.5,
+      "y": -60,
+      "z": 1.5,
+      "yaw": 0,
+      "pitch": 10,
+      "gui": true,
+      "icons": [
+        "infestusfrontier:vigil_feeder",
+        "infestusfrontier:vigil_egg",
+        "infestusfrontier:heat_capsule",
+        "infestusfrontier:hot_heat_capsule",
+        "infestusfrontier:charge_cell",
+        "infestusfrontier:charged_cell",
+        "infestusfrontier:digestive_sac",
+        "infestusfrontier:bio_furnace"
+      ]
+    }
+  ]
+}

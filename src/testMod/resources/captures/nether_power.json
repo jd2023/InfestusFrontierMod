@@ -2,7 +2,10 @@
   "commands": [
     "forceload add 220 22 228 29",
     "execute in minecraft:the_nether run forceload add 16 0 47 31",
-    "execute in minecraft:the_nether run function infestusfrontier_tests:nether_power_demo"
+    "execute in minecraft:the_nether run function infestusfrontier_tests:nether_power_demo",
+    "execute in minecraft:the_nether run fill 21 79 6 26 79 8 infestusfrontier:living_substrate[stage=mature]",
+    "execute in minecraft:the_nether run setblock 21 80 7 infestusfrontier:digestive_sac",
+    "execute in minecraft:the_nether run setblock 23 80 7 infestusfrontier:bio_furnace"
   ],
   "views": [
     {
@@ -118,6 +121,170 @@
       "z": 19,
       "yaw": -35,
       "pitch": 15
+    },
+    {
+      "name": "compare_references",
+      "dimension": "minecraft:the_nether",
+      "x": 24.5,
+      "y": 81.5,
+      "z": 11.6,
+      "yaw": 180,
+      "pitch": 32
+    },
+    {
+      "name": "stages_overview",
+      "dimension": "minecraft:the_nether",
+      "x": 46.2,
+      "y": 83.5,
+      "z": 10.6,
+      "yaw": 110,
+      "pitch": 32
+    },
+    {
+      "name": "stages_back",
+      "dimension": "minecraft:the_nether",
+      "x": 36.5,
+      "y": 83.5,
+      "z": 12.5,
+      "yaw": 180,
+      "pitch": 40
+    },
+    {
+      "name": "stage_0_front",
+      "dimension": "minecraft:the_nether",
+      "x": 28.5,
+      "y": 80.5,
+      "z": 10.8,
+      "yaw": 180,
+      "pitch": 30
+    },
+    {
+      "name": "stage_1_front",
+      "dimension": "minecraft:the_nether",
+      "x": 32.5,
+      "y": 80.5,
+      "z": 3.9,
+      "yaw": 0,
+      "pitch": 30
+    },
+    {
+      "name": "stage_2_front",
+      "dimension": "minecraft:the_nether",
+      "x": 36.5,
+      "y": 80.5,
+      "z": 3.9,
+      "yaw": 0,
+      "pitch": 30
+    },
+    {
+      "name": "stage_3_front",
+      "dimension": "minecraft:the_nether",
+      "x": 40.5,
+      "y": 80.5,
+      "z": 3.9,
+      "yaw": 0,
+      "pitch": 30
+    },
+    {
+      "name": "stage_4_front",
+      "dimension": "minecraft:the_nether",
+      "x": 44.5,
+      "y": 80.5,
+      "z": 3.9,
+      "yaw": 0,
+      "pitch": 30
+    },
+    {
+      "name": "stage_4_back",
+      "dimension": "minecraft:the_nether",
+      "x": 44.5,
+      "y": 80.5,
+      "z": 11.0,
+      "yaw": 180,
+      "pitch": 30
+    },
+    {
+      "name": "stage_4_east",
+      "dimension": "minecraft:the_nether",
+      "x": 46.6,
+      "y": 80.6,
+      "z": 9.8,
+      "yaw": 138,
+      "pitch": 32
+    },
+    {
+      "name": "stage_4_west",
+      "dimension": "minecraft:the_nether",
+      "x": 42.3,
+      "y": 80.6,
+      "z": 9.8,
+      "yaw": -136,
+      "pitch": 32
+    },
+    {
+      "name": "stage_4_top",
+      "dimension": "minecraft:the_nether",
+      "x": 44.5,
+      "y": 83.5,
+      "z": 7.5,
+      "yaw": 0,
+      "pitch": 89
+    },
+    {
+      "name": "steam_body_west",
+      "dimension": "minecraft:the_nether",
+      "x": 28.2,
+      "y": 80.6,
+      "z": 16.5,
+      "yaw": -90,
+      "pitch": 30
+    },
+    {
+      "name": "steam_body_east",
+      "dimension": "minecraft:the_nether",
+      "x": 34.8,
+      "y": 80.6,
+      "z": 16.5,
+      "yaw": 90,
+      "pitch": 30
+    },
+    {
+      "name": "steam_body_top",
+      "dimension": "minecraft:the_nether",
+      "x": 31.5,
+      "y": 84,
+      "z": 17,
+      "yaw": 0,
+      "pitch": 89
+    },
+    {
+      "name": "electric_body_side",
+      "dimension": "minecraft:the_nether",
+      "x": 37.6,
+      "y": 80.8,
+      "z": 13.4,
+      "yaw": -40,
+      "pitch": 32
+    },
+    {
+      "name": "working_steam_close",
+      "dimension": "minecraft:the_nether",
+      "x": 31.5,
+      "y": 80.6,
+      "z": 13.6,
+      "yaw": 0,
+      "pitch": 28,
+      "frames": 4,
+      "frameTicks": 6
+    },
+    {
+      "name": "steam_driver_working",
+      "dimension": "minecraft:the_nether",
+      "x": 33.4,
+      "y": 80.6,
+      "z": 23.2,
+      "yaw": 125,
+      "pitch": 32
     }
   ]
 }

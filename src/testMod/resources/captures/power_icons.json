@@ -1,0 +1,38 @@
+{
+  "commands": [
+    "forceload add 232 -2 252 10",
+    "fill 232 -60 -2 252 -54 10 air",
+    "fill 232 -61 -2 252 -61 10 grass_block",
+    "fill 238 -61 1 244 -61 5 infestusfrontier:living_substrate[stage=mature]",
+    "clear @s",
+    "item replace entity @s hotbar.0 with infestusfrontier:thermal_heart",
+    "item replace entity @s hotbar.1 with infestusfrontier:thermal_receiver",
+    "item replace entity @s hotbar.2 with infestusfrontier:steam_driver",
+    "item replace entity @s hotbar.3 with infestusfrontier:heat_collector",
+    "item replace entity @s hotbar.4 with infestusfrontier:boiler_chamber",
+    "item replace entity @s hotbar.5 with infestusfrontier:generating_chamber",
+    "item replace entity @s hotbar.6 with infestusfrontier:pressure_outlet",
+    "item replace entity @s hotbar.7 with infestusfrontier:vigil_nest"
+  ],
+  "views": [
+    {
+      "name": "hotbar",
+      "x": 241.5,
+      "y": -60,
+      "z": 1.5,
+      "yaw": 0,
+      "pitch": 10,
+      "gui": true,
+      "icons": [
+        "infestusfrontier:thermal_heart",
+        "infestusfrontier:thermal_receiver",
+        "infestusfrontier:steam_driver",
+        "infestusfrontier:heat_collector",
+        "infestusfrontier:boiler_chamber",
+        "infestusfrontier:generating_chamber",
+        "infestusfrontier:pressure_outlet",
+        "infestusfrontier:vigil_nest"
+      ]
+    }
+  ]
+}
