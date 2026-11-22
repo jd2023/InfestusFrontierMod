@@ -233,11 +233,11 @@
     {
       "name": "steam_body_west",
       "dimension": "minecraft:the_nether",
-      "x": 28.2,
-      "y": 80.6,
+      "x": 27.5,
+      "y": 83.2,
       "z": 16.5,
       "yaw": -90,
-      "pitch": 30
+      "pitch": 48
     },
     {
       "name": "steam_body_east",
@@ -285,6 +285,97 @@
       "z": 23.2,
       "yaw": 125,
       "pitch": 32
+    },
+    {
+      "name": "wellspring_feeds_boiler",
+      "dimension": "minecraft:the_nether",
+      "x": 26.6,
+      "y": 81.8,
+      "z": 13.8,
+      "yaw": -45,
+      "pitch": 32
+    },
+    {
+      "name": "wellspring_back",
+      "dimension": "minecraft:the_nether",
+      "x": 25.6,
+      "y": 82.2,
+      "z": 19.6,
+      "yaw": -140,
+      "pitch": 34
+    },
+    {
+      "name": "wellspring_screen",
+      "dimension": "minecraft:the_nether",
+      "x": 27.5,
+      "y": 80,
+      "z": 13.5,
+      "yaw": 0,
+      "pitch": 25,
+      "use": [
+        27,
+        80,
+        16
+      ]
+    },
+    {
+      "name": "outpost_nest_front",
+      "dimension": "minecraft:the_nether",
+      "x": 22.5,
+      "y": 80.6,
+      "z": 20.9,
+      "yaw": 0,
+      "pitch": 24
+    },
+    {
+      "name": "outpost_nest_back",
+      "dimension": "minecraft:the_nether",
+      "x": 22.5,
+      "y": 80.6,
+      "z": 25.2,
+      "yaw": 180,
+      "pitch": 24
+    },
+    {
+      "name": "outpost_nest_side",
+      "dimension": "minecraft:the_nether",
+      "x": 25.6,
+      "y": 80.9,
+      "z": 23.5,
+      "yaw": 90,
+      "pitch": 26
+    },
+    {
+      "name": "outpost_nest_elevated",
+      "dimension": "minecraft:the_nether",
+      "x": 24.4,
+      "y": 82.4,
+      "z": 21.2,
+      "yaw": 49,
+      "pitch": 46
+    },
+    {
+      "name": "freight_home_gullet",
+      "dimension": "minecraft:overworld",
+      "x": 229.6,
+      "y": -57.6,
+      "z": 28.4,
+      "yaw": -140,
+      "pitch": 36
+    },
+    {
+      "name": "freight_home_screen",
+      "dimension": "minecraft:overworld",
+      "x": 232.5,
+      "y": -60,
+      "z": 28.2,
+      "yaw": 180,
+      "pitch": 25,
+      "use": [
+        232,
+        -60,
+        25
+      ]
     }
   ]
 }

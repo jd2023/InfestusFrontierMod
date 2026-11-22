@@ -1,0 +1,11 @@
+{
+  "type": "infestusfrontier:dna_sample",
+  "species": "minecraft:enderman",
+  "sample": {
+    "id": "infestusfrontier:enderman_dna_sample",
+    "count": 1
+  },
+  "points": 10,
+  "biomass": 150,
+  "ticks": 200
+}

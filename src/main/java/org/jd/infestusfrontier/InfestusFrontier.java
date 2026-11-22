@@ -40,6 +40,7 @@ public final class InfestusFrontier {
         DiscoveryModule.register(modBus);
         org.jd.infestusfrontier.vigil.VigilModule.register(modBus);
         org.jd.infestusfrontier.power.PowerModule.register(modBus);
+        org.jd.infestusfrontier.freight.FreightModule.register(modBus);
         GuidePages.register(modBus);
     }
 }

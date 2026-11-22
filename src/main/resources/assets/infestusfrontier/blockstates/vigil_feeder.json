@@ -10,7 +10,7 @@
         "north": "true"
       },
       "apply": {
-        "model": "infestusfrontier:block/feed_graft_north"
+        "model": "infestusfrontier:block/feeder_neck_north"
       }
     },
     {
@@ -18,7 +18,7 @@
         "east": "true"
       },
       "apply": {
-        "model": "infestusfrontier:block/feed_graft_east"
+        "model": "infestusfrontier:block/feeder_neck_east"
       }
     },
     {
@@ -26,7 +26,7 @@
         "south": "true"
       },
       "apply": {
-        "model": "infestusfrontier:block/feed_graft_south"
+        "model": "infestusfrontier:block/feeder_neck_south"
       }
     },
     {
@@ -34,7 +34,7 @@
         "west": "true"
       },
       "apply": {
-        "model": "infestusfrontier:block/feed_graft_west"
+        "model": "infestusfrontier:block/feeder_neck_west"
       }
     }
   ]

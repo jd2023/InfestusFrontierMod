@@ -3,14 +3,13 @@
 Read this top to bottom. That is the order of work. Each phase finishes before
 the next one starts, and inside a phase the rows are in build order.
 
-Proposed next batch, following the owner's water and DNA requirements:
-finish the Power and Vigil visuals, then deliver
-Overworld-to-Nether water freight using expensive Enderman-derived logistics.
-This brings the first fluid route of LINK-2 forward into Phase 4, before NETHER-1;
-it does not require the later End-built player gate. Water is carried in containers
-through an ordinary portal while establishing the first outpost. Local Nether
-biomass production follows this supply route. The BASE-6 Survival checkpoint
-remains unfinished; aura districts remain undecided.
+Following the owner's water and DNA requirements, the first fluid route of LINK-2
+is built in Phase 4, before NETHER-1: Overworld-to-Nether water freight through
+expensive Enderman-derived Rift bodies (Ktask #139, docs/design/WATER_FREIGHT.md).
+It does not require the later End-built player gate. Water is carried in
+containers through an ordinary portal while establishing the first outpost.
+Local Nether biomass production follows this supply route. The BASE-6 Survival
+checkpoint remains unfinished; aura districts remain undecided.
 
 Every milestone is one thing the player can do that they could not do before.
 It is small enough to plan, build and test by itself. Designs, blocks and
@@ -107,13 +106,13 @@ supply base can work while the player is elsewhere. It is a separate, supplied
 service with a bounded area; miners and transport never load chunks themselves.
 Task 90 delivers the approved nest-and-creature service and Nether power
 plant. The guide owns its current costs, limits and operation. Energy capsules
-travel through ordinary portals first; automated water freight is the next planned supply connection.
+travel through ordinary portals; water freight supplies Nether storage and boilers from the Overworld.
 Aura districts remain undecided. The owner brought this power and loading work
 forward; local Nether food and heat-proof materials remain later work.
 Steam now upgrades the existing jaw. The complete heavy-mining route in MINE-5
 and the first electrical consumer in POWER-1 remain unfinished.
 
-Design gap: renewable local food, heat-proof materials and later exports still need design before NETHER-1. Water comes from the Overworld; Nether farming must not create a replacement water source. The first LINK-2 route needs a reviewed design for its multiblocks, costly Enderman-derived recipe and bounded transfers. Nether heat and power are the first implemented exports.
+Design gap: renewable local food, heat-proof materials and later exports still need design before NETHER-1. Water comes from the Overworld through the first LINK-2 route; Nether farming must not create a replacement water source. Nether heat and power are the first implemented exports.
 
 | Step | ID | Player can | Done when | Needs | Status |
 |---|---|---|---|---|---|
@@ -163,7 +162,7 @@ Three bases become one colony when players and goods move between them. LINK-2 s
 | Step | ID | Player can | Done when | Needs | Status |
 |---|---|---|---|---|---|
 | 47 | LINK-1 | Travel between two bases through a built gate | A player steps in at one base and arrives safely at the other | END-2 | none |
-| 48 | LINK-2 | Ship water from the Overworld to the Nether, then extend freight to other items and fluids | Expensive multiblock endpoints require an Enderman-derived genetic construct; a batch sent while the far base is unloaded arrives once, whole, when it loads | GENE-2, LINK-4 | planned |
+| 48 | LINK-2 | Ship water from the Overworld to the Nether, then extend freight to other items and fluids | Expensive multiblock endpoints require an Enderman-derived genetic construct; a batch sent while the far base is unloaded arrives once, whole, when it loads. The water route is built; other items and fluids remain | GENE-2, LINK-4 | planned |
 | 49 | LINK-3 | See what is stored at every base from one place | The view shows local stock and stock in transit separately | LINK-2 | none |
 | 50 | LINK-5 | Recall lost armor to a base | An armor piece dropped on death returns to its nest | END-3 | none |
 | 51 | LINK-6 | Make one product that needs all three bases | The product is made with one input from each dimension, shipped by LINK-2 | LINK-2, NETHER-6, END-4 | none |

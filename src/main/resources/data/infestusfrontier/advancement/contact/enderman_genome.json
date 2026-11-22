@@ -1,0 +1,23 @@
+{
+  "parent": "infestusfrontier:contact/dna_sample",
+  "display": {
+    "icon": {
+      "id": "infestusfrontier:enderman_dna_sample"
+    },
+    "title": {
+      "translate": "advancement.infestusfrontier.contact.enderman_genome.title"
+    },
+    "description": {
+      "translate": "advancement.infestusfrontier.contact.enderman_genome.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "completed": {
+      "trigger": "infestusfrontier:genome_completed",
+      "conditions": {
+        "species": "minecraft:enderman"
+      }
+    }
+  }
+}

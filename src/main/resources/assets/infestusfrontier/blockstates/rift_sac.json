@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "infestusfrontier:block/rift_sac"
+    },
+    "facing=east": {
+      "model": "infestusfrontier:block/rift_sac",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "infestusfrontier:block/rift_sac",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "infestusfrontier:block/rift_sac",
+      "y": 270
+    }
+  }
+}

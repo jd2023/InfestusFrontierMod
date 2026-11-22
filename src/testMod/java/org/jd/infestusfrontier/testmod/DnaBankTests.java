@@ -627,7 +627,13 @@ public final class DnaBankTests {
         h.assertValueEqual(pig.points(), PIG_POINTS, "ten points a sample");
         h.assertValueEqual(pig.biomass(), Biomass.of(PIG_BIOMASS), "for 100 BU");
         h.assertValueEqual(pig.ticks(), PIG_TICKS, "in five seconds");
-        h.assertValueEqual(DnaSampleRecipe.all(h.getLevel()).size(), 1, "pig DNA is the only DNA so far");
+        h.assertValueEqual(
+                DnaSampleRecipe.all(h.getLevel()).stream()
+                        .map(recipe -> recipe.value().species().toString())
+                        .sorted()
+                        .toList(),
+                List.of("minecraft:enderman", "minecraft:pig"),
+                "pig DNA and the Enderman DNA of water freight");
         var advancements = h.getLevel().getServer().getAdvancements();
         for (String path : List.of(
                 "acquired/sampling_needle",

@@ -151,5 +151,5 @@ These are intended directions. Each needs a reviewed design under [design/](desi
 
 - **Multiblock organs.** The original core keeps identity, history, branch and contents. Parts are real placed blocks that store only their role and their core. Only the core ticks. All ports share the core's reservations and work budget. A missing or unloaded part pauses the body; it is never dismantled automatically. Rebuilding never resets or duplicates the core.
 - **Unattended cross-dimension supply.** Connections may depend on the explicit paid chunk-loading service. Unloaded systems still pause without offline work or catch-up.
-- **Freight between sites.** A reserved batch with one accounted owner that waits locally until both ends are loaded. This is a different model from the passive vein network. Each base runs on local production and does not need another base loaded.
+- **Freight between sites.** A reserved batch with one accounted owner that waits locally until both ends are loaded. This is a different model from the passive vein network. Each base runs on local production and does not need another base loaded. The first route, water from the Overworld to the Nether, is built to [design/WATER_FREIGHT.md](design/WATER_FREIGHT.md).
 - **Ownership.** The steward decides credit only. There is no access or team model yet; do not assume one.

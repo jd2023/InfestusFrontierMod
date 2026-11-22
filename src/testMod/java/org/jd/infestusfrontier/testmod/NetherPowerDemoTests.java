@@ -19,7 +19,10 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jd.infestusfrontier.power.PowerModule;
 
-/** The exact workshop installed by demo.sh must produce from assembled parts, starting with empty energy stores. */
+/**
+ * The exact workshop installed by demo.sh must produce from assembled parts, starting with empty energy stores. Its
+ * steam boiler starts dry: its only water is what the Overworld Gullet sends to the Nether Wellspring.
+ */
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
 public final class NetherPowerDemoTests {
@@ -37,8 +40,13 @@ public final class NetherPowerDemoTests {
      * the full suite that took about 200 ticks.
      */
     private static final int CHUNK_TICKS = 400;
+    /** Ticks for the Overworld Gullet to fill from its pool and deliver its first batch to the Nether Wellspring. */
+    private static final int FREIGHT_TICKS = 400;
 
-    @GameTest(template = "empty", batch = "nether_power_demo", timeoutTicks = WORK_TICKS + CHUNK_TICKS)
+    private static final BlockPos WELLSPRING = new BlockPos(27, 80, 16);
+    private static final BlockPos GULLET = new BlockPos(232, -60, 25);
+
+    @GameTest(template = "empty", batch = "nether_power_demo", timeoutTicks = WORK_TICKS + CHUNK_TICKS + FREIGHT_TICKS)
     public static void playableDemoProducesOnlyWithItsConnectedMultiblockParts(GameTestHelper h) throws Exception {
         try (var in = NetherPowerDemoTests.class.getResourceAsStream("/captures/demo.json")) {
             h.assertTrue(in != null, "playable demo exists");
@@ -77,6 +85,9 @@ public final class NetherPowerDemoTests {
             h.assertValueEqual(core.store().steam(), 0, "no prefilled steam");
             h.assertValueEqual(core.store().charge(), 0, "no prefilled electricity");
         }
+        h.assertValueEqual(steam.store().water(), 0, "the steam boiler starts dry");
+        h.assertValueEqual(FreightRig.water(nether, WELLSPRING), 0, "the Wellspring starts empty");
+        h.assertValueEqual(FreightRig.water(h.getLevel(), GULLET), 0, "the Gullet starts empty");
         int[] before = new int[3];
         h.startSequence()
                 .thenWaitUntil(() -> {
@@ -86,9 +97,11 @@ public final class NetherPowerDemoTests {
                                     nether.isPositionEntityTicking(new ChunkPos(x, z).getWorldPosition()),
                                     "workshop chunks tick");
                 })
+                .thenWaitUntil(
+                        () -> h.assertTrue(h.getLevel().isPositionEntityTicking(GULLET), "the Overworld Gullet ticks"))
                 .thenWaitUntil(() -> {
                     h.assertTrue(heat.store().heat() > 0, "two-block heat body produces");
-                    h.assertTrue(steam.store().water() < 16000, "boiler uses water");
+                    h.assertTrue(steam.store().cycles() > 0, "boiler boils imported water");
                     h.assertTrue(electric.store().charge() > 0, "added generator produces electricity");
                     var bed = nether.getBlockEntity(new BlockPos(30, 80, 22));
                     h.assertTrue(bed != null, "mining output exists");
@@ -100,8 +113,17 @@ public final class NetherPowerDemoTests {
                     h.assertTrue(diamond, "real steam route lets existing jaw harvest diamond into Work Bed");
                 })
                 .thenExecute(() -> {
+                    for (BlockPos cell : BlockPos.betweenClosed(17, 80, 1, 46, 88, 30))
+                        h.assertFalse(
+                                nether.getFluidState(cell).is(net.minecraft.tags.FluidTags.WATER),
+                                "no water block stands in the workshop: " + cell);
+                    h.assertTrue(
+                            FreightRig.accounted(h.getLevel(), GULLET) > 0
+                                    || FreightRig.water(nether, WELLSPRING) > 0
+                                    || steam.store().water() > 0,
+                            "the route keeps supplying the boiler");
                     before[0] = heat.store().heat();
-                    before[1] = steam.store().water();
+                    before[1] = steam.store().cycles();
                     before[2] = electric.store().charge();
                     nether.setBlockAndUpdate(
                             HEAT.east(),
@@ -115,7 +137,7 @@ public final class NetherPowerDemoTests {
                 .thenIdle(25)
                 .thenExecute(() -> {
                     h.assertValueEqual(heat.store().heat(), before[0], "collector facing away cannot heat core");
-                    h.assertValueEqual(steam.store().water(), before[1], "missing boiler cannot boil");
+                    h.assertValueEqual(steam.store().cycles(), before[1], "missing boiler cannot boil");
                     h.assertValueEqual(electric.store().charge(), before[2], "missing generator cannot generate");
                     nether.setBlockAndUpdate(
                             HEAT.east(),
@@ -138,7 +160,7 @@ public final class NetherPowerDemoTests {
                 })
                 .thenWaitUntil(() -> {
                     h.assertTrue(heat.store().heat() > before[0], "same heat body resumes");
-                    h.assertTrue(steam.store().water() < before[1], "same boiler body resumes");
+                    h.assertTrue(steam.store().cycles() > before[1], "same boiler body resumes");
                     h.assertTrue(electric.store().charge() > before[2], "same electrical body resumes");
                     for (PowerRig core : List.of(heat, steam, electric))
                         h.assertTrue(

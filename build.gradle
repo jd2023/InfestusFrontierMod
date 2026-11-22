@@ -275,7 +275,8 @@ def restartLog = layout.projectDirectory.file('runs/gametest-restart/logs/latest
 def resetGameTestRestart = tasks.register('resetGameTestRestart', Delete) {
     delete layout.projectDirectory.dir('runs/gametest-restart/world'),
             layout.projectDirectory.file('runs/gametest-restart/gallery-restart.properties'),
-            layout.projectDirectory.file('runs/gametest-restart/vigil-restart.properties')
+            layout.projectDirectory.file('runs/gametest-restart/vigil-restart.properties'),
+            layout.projectDirectory.file('runs/gametest-restart/freight-restart.properties')
 }
 def prepareGameTestRestart = tasks.register('prepareGameTestRestart', Copy) {
     dependsOn resetGameTestRestart

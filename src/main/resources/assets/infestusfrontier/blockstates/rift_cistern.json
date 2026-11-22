@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "infestusfrontier:block/rift_cistern"
+    },
+    "facing=east": {
+      "model": "infestusfrontier:block/rift_cistern",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "infestusfrontier:block/rift_cistern",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "infestusfrontier:block/rift_cistern",
+      "y": 270
+    }
+  }
+}

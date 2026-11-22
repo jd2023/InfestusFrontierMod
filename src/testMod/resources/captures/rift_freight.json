@@ -1,0 +1,348 @@
+{
+  "commands": [
+    "forceload add 400 0 440 31",
+    "fill 400 -60 0 440 -48 31 air",
+    "fill 400 -61 0 440 -61 31 grass_block",
+    "fill 402 -61 6 436 -61 26 infestusfrontier:living_substrate[stage=mature]",
+    "setblock 404 -60 10 infestusfrontier:rift_gullet",
+    "setblock 410 -60 10 infestusfrontier:rift_gullet",
+    "setblock 410 -60 9 infestusfrontier:rift_sac[facing=south]",
+    "setblock 416 -60 10 infestusfrontier:rift_gullet",
+    "setblock 416 -60 9 infestusfrontier:rift_sac[facing=south]",
+    "setblock 417 -60 10 infestusfrontier:rift_cistern[facing=west]",
+    "setblock 424 -60 10 infestusfrontier:rift_gullet",
+    "setblock 424 -60 9 infestusfrontier:rift_sac[facing=south]",
+    "setblock 425 -60 10 infestusfrontier:rift_cistern[facing=west]",
+    "setblock 423 -60 10 infestusfrontier:rift_cistern[facing=east]",
+    "setblock 432 -60 10 infestusfrontier:rift_gullet",
+    "setblock 432 -60 9 infestusfrontier:rift_sac[facing=south]",
+    "setblock 433 -60 10 infestusfrontier:rift_cistern[facing=west]",
+    "setblock 431 -60 10 infestusfrontier:rift_cistern[facing=east]",
+    "setblock 432 -60 11 infestusfrontier:rift_cistern[facing=north]",
+    "setblock 404 -60 14 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"GULLET CORE\"','\"alone: does\"','\"nothing\"','\"\"']}}",
+    "setblock 410 -60 14 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"+ RIFT SAC\"','\"still paused\"','\"needs a Cistern\"','\"\"']}}",
+    "setblock 416 -60 14 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"+ 1 CISTERN\"','\"working body\"','\"1000 mB a batch\"','\"\"']}}",
+    "setblock 424 -60 14 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"+ 2 CISTERNS\"','\"2000 mB\"','\"a batch\"','\"\"']}}",
+    "setblock 432 -60 14 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"+ 3 CISTERNS\"','\"3000 mB\"','\"a batch\"','\"\"']}}",
+    "setblock 412 -60 22 infestusfrontier:rift_gullet{water:6000,tank:{stored:3000,capacity:4000},batch:{amount:3000,ticks:120}}",
+    "setblock 412 -60 21 infestusfrontier:rift_sac[facing=south]",
+    "setblock 413 -60 22 infestusfrontier:rift_cistern[facing=west]",
+    "setblock 411 -60 22 infestusfrontier:rift_cistern[facing=east]",
+    "setblock 412 -60 23 infestusfrontier:rift_cistern[facing=north]",
+    "setblock 424 -60 22 infestusfrontier:rift_wellspring[working=true]{water:9000}",
+    "setblock 424 -60 21 infestusfrontier:rift_sac[facing=south]",
+    "setblock 425 -60 22 infestusfrontier:rift_cistern[facing=west]",
+    "setblock 423 -60 22 infestusfrontier:rift_cistern[facing=east]",
+    "setblock 424 -60 23 infestusfrontier:rift_cistern[facing=north]",
+    "setblock 412 -60 26 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"RIFT GULLET\"','\"batch on its\"','\"way (Overworld)\"','\"\"']}}",
+    "setblock 424 -60 26 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"RIFT WELLSPRING\"','\"holds water\"','\"(Nether end)\"','\"\"']}}",
+    "advancement grant @s through infestusfrontier:contact/water_freight",
+    "give @s infestusfrontier:rift_tether"
+  ],
+  "views": [
+    {
+      "name": "gullet_stage_0",
+      "x": 406.29999999999995,
+      "y": -57.9,
+      "z": 12.8,
+      "yaw": 135,
+      "pitch": 42
+    },
+    {
+      "name": "gullet_stage_1",
+      "x": 412.29999999999995,
+      "y": -57.9,
+      "z": 12.8,
+      "yaw": 135,
+      "pitch": 42
+    },
+    {
+      "name": "gullet_stage_2",
+      "x": 418.29999999999995,
+      "y": -57.9,
+      "z": 12.8,
+      "yaw": 135,
+      "pitch": 42
+    },
+    {
+      "name": "gullet_stage_3",
+      "x": 426.29999999999995,
+      "y": -57.9,
+      "z": 12.8,
+      "yaw": 135,
+      "pitch": 42
+    },
+    {
+      "name": "gullet_stage_4",
+      "x": 434.29999999999995,
+      "y": -57.9,
+      "z": 12.8,
+      "yaw": 135,
+      "pitch": 42
+    },
+    {
+      "name": "gullet_full_front",
+      "x": 432.5,
+      "y": -59.4,
+      "z": 13.9,
+      "yaw": 180,
+      "pitch": 22
+    },
+    {
+      "name": "gullet_full_back",
+      "x": 432.5,
+      "y": -59.4,
+      "z": 7.1,
+      "yaw": 0,
+      "pitch": 22
+    },
+    {
+      "name": "gullet_full_east",
+      "x": 435.6,
+      "y": -59.4,
+      "z": 10.5,
+      "yaw": 90,
+      "pitch": 22
+    },
+    {
+      "name": "gullet_full_west",
+      "x": 429.4,
+      "y": -59.4,
+      "z": 10.5,
+      "yaw": -90,
+      "pitch": 22
+    },
+    {
+      "name": "gullet_full_elevated",
+      "x": 434.6,
+      "y": -57.4,
+      "z": 12.6,
+      "yaw": 136,
+      "pitch": 46
+    },
+    {
+      "name": "gullet_full_top",
+      "x": 432.5,
+      "y": -56.4,
+      "z": 10.5,
+      "yaw": 0,
+      "pitch": 89
+    },
+    {
+      "name": "gullet_minimal_front",
+      "x": 416.5,
+      "y": -59.4,
+      "z": 13.6,
+      "yaw": 180,
+      "pitch": 22
+    },
+    {
+      "name": "gullet_minimal_side",
+      "x": 419.4,
+      "y": -59.4,
+      "z": 10.5,
+      "yaw": 90,
+      "pitch": 22
+    },
+    {
+      "name": "gullet_minimal_back",
+      "x": 416.5,
+      "y": -59.4,
+      "z": 7.4,
+      "yaw": 0,
+      "pitch": 22
+    },
+    {
+      "name": "gullet_minimal_elevated",
+      "x": 418.6,
+      "y": -57.6,
+      "z": 12.6,
+      "yaw": 136,
+      "pitch": 44
+    },
+    {
+      "name": "working_pair",
+      "x": 418.5,
+      "y": -55.4,
+      "z": 29.5,
+      "yaw": 180,
+      "pitch": 34
+    },
+    {
+      "name": "working_gullet_front",
+      "x": 412.5,
+      "y": -59.4,
+      "z": 25.6,
+      "yaw": 180,
+      "pitch": 20
+    },
+    {
+      "name": "working_gullet_back",
+      "x": 412.5,
+      "y": -59.4,
+      "z": 19.4,
+      "yaw": 0,
+      "pitch": 22
+    },
+    {
+      "name": "working_gullet_side",
+      "x": 415.4,
+      "y": -59.4,
+      "z": 22.5,
+      "yaw": 90,
+      "pitch": 22
+    },
+    {
+      "name": "working_gullet_elevated",
+      "x": 414.4,
+      "y": -57.4,
+      "z": 24.6,
+      "yaw": 136,
+      "pitch": 46
+    },
+    {
+      "name": "wellspring_front",
+      "x": 424.5,
+      "y": -59.4,
+      "z": 25.6,
+      "yaw": 180,
+      "pitch": 20
+    },
+    {
+      "name": "wellspring_back",
+      "x": 424.5,
+      "y": -59.4,
+      "z": 19.4,
+      "yaw": 0,
+      "pitch": 22
+    },
+    {
+      "name": "wellspring_side",
+      "x": 427.4,
+      "y": -59.4,
+      "z": 22.5,
+      "yaw": 90,
+      "pitch": 22
+    },
+    {
+      "name": "wellspring_elevated",
+      "x": 426.4,
+      "y": -57.4,
+      "z": 24.6,
+      "yaw": 136,
+      "pitch": 46
+    },
+    {
+      "name": "gullet_screen",
+      "x": 412.5,
+      "y": -60,
+      "z": 24.6,
+      "yaw": 180,
+      "pitch": 25,
+      "use": [
+        412,
+        -60,
+        22
+      ]
+    },
+    {
+      "name": "wellspring_screen",
+      "x": 424.5,
+      "y": -60,
+      "z": 24.6,
+      "yaw": 180,
+      "pitch": 25,
+      "use": [
+        424,
+        -60,
+        22
+      ]
+    },
+    {
+      "name": "gullet_incomplete_screen",
+      "x": 410.5,
+      "y": -60,
+      "z": 12.4,
+      "yaw": 180,
+      "pitch": 25,
+      "use": [
+        410,
+        -60,
+        10
+      ]
+    },
+    {
+      "name": "gullet_no_destination_screen",
+      "x": 416.5,
+      "y": -60,
+      "z": 12.4,
+      "yaw": 180,
+      "pitch": 25,
+      "use": [
+        416,
+        -60,
+        10
+      ]
+    },
+    {
+      "name": "freight_guide",
+      "x": 418.5,
+      "y": -60,
+      "z": 16,
+      "yaw": 180,
+      "pitch": 30,
+      "book": "infestusfrontier:contact/water_freight",
+      "page": 0
+    },
+    {
+      "name": "freight_guide_research",
+      "x": 418.5,
+      "y": -60,
+      "z": 16,
+      "yaw": 180,
+      "pitch": 30,
+      "book": "infestusfrontier:contact/water_freight",
+      "page": 1
+    },
+    {
+      "name": "freight_guide_recipes",
+      "x": 418.5,
+      "y": -60,
+      "z": 16,
+      "yaw": 180,
+      "pitch": 30,
+      "book": "infestusfrontier:contact/water_freight",
+      "page": 2
+    },
+    {
+      "name": "freight_guide_crafting",
+      "x": 418.5,
+      "y": -60,
+      "z": 16,
+      "yaw": 180,
+      "pitch": 30,
+      "book": "infestusfrontier:contact/water_freight",
+      "page": 3
+    },
+    {
+      "name": "freight_guide_route",
+      "x": 418.5,
+      "y": -60,
+      "z": 16,
+      "yaw": 180,
+      "pitch": 30,
+      "book": "infestusfrontier:contact/water_freight",
+      "page": 4
+    },
+    {
+      "name": "freight_guide_outpost",
+      "x": 418.5,
+      "y": -60,
+      "z": 16,
+      "yaw": 180,
+      "pitch": 30,
+      "book": "infestusfrontier:contact/water_freight",
+      "page": 5
+    }
+  ]
+}

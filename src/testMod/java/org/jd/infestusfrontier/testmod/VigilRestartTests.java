@@ -35,7 +35,7 @@ public final class VigilRestartTests {
     private static final BlockPos NETHER = new BlockPos(2584, 100, 2584);
     private static final String PHASE = "infestusfrontier.restart.phase";
 
-    private static NestRig build(ServerLevel level, BlockPos pos) {
+    static NestRig build(ServerLevel level, BlockPos pos) {
         ChunkPos chunk = new ChunkPos(pos);
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.getChunk(chunk.x + x, chunk.z + z);
         for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-3, -3, -3), pos.offset(7, 6, 3)))

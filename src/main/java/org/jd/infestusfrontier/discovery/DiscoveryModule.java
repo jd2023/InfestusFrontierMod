@@ -105,6 +105,20 @@ public final class DiscoveryModule {
                         output.accept(org.jd.infestusfrontier.power.PowerModule.HOT_CAPSULE.get());
                         output.accept(org.jd.infestusfrontier.power.PowerModule.CELL.get());
                         output.accept(org.jd.infestusfrontier.power.PowerModule.CHARGED_CELL.get());
+                        output.accept(org.jd.infestusfrontier.freight.FreightModule.GULLET
+                                .get()
+                                .asItem());
+                        output.accept(org.jd.infestusfrontier.freight.FreightModule.WELLSPRING
+                                .get()
+                                .asItem());
+                        output.accept(org.jd.infestusfrontier.freight.FreightModule.SAC
+                                .get()
+                                .asItem());
+                        output.accept(org.jd.infestusfrontier.freight.FreightModule.CISTERN
+                                .get()
+                                .asItem());
+                        output.accept(org.jd.infestusfrontier.freight.FreightModule.CONSTRUCT.get());
+                        output.accept(org.jd.infestusfrontier.freight.FreightModule.TETHER.get());
 
                         output.accept(MiningModule.WORK_BED_ITEM.get());
                         output.accept(MiningModule.COLLECTION_CILIA_ITEM.get());
@@ -112,6 +126,7 @@ public final class DiscoveryModule {
                         output.accept(MiningModule.STRUCTURE_GROWER_ITEM.get());
                         output.accept(GeneticsModule.SAMPLING_NEEDLE.get());
                         output.accept(GeneticsModule.PIG_DNA_SAMPLE.get());
+                        output.accept(GeneticsModule.ENDERMAN_DNA_SAMPLE.get());
                         output.accept(GeneticsModule.DNA_BANK_ITEM.get());
                         output.accept(MiningModule.STAIRS_CONSTRUCT.get());
                         output.accept(MiningModule.WIDER_SECTION_CONSTRUCT.get());

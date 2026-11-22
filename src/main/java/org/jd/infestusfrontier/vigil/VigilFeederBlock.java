@@ -11,23 +11,24 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jd.infestusfrontier.foundation.BodySections;
 import org.jd.infestusfrontier.foundation.FacingShapes;
 
-/** A feeding gland that widens its nest's territory; it grows a feeding duct towards each nest beside it. */
+/** A feeding gland that widens its nest's territory; it grows the body section back towards each nest beside it. */
 public final class VigilFeederBlock extends Block {
     private static final MapCodec<VigilFeederBlock> CODEC = simpleCodec(VigilFeederBlock::new);
 
-    /** The model's boxes as {x1, y1, z1, x2, y2, z2}: root foot, gland, its two ribs, crown and teat. */
+    /** The model's boxes as {x1, y1, z1, x2, y2, z2}: root foot, the gland's three tiers and its teat. */
     static final double[][] BOXES = {
-        {2, 0, 2, 14, 1.5, 14},
-        {3, 1.5, 3, 13, 10, 13},
-        {2.5, 1.5, 7, 13.5, 10.5, 10},
-        {4, 10, 4, 12, 12, 12},
-        {7, 12, 7, 9, 14, 9}
+        {2, 0, 2, 14, 2, 14},
+        {2, 2, 2, 14, 7, 14},
+        {3, 7, 3, 13, 10, 13},
+        {4.5, 10, 4.5, 11.5, 11.5, 11.5},
+        {7, 11.5, 7, 9, 13, 9}
     };
 
     private static final VoxelShape[] SHAPES =
-            FeedingDucts.shapes(FacingShapes.of(BOXES).get(Direction.NORTH));
+            BodySections.horizontalShapes(FacingShapes.of(BOXES).get(Direction.NORTH), BodySections.necksBySide());
 
     VigilFeederBlock(Properties properties) {
         super(properties);
@@ -63,6 +64,6 @@ public final class VigilFeederBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPES[FeedingDucts.mask(state)];
+        return SHAPES[BodySections.mask(state)];
     }
 }

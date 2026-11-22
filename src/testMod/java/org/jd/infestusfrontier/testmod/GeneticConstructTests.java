@@ -747,7 +747,8 @@ public final class GeneticConstructTests {
 
     /**
      * The Stairs and Wider Section recipes are data: each needs only the complete pig genome and Overworld materials,
-     * with no silverfish. The guide's entry renders both from recipe data, and the flags and milestones exist.
+     * with no silverfish. The guide's entry renders both from recipe data, and the flags and milestones exist. The
+     * third construct, water freight's Rift Construct, is checked by FreightDiscoveryTests.
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void constructRecipesAreDataAndTheGuideTeachesThem(GameTestHelper h) {
@@ -755,14 +756,19 @@ public final class GeneticConstructTests {
                 .map(holder -> holder.id())
                 .toList();
         h.assertValueEqual(
-                recipes, List.of(id("construct/stairs"), id("construct/wider_section")), "two construct recipes");
+                recipes,
+                List.of(id("construct/rift"), id("construct/stairs"), id("construct/wider_section")),
+                "three construct recipes");
+        var mining = GeneticConstructRecipe.all(h.getLevel()).stream()
+                .filter(holder -> !holder.id().equals(id("construct/rift")))
+                .toList();
         Set<Item> overworld = Set.of(
                 Items.PORKCHOP,
                 Items.COBBLESTONE_STAIRS,
                 Items.IRON_INGOT,
                 ProcessingModule.BONE_PLATE.get(),
                 ProcessingModule.MEMBRANE_SHEET.get());
-        for (var holder : GeneticConstructRecipe.all(h.getLevel())) {
+        for (var holder : mining) {
             GeneticConstructRecipe recipe = holder.value();
             h.assertValueEqual(recipe.genomes(), List.of(PIG), holder.id() + " needs the pig genome only");
             h.assertFalse(recipe.creatures().contains(EntityType.SILVERFISH), "no silverfish genome");
@@ -774,12 +780,10 @@ public final class GeneticConstructTests {
                     h.assertFalse(name.contains("silverfish") || name.contains("infested"), "no silverfish: " + name);
                 }
         }
-        GeneticConstructRecipe stairs =
-                GeneticConstructRecipe.all(h.getLevel()).get(0).value();
+        GeneticConstructRecipe stairs = mining.get(0).value();
         h.assertTrue(stairs.result().is(MiningModule.STAIRS_CONSTRUCT.get()), "the first is the Stairs Construct");
         h.assertValueEqual(stairs.biomass(), Biomass.of(STAIRS_BIOMASS), "for 250 BU");
-        GeneticConstructRecipe widerRecipe =
-                GeneticConstructRecipe.all(h.getLevel()).get(1).value();
+        GeneticConstructRecipe widerRecipe = mining.get(1).value();
         h.assertTrue(widerRecipe.result().is(MiningModule.WIDER_SECTION_CONSTRUCT.get()), "then Wider Section");
         h.assertValueEqual(widerRecipe.biomass(), Biomass.of(WIDER_BIOMASS), "for 500 BU");
         var advancements = h.getLevel().getServer().getAdvancements();
@@ -800,7 +804,22 @@ public final class GeneticConstructTests {
                 .filter(page -> page instanceof BookRecipePage<?>)
                 .map(page -> (BookRecipePage<?>) page)
                 .forEach(page -> shown.add(page.getRecipeId1()));
-        h.assertValueEqual(shown, recipes, "the guide renders both constructs from recipe data");
+        h.assertValueEqual(
+                shown,
+                mining.stream().map(holder -> holder.id()).toList(),
+                "the guide renders both mining constructs from recipe data");
+        var freight = BookDataManager.get()
+                .getBook(id("the_waking_genome"))
+                .getCategory(id("contact"))
+                .getEntries()
+                .get(id("contact/water_freight"));
+        h.assertTrue(freight != null, "the water freight entry loaded");
+        h.assertTrue(
+                freight.getPages().stream()
+                        .filter(page -> page instanceof BookRecipePage<?>)
+                        .map(page -> ((BookRecipePage<?>) page).getRecipeId1())
+                        .anyMatch(id("construct/rift")::equals),
+                "and the Rift Construct with water freight, from recipe data");
         h.succeed();
     }
 

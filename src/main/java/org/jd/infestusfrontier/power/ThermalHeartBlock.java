@@ -29,6 +29,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jd.infestusfrontier.foundation.BodySections;
 import org.jd.infestusfrontier.foundation.FacingShapes;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
@@ -45,21 +46,11 @@ public final class ThermalHeartBlock extends org.jd.infestusfrontier.organ.api.S
     public static final Map<Direction, BooleanProperty> GRAFTED = PipeBlock.PROPERTY_BY_DIRECTION;
 
     /** The model's boxes as {x1, y1, z1, x2, y2, z2}: the root foot, the three tiers of the mass and its crown (art/gen_power_vigil.py). */
-    static final double[][] BOXES = {
-        {1, 0, 1, 15, 2, 15},
-        {2.5, 2, 2.5, 13.5, 8, 13.5},
-        {3.5, 8, 3.5, 12.5, 11, 12.5},
-        {4.5, 11, 4.5, 11.5, 13, 11.5},
-        {5, 13, 5, 11, 15, 11}
-    };
-
-    /** The body section a grafted side grows, root and three flesh tiers, drawn for a chamber to the south. */
-    static final double[][] GRAFT_BOXES = {
-        {2, 0, 12, 14, 2, 16}, {2.5, 2, 12, 13.5, 7, 16}, {3.5, 7, 12, 12.5, 10, 16}, {5, 10, 12, 11, 11.5, 16}
-    };
+    static final double[][] BOXES = BodySections.with(BodySections.core(), new double[][] {{5, 13, 5, 11, 15, 11}});
 
     private static final VoxelShape BODY = FacingShapes.everyFacing(BOXES).get(Direction.NORTH);
-    private static final Map<Direction, VoxelShape> GRAFTS = FacingShapes.everyFacing(GRAFT_BOXES);
+    /** The body section a grafted side grows (BodySections.graft), drawn for a chamber to the south. */
+    private static final Map<Direction, VoxelShape> GRAFTS = FacingShapes.everyFacing(BodySections.graft());
     /** The shape for every combination of grafted sides, by a bit per {@link Direction#get3DDataValue()}. */
     private static final VoxelShape[] SHAPES = shapes();
 

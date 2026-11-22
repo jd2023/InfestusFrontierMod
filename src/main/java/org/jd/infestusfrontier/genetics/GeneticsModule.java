@@ -81,6 +81,10 @@ public final class GeneticsModule {
     public static final DeferredItem<Item> PIG_DNA_SAMPLE =
             ITEMS.registerSimpleItem("pig_dna_sample", new Item.Properties().stacksTo(Genetics.MAX_SAMPLES));
 
+    /** An Enderman's DNA, taken with a Sampling Needle in the Overworld or the Nether; the source of the Rift Construct. */
+    public static final DeferredItem<Item> ENDERMAN_DNA_SAMPLE =
+            ITEMS.registerSimpleItem("enderman_dna_sample", new Item.Properties().stacksTo(Genetics.MAX_SAMPLES));
+
     /** An organ that extracts DNA samples and keeps the genomes they research. Crafted from a bud. */
     public static final DeferredBlock<DnaBankBlock> DNA_BANK = BLOCKS.registerBlock(
             "dna_bank",

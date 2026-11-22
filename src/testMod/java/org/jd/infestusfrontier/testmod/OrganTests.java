@@ -64,7 +64,8 @@ public final class OrganTests {
         surgeon.setOnGround(true);
         List<Block> organs = new ArrayList<>();
         BuiltInRegistries.BLOCK.getTagOrEmpty(Organs.ORGANS).forEach(holder -> organs.add(holder.value()));
-        h.assertValueEqual(organs.size(), 37, "thirty-seven organs, including the nest and three power cores");
+        h.assertValueEqual(
+                organs.size(), 39, "thirty-nine organs, including the nest, three power cores and two Rift cores");
         for (String id : List.of(
                 "digestive_sac",
                 "biomass_bladder",
@@ -101,7 +102,9 @@ public final class OrganTests {
                 "vigil_nest",
                 "thermal_heart",
                 "thermal_receiver",
-                "steam_driver"))
+                "steam_driver",
+                "rift_gullet",
+                "rift_wellspring"))
             h.assertTrue(
                     organs.contains(
                             BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("infestusfrontier", id))),

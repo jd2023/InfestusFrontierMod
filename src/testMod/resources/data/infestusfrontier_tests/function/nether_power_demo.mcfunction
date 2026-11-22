@@ -34,7 +34,7 @@ setblock 22 80 16 infestusfrontier:thermal_heart{power:{heat:0,water:0,steam:0,c
 setblock 23 80 16 infestusfrontier:heat_collector[facing=west]
 setblock 23 79 16 lava
 setblock 22 80 13 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"1. HEAT BODY"','"Heart + Collector"','"Lava below fin"','"Open heart to see"']}}
-setblock 31 80 16 infestusfrontier:thermal_heart{power:{heat:0,water:16000,steam:0,charge:0,cycles:0},items:[{},{},{},{}],discharge:0b}
+setblock 31 80 16 infestusfrontier:thermal_heart{power:{heat:0,water:0,steam:0,charge:0,cycles:0},items:[{},{},{},{}],discharge:0b}
 setblock 32 80 16 infestusfrontier:heat_collector[facing=west]
 setblock 32 79 16 lava
 setblock 30 80 16 infestusfrontier:boiler_chamber[facing=east]
@@ -45,7 +45,14 @@ setblock 31 80 21 infestusfrontier:steam_driver
 setblock 30 80 21 infestusfrontier:fracture_jaw[facing=north]{tank:{stored:1000,capacity:2000},cuts:0,ticks:0}
 setblock 30 80 22 infestusfrontier:work_bed
 setblock 30 80 20 diamond_ore
-setblock 31 80 13 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"2. STEAM BODY"','"Add Boiler + Water"','"Outlet pumps steam"','"to jaw behind it"']}}
+setblock 31 80 13 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"2. STEAM BODY"','"Boiler drinks water"','"from the Wellspring"','"Outlet pumps steam"']}}
+# Imported water: the Wellspring receives Overworld batches; a Junction draws them into the steam boiler.
+setblock 27 80 16 infestusfrontier:rift_wellspring{water:0}
+setblock 27 80 15 infestusfrontier:rift_sac[facing=south]
+setblock 28 80 16 infestusfrontier:rift_cistern[facing=west]
+setblock 27 80 17 infestusfrontier:rift_cistern[facing=north]
+setblock 29 80 16 infestusfrontier:vascular_junction[west=intake,east=outlet]
+setblock 27 80 19 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"RIFT WELLSPRING"','"Water from the"','"Overworld Gullet"','"The only Nether water"']}}
 setblock 29 80 24 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"STEAM MINING"','"Diamond in Work Bed"','"Replace ore ahead"','"to watch next cut"']}}
 setblock 40 80 16 infestusfrontier:thermal_heart{power:{heat:0,water:16000,steam:0,charge:0,cycles:0},items:[{},{id:"infestusfrontier:charge_cell",count:1},{},{}],discharge:0b}
 setblock 41 80 16 infestusfrontier:heat_collector[facing=west]
@@ -90,6 +97,17 @@ setblock 25 80 6 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"OVERWO
 execute in minecraft:overworld run fill 220 -61 22 228 -61 29 polished_blackstone_bricks
 execute in minecraft:overworld run fill 222 -61 24 225 -57 24 obsidian
 execute in minecraft:overworld run fill 223 -60 24 224 -58 24 nether_portal[axis=x]
+execute in minecraft:overworld run fill 229 -61 20 238 -61 29 polished_blackstone_bricks
+execute in minecraft:overworld run setblock 232 -61 25 infestusfrontier:living_substrate[stage=mature]
+execute in minecraft:overworld run setblock 232 -60 25 infestusfrontier:rift_gullet{water:0,tank:{stored:4000,capacity:4000},destination:{dimension:"minecraft:the_nether",pos:[I;27,80,16]}}
+execute in minecraft:overworld run setblock 232 -60 24 infestusfrontier:rift_sac[facing=south]
+execute in minecraft:overworld run setblock 233 -60 25 infestusfrontier:rift_cistern[facing=west]
+execute in minecraft:overworld run setblock 232 -60 26 infestusfrontier:rift_cistern[facing=north]
+execute in minecraft:overworld run fill 234 -60 23 238 -60 27 stone
+execute in minecraft:overworld run fill 235 -60 24 237 -60 26 water
+execute in minecraft:overworld run setblock 234 -61 25 infestusfrontier:living_substrate[stage=mature]
+execute in minecraft:overworld run setblock 234 -60 25 infestusfrontier:vascular_junction[east=intake,west=outlet]
+execute in minecraft:overworld run setblock 231 -60 22 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"RIFT GULLET"','"Pool > Junction"','"> Cistern. Sends"','"to Nether Wellspring"']}}
 execute in minecraft:overworld run setblock 221 -60 23 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"NETHER WORKSHOP"','"Working multiblocks"','"Heat > Steam > FE"','"Step into portal"']}}
 
 setblock 24 80 26 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['"KEEP VIGIL FED"','"Starvation kills"','"To grow: an egg"','"and 8,000 BU"']}}

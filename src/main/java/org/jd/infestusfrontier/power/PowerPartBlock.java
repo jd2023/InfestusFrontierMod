@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jd.infestusfrontier.foundation.BodySections;
 import org.jd.infestusfrontier.foundation.FacingShapes;
 
 /**
@@ -19,33 +20,22 @@ import org.jd.infestusfrontier.foundation.FacingShapes;
  * a matching neck towards it (ThermalHeartBlock.GRAFTED). Parts never own stores or tick.
  */
 public final class PowerPartBlock extends DirectionalBlock {
-    /**
-     * The neck every chamber grows towards its core, the same section as the core's graft: root and three flesh tiers.
-     * Boxes are drawn facing north, as {x1, y1, z1, x2, y2, z2} in model pixels (art/gen_power_vigil.py).
+    /*
+     * Every chamber grows the shared neck towards its core (BodySections.neck); the Boiler and the Generator stand on
+     * the shared lobe. Boxes are drawn facing north, as {x1, y1, z1, x2, y2, z2} in model pixels (art/gen_power_vigil.py).
      */
-    private static final double[][] NECK = {
-        {2, 0, 0, 14, 2, 4.5}, {2.5, 2, 0, 13.5, 7, 4.5}, {3.5, 7, 0, 12.5, 10, 4.5}, {5, 10, 0, 11, 11.5, 4.5}
-    };
-
-    /** The stepped lobe of the Boiler and the Generator, on its root foot. */
-    private static final double[][] LOBE = {
-        {2, 0, 0, 14, 2, 14},
-        {2, 2, 3, 14, 8, 15},
-        {3, 8, 4, 13, 11, 14},
-        {4, 11, 5, 12, 12.5, 13},
-        {5.5, 12.5, 6.5, 10.5, 13.5, 11.5}
-    };
-
-    static final double[][] COLLECTOR_BOXES = with(NECK, new double[][] {
+    static final double[][] COLLECTOR_BOXES = BodySections.with(BodySections.neck(), new double[][] {
         {2, 3.5, 3, 14, 8, 15}, {3, 8, 4, 13, 10.5, 14}, {4.5, 10.5, 5.5, 11.5, 12.5, 12.5}, {3.5, 0, 4, 12.5, 3.5, 14}
     });
 
-    static final double[][] BOILER_BOXES =
-            with(with(NECK, LOBE), new double[][] {{5, 3, 15, 11, 8, 16}, {6.5, 13.5, 7.5, 9.5, 14.5, 10.5}});
+    static final double[][] BOILER_BOXES = BodySections.with(BodySections.neck(), BodySections.lobe(), new double[][] {
+        {5, 3, 15, 11, 8, 16}, {6.5, 13.5, 7.5, 9.5, 14.5, 10.5}
+    });
 
-    static final double[][] GENERATOR_BOXES = with(with(NECK, LOBE), new double[][] {{5.5, 3.5, 15, 10.5, 8.5, 16}});
+    static final double[][] GENERATOR_BOXES =
+            BodySections.with(BodySections.neck(), BodySections.lobe(), new double[][] {{5.5, 3.5, 15, 10.5, 8.5, 16}});
 
-    static final double[][] OUTLET_BOXES = with(NECK, new double[][] {
+    static final double[][] OUTLET_BOXES = BodySections.with(BodySections.neck(), new double[][] {
         {2, 0, 0, 14, 2, 13},
         {3, 2, 3, 13, 7, 13},
         {4, 7, 4, 12, 9.5, 12},
@@ -61,12 +51,6 @@ public final class PowerPartBlock extends DirectionalBlock {
         super(properties);
         this.codec = simpleCodec(next -> new PowerPartBlock(next, boxes));
         this.shapes = FacingShapes.everyFacing(boxes);
-    }
-
-    private static double[][] with(double[][] boxes, double[][] more) {
-        double[][] all = java.util.Arrays.copyOf(boxes, boxes.length + more.length);
-        System.arraycopy(more, 0, all, boxes.length, more.length);
-        return all;
     }
 
     @Override

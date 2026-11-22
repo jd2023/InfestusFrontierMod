@@ -26,6 +26,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jd.infestusfrontier.foundation.BodySections;
 import org.jd.infestusfrontier.foundation.FacingShapes;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
@@ -33,35 +34,44 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * A supplied nest and its fixed territory. Breaking releases tickets; unloading does not. The block state shows the
- * nest: {@link #EGG} while a seeded egg waits to wake, and a feeding duct on each side a Feeder joins
+ * nest: {@link #EGG} while a seeded egg waits to wake, and the body section it grows on each side a Feeder joins
  * (FeedingDucts).
  */
 public final class VigilNestBlock extends BaseEntityBlock {
     private static final MapCodec<VigilNestBlock> CODEC = simpleCodec(VigilNestBlock::new);
     public static final BooleanProperty EGG = BooleanProperty.create("egg");
 
-    /** The model's boxes as {x1, y1, z1, x2, y2, z2}: root foot, bowl and lip, four ribs and their tips. */
+    /**
+     * The model's boxes as {x1, y1, z1, x2, y2, z2}: root foot, the mound, its crater rim and lip and the four claws
+     * (art/gen_power_vigil.py, vigil_nest).
+     */
     static final double[][] BOXES = {
         {1, 0, 1, 15, 2, 15},
-        {2, 2, 2, 14, 7, 14},
-        {1.5, 2, 1.5, 3, 9, 3},
-        {13, 2, 1.5, 14.5, 9, 3},
-        {1.5, 2, 13, 3, 9, 14.5},
-        {13, 2, 13, 14.5, 9, 14.5},
-        {2.5, 9, 2.5, 4, 12, 4},
-        {12, 9, 2.5, 13.5, 12, 4},
-        {2.5, 9, 12, 4, 12, 13.5},
-        {12, 9, 12, 13.5, 12, 13.5}
+        {2.5, 2, 2.5, 13.5, 8, 13.5},
+        {3.5, 8, 3.5, 12.5, 12.5, 5.5},
+        {3.5, 8, 10.5, 12.5, 12.5, 12.5},
+        {3.5, 8, 5.5, 5.5, 12.5, 10.5},
+        {10.5, 8, 5.5, 12.5, 12.5, 10.5},
+        {4.5, 12.5, 4.5, 11.5, 13.5, 5.5},
+        {4.5, 12.5, 10.5, 11.5, 13.5, 11.5},
+        {4.5, 12.5, 5.5, 5.5, 13.5, 10.5},
+        {10.5, 12.5, 5.5, 11.5, 13.5, 10.5},
+        {4.5, 13.5, 4.5, 6, 16, 6},
+        {10, 13.5, 4.5, 11.5, 16, 6},
+        {4.5, 13.5, 10, 6, 16, 11.5},
+        {10, 13.5, 10, 11.5, 16, 11.5}
     };
 
-    /** The waiting egg, standing in the bowl. */
-    static final double[][] EGG_BOXES = {{5.5, 5, 5.5, 10.5, 11, 10.5}};
+    /** The waiting egg, standing in the crater. */
+    static final double[][] EGG_BOXES = {{5.5, 8, 5.5, 10.5, 13.5, 10.5}};
 
     private static final VoxelShape[] EMPTY_SHAPES =
-            FeedingDucts.shapes(FacingShapes.of(BOXES).get(Direction.NORTH));
-    private static final VoxelShape[] EGG_SHAPES = FeedingDucts.shapes(Shapes.or(
-            FacingShapes.of(BOXES).get(Direction.NORTH),
-            FacingShapes.of(EGG_BOXES).get(Direction.NORTH)));
+            BodySections.horizontalShapes(FacingShapes.of(BOXES).get(Direction.NORTH), BodySections.graftsBySide());
+    private static final VoxelShape[] EGG_SHAPES = BodySections.horizontalShapes(
+            Shapes.or(
+                    FacingShapes.of(BOXES).get(Direction.NORTH),
+                    FacingShapes.of(EGG_BOXES).get(Direction.NORTH)),
+            BodySections.graftsBySide());
 
     VigilNestBlock(Properties properties) {
         super(properties);
@@ -97,7 +107,7 @@ public final class VigilNestBlock extends BaseEntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return (state.getValue(EGG) ? EGG_SHAPES : EMPTY_SHAPES)[FeedingDucts.mask(state)];
+        return (state.getValue(EGG) ? EGG_SHAPES : EMPTY_SHAPES)[BodySections.mask(state)];
     }
 
     /** Placed by hand on a foundation, joined to the Feeders already beside it. */

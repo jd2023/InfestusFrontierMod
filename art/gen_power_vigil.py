@@ -9,8 +9,8 @@ flesh. Its neck always runs to the face that points at the core. On every side a
 through the cell boundary at full width. A rib hugging those tiers sits astride the boundary, and a bone spine and
 two flank vessels run on from the core into the chamber, where its own ribs or bands hug its lobe. Shading comes from
 model space (body_shade): it lightens with height and creases in rings at fixed heights, so the tiers and both sides
-of a graft read as one surface. Each added chamber lengthens and reshapes the body. The Nest and its Feeders join the
-same way on their horizontal sides.
+of a graft read as one surface. Each added chamber lengthens and reshapes the body. The Nest grows the same graft
+towards each Feeder on its horizontal sides and the Feeder grows the section back, so nest and Feeders are one mound.
 
 Working faces: the Collector's ember gills hang over the lava it drinks; the Boiler's sphincter intake is on its outer
 end; the Generator's ivory terminal is on its outer end; the Outlet's spiracle nozzle and chimney vent its steam; the
@@ -47,6 +47,9 @@ NERVE = [(140, 118, 72), (180, 158, 104), (214, 196, 140), (236, 224, 178)]
 STEAM_DIM = [(70, 74, 86), (96, 100, 112), (124, 128, 138)]
 STEAM_LIT = [(150, 170, 190), (190, 206, 222), (222, 232, 242), (246, 250, 255)]
 EGG = [(118, 70, 96), (150, 94, 120), (184, 122, 144), (212, 156, 170), (234, 196, 204)]
+# the rift membrane of the Enderman-derived freight organs (gen_freight.py): violet flesh with a pearl-teal eye
+RIFT = [(28, 12, 38), (46, 20, 62), (70, 34, 92), (100, 54, 124), (134, 82, 156)]
+RIFT_EYE = [(16, 52, 48), (28, 98, 86), (56, 156, 132), (124, 214, 184), (206, 250, 228)]
 
 SIDES = ['north', 'east', 'south', 'west', 'up', 'down']
 OPPOSITE = {'north': 'south', 'south': 'north', 'east': 'west', 'west': 'east', 'up': 'down', 'down': 'up'}
@@ -122,6 +125,21 @@ def paint_face(p, rect, kind, face, rng, e):
     elif kind in ('steam', 'steam_lit'):
         ramp(STEAM_LIT if kind == 'steam_lit' else STEAM_DIM, lambda x, y, ww, hh: 0.45 + 0.4 * ball(x, y, ww, hh),
              grain=0.05, mottle=0.2)
+    elif kind == 'rift':
+        p.ramp(rect, RIFT, body_shade(e, face, 0.15), grain=0.05, mottle=0.22)
+        for _ in range(max(1, w * h // 30)):
+            p.put(rect, rng.randrange(w), rng.randrange(h), RIFT_EYE[1])
+    elif kind in ('rift_seam', 'rift_lit'):
+        ramp(RIFT_EYE if kind == 'rift_lit' else RIFT[1:], lambda x, y, ww, hh: 0.45 + 0.4 * ball(x, y, ww, hh),
+             grain=0.06, mottle=0.2)
+    elif kind == 'rift_eye':
+        cx, cy = (w - 1) / 2, (h - 1) / 2
+        for y in range(h):
+            for x in range(w):
+                d = math.hypot((x - cx) / max(1, cx), (y - cy) / max(1, cy))
+                colour = (10, 20, 22) if d < 0.25 else RIFT_EYE[4] if d < 0.45 else RIFT_EYE[3] if d < 0.65 \
+                    else RIFT_EYE[2] if d < 0.85 else RIFT[2]
+                p.put(rect, x, y, colour)
     elif kind == 'egg':
         ramp(EGG, lambda x, y, ww, hh: 0.4 + 0.55 * ball(x, y, ww, hh), grain=0.03, mottle=0.18)
         for _ in range(max(2, w * h // 10)):
@@ -428,49 +446,66 @@ def chamber(name, elements, seed):
 
 # ---- the nest and its feeders ----
 
-def feed_graft():
-    """The feeding duct a Nest and a Feeder grow towards each other on their south side: the same section, x 4..12,
-    y 1.5..6, meets flush at the boundary, and the duct crosses it."""
-    return [
-        el('neck', (4, 1.5, 13), (12, 6, 16), 'flesh'),
-        el('root', (3, 0, 14), (13, 1.5, 16), 'root'),
-        el('duct', (7, 5, 12), (9, 7, 17), 'vessel'),
-    ]
+# The nest is a core of the same body: on every side a Feeder joins (block states `north`..`west`) it grows the power
+# body's graft (core_graft, models power_graft_*), and the Feeder grows the same SECTION back, so the mass, the rib
+# astride the boundary, the spine and both flank vessels run through the cell boundary at full width. Nest, grafts and
+# Feeders share one contour: the section's 11.5 px crest. Only the nest's claws and its egg rise above it.
+
+NEST_LAYERS = [(2.5, 13.5, 2, 8), (3.5, 12.5, 8, 12.5), (4.5, 11.5, 12.5, 13.5)]
 
 
 def vigil_nest():
-    ribs = []
-    for i, (x, z) in enumerate(((1.5, 1.5), (13, 1.5), (1.5, 13), (13, 13))):
-        inward_x = 1 if x < 8 else -1
-        inward_z = 1 if z < 8 else -1
-        ribs.append(el('rib' + str(i), (x, 2, z), (x + 1.5, 9, z + 1.5), 'bone'))
-        tx, tz = x + inward_x, z + inward_z
-        ribs.append(el('tip' + str(i), (tx, 9, tz), (tx + 1.5, 12, tz + 1.5), 'bone'))
+    """The hub of the mound: a rooted flesh dome rising above the sections it grows, with a crater rim; ribs hug it
+    from flank to flank and four bone claws rise from the rim round the crater where the egg rests."""
+    claws = []
+    for i, (x, z) in enumerate(((4.5, 4.5), (10, 4.5), (4.5, 10), (10, 10))):
+        ix = 0.5 if x < 8 else -0.5
+        iz = 0.5 if z < 8 else -0.5
+        claws.append(el('claw' + str(i), (x, 13.5, z), (x + 1.5, 14.75, z + 1.5), 'bone'))
+        claws.append(el('tip' + str(i), (x + ix, 14.75, z + iz), (x + ix + 1.5, 16, z + iz + 1.5), 'bone'))
+    rim = []
+    for name, (x1, y1, x2, y2), (ix1, ix2) in (('rim', (3.5, 8, 12.5, 12.5), (5.5, 10.5)),
+                                               ('lip', (4.5, 12.5, 11.5, 13.5), (5.5, 10.5))):
+        rim += [
+            el(name + '_n', (x1, y1, x1), (x2, y2, ix1), 'flesh', ends={'up': 'lip'}),
+            el(name + '_s', (x1, y1, ix2), (x2, y2, x2), 'flesh', ends={'up': 'lip'}),
+            el(name + '_w', (x1, y1, ix1), (ix1, y2, ix2), 'flesh', ends={'up': 'lip'}),
+            el(name + '_e', (ix2, y1, ix1), (x2, y2, ix2), 'flesh', ends={'up': 'lip'}),
+        ]
     return [
         el('foot', (1, 0, 1), (15, 2, 15), 'root'),
-        el('bowl', (2, 2, 2), (14, 5, 14), 'flesh', ends={'up': 'pore'}),
-        el('lip_n', (2, 5, 2), (14, 7, 3.5), 'lip'),
-        el('lip_s', (2, 5, 12.5), (14, 7, 14), 'lip'),
-        el('lip_w', (2, 5, 3.5), (3.5, 7, 12.5), 'lip'),
-        el('lip_e', (12.5, 5, 3.5), (14, 7, 12.5), 'lip'),
-    ] + ribs
+        el('toe_w', (0, 0, 5), (1, 1, 8), 'root'),
+        el('toe_e', (15, 0, 8), (16, 1, 11), 'root'),
+        el('toe_n', (8, 0, 0), (11, 1, 1), 'root'),
+        el('toe_s', (5, 0, 15), (8, 1, 16), 'root'),
+        el('mound', (2.5, 2, 2.5), (13.5, 8, 13.5), 'flesh', ends={'up': 'pore'}),
+    ] + rim + rib(4, NEST_LAYERS) + rib(11, NEST_LAYERS) + claws
+
+
+FEEDER_STEPS = [(5, 0), (3, 1), (1.5, 2.5)]
+FEEDER_LAYERS = layers_of(2, 14, 2, FEEDER_STEPS)
 
 
 def vigil_feeder():
-    return [
-        el('foot', (2, 0, 2), (14, 1.5, 14), 'root'),
-        el('gland', (3, 1.5, 3), (13, 10, 13), 'flesh'),
-        el('crown', (4, 10, 4), (12, 12, 12), 'lip'),
-        el('teat', (7, 12, 7), (9, 14, 9), 'lip', ends={'up': 'pore'}),
-        el('rib_n', (2.5, 1.5, 7), (13.5, 10.5, 8), 'bone'),
-        el('rib_s', (2.5, 1.5, 9), (13.5, 10.5, 10), 'bone'),
+    """A feeding gland of the same flesh, as tall as the section it joins, with a teat on its crown."""
+    return [el('foot', (2, 0, 2), (14, 2, 14), 'root')] + tiers(2, 2, 14, 14, 2, FEEDER_STEPS) + [
+        el('teat', (7, 11.5, 7), (9, 13, 9), 'lip', ends={'up': 'pore'}),
     ]
 
 
-def joined_block(name, body, seed, extra=()):
+def feeder_neck():
+    """Grown on a Feeder's south side when its nest stands there: the section back to the boundary, where the nest's
+    graft meets it, and a rib hugging the gland across the body's axis."""
+    return section(11.5, 16) + rib(9, FEEDER_LAYERS) + [
+        el('vessel_w', (1.5, 5, 4), (2, 6, 11.5), 'vessel'),
+        el('vessel_e', (14, 4, 4), (14.5, 5, 11.5), 'vessel'),
+    ]
+
+
+def joined_block(name, body, seed, graft, extra=()):
     model(name, body, seed)
     parts = [{'apply': {'model': 'infestusfrontier:block/' + name}}] + list(extra)
-    save_json(ASSETS / 'blockstates' / (name + '.json'), {'multipart': parts + graft_parts('feed_graft', SIDES[:4])})
+    save_json(ASSETS / 'blockstates' / (name + '.json'), {'multipart': parts + graft_parts(graft, SIDES[:4])})
     save_json(ASSETS / 'models/item' / (name + '.json'), {'parent': 'infestusfrontier:block/' + name})
 
 
@@ -626,7 +661,7 @@ def keeper():
 
 def main():
     grafts('power_graft', core_graft(), SIDES, 880)
-    grafts('feed_graft', feed_graft(), SIDES[:4], 881)
+    grafts('feeder_neck', feeder_neck(), SIDES[:4], 881)
     core('thermal_heart', thermal_heart, 884)
     core('thermal_receiver', thermal_receiver, 885)
     core('steam_driver', steam_driver, 886)
@@ -634,11 +669,11 @@ def main():
     chamber('boiler_chamber', boiler_chamber(), 888)
     chamber('generating_chamber', generating_chamber(), 889)
     chamber('pressure_outlet', pressure_outlet(), 890)
-    model('vigil_nest_egg', [el('egg', (5.5, 4, 5.5), (10.5, 10, 10.5), 'egg'),
-                             el('cap', (6.5, 10, 6.5), (9.5, 11, 9.5), 'egg')], 891, display=False)
-    joined_block('vigil_nest', vigil_nest(), 892,
+    model('vigil_nest_egg', [el('egg', (5.5, 8, 5.5), (10.5, 13.5, 10.5), 'egg'),
+                             el('cap', (6.5, 13.5, 6.5), (9.5, 14.5, 9.5), 'egg')], 891, display=False)
+    joined_block('vigil_nest', vigil_nest(), 892, 'power_graft',
                  extra=[{'when': {'egg': 'true'}, 'apply': {'model': 'infestusfrontier:block/vigil_nest_egg'}}])
-    joined_block('vigil_feeder', vigil_feeder(), 893)
+    joined_block('vigil_feeder', vigil_feeder(), 893, 'feeder_neck')
     item('heat_capsule', capsule(EMBER, False))
     item('hot_heat_capsule', capsule(HEAT, True))
     item('charge_cell', cell(CELL_DIM, False))

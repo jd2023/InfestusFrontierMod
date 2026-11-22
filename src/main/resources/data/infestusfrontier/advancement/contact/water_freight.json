@@ -1,0 +1,23 @@
+{
+  "parent": "infestusfrontier:contact/enderman_genome",
+  "display": {
+    "icon": {
+      "id": "infestusfrontier:rift_gullet"
+    },
+    "title": {
+      "translate": "advancement.infestusfrontier.contact.water_freight.title"
+    },
+    "description": {
+      "translate": "advancement.infestusfrontier.contact.water_freight.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "delivered": {
+      "trigger": "infestusfrontier:automatic_work",
+      "conditions": {
+        "organ": "infestusfrontier:rift_gullet"
+      }
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "category": "infestusfrontier:contact",
+  "name": "entry.infestusfrontier.contact.water_freight.name",
+  "description": "entry.infestusfrontier.contact.water_freight.description",
+  "icon": "infestusfrontier:rift_gullet",
+  "x": 6,
+  "y": 4,
+  "parents": [
+    {
+      "entry": "infestusfrontier:contact/genetic_constructs"
+    }
+  ],
+  "condition": {
+    "type": "modonomicon:or",
+    "children": [
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:contact/dna_sample"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/enderman_dna_sample"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/rift_construct"
+      }
+    ]
+  },
+  "pages": [
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.water_freight.title0",
+      "text": "entry.infestusfrontier.contact.water_freight.text0"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.water_freight.title1",
+      "text": "entry.infestusfrontier.contact.water_freight.text1"
+    },
+    {
+      "type": "infestusfrontier:dna_sample",
+      "recipe_id_1": "infestusfrontier:dna/enderman"
+    },
+    {
+      "type": "infestusfrontier:genetic_construct",
+      "recipe_id_1": "infestusfrontier:construct/rift",
+      "title1": "item.infestusfrontier.rift_construct"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.water_freight.title2",
+      "text": "entry.infestusfrontier.contact.water_freight.text2"
+    },
+    {
+      "type": "modonomicon:crafting_recipe",
+      "recipe_id_1": "infestusfrontier:rift_sac",
+      "recipe_id_2": "infestusfrontier:rift_cistern"
+    },
+    {
+      "type": "modonomicon:crafting_recipe",
+      "recipe_id_1": "infestusfrontier:rift_gullet",
+      "recipe_id_2": "infestusfrontier:rift_wellspring"
+    },
+    {
+      "type": "modonomicon:crafting_recipe",
+      "recipe_id_1": "infestusfrontier:rift_tether",
+      "text": "entry.infestusfrontier.contact.water_freight.costs"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.water_freight.title3",
+      "text": "entry.infestusfrontier.contact.water_freight.text3"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.water_freight.title4",
+      "text": "entry.infestusfrontier.contact.water_freight.text4"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.water_freight.title5",
+      "text": "entry.infestusfrontier.contact.water_freight.text5"
+    }
+  ]
+}
