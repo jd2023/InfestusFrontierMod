@@ -1,5 +1,7 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
@@ -452,10 +454,6 @@ public final class StarterAdvancementTests {
                                         new BatchOrganContents(held, output, waterMb, tank, OrganHistory.NONE, batch))
                                 .build(),
                         DataComponentPatch.EMPTY);
-    }
-
-    private static BatchOrganContents contents(GameTestHelper h, BlockPos organ) {
-        return h.getBlockEntity(organ).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
     }
 
     /** The player puts one {@code item} into the organ by hand, as a right-click does. */

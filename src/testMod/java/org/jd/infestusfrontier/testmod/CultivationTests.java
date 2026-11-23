@@ -1,5 +1,7 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -27,7 +29,6 @@ import org.jd.infestusfrontier.logistics.MouthMode;
 import org.jd.infestusfrontier.logistics.Port;
 import org.jd.infestusfrontier.logistics.VascularJunctionBlock;
 import org.jd.infestusfrontier.processing.ProcessingModule;
-import org.jd.infestusfrontier.processing.api.BatchOrganContents;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
 
@@ -169,27 +170,21 @@ public final class CultivationTests {
         h.assertTrue(
                 ports.insertItem(0, new ItemStack(Items.WHEAT_SEEDS, 3), false).isEmpty(), "a hopper loads seeds");
         h.runAfterDelay(2, () -> {
-            h.assertTrue(compost(h).batch().isEmpty(), "three seeds do not start a batch");
+            h.assertTrue(contents(h, ORGAN).batch().isEmpty(), "three seeds do not start a batch");
             ports.insertItem(0, new ItemStack(Items.WHEAT_SEEDS, 1), false);
             h.runAfterDelay(2, () -> {
-                h.assertTrue(compost(h).batch().isPresent(), "four seeds start on their own");
-                h.assertValueEqual(compost(h).batch().orElseThrow().batch().ticksRequired(), 400, "20 seconds");
-                h.assertValueEqual(compost(h).waterMb(), 900, "100 mB of water spent");
-                h.assertTrue(compost(h).ingredients().get(0).isEmpty(), "all four seeds taken");
+                h.assertTrue(contents(h, ORGAN).batch().isPresent(), "four seeds start on their own");
+                h.assertValueEqual(
+                        contents(h, ORGAN).batch().orElseThrow().batch().ticksRequired(), 400, "20 seconds");
+                h.assertValueEqual(contents(h, ORGAN).waterMb(), 900, "100 mB of water spent");
+                h.assertTrue(contents(h, ORGAN).ingredients().get(0).isEmpty(), "all four seeds taken");
             });
         });
         h.runAtTickTime(410, () -> {
-            h.assertTrue(compost(h).output().is(Items.BONE_MEAL), "one bone meal");
-            h.assertValueEqual(compost(h).output().getCount(), 1, "one");
+            h.assertTrue(contents(h, ORGAN).output().is(Items.BONE_MEAL), "one bone meal");
+            h.assertValueEqual(contents(h, ORGAN).output().getCount(), 1, "one");
             h.succeed();
         });
-    }
-
-    private static BatchOrganContents compost(GameTestHelper h) {
-        BatchOrganContents contents =
-                h.getBlockEntity(ORGAN).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
-        if (contents == null) h.fail("no compost gland contents", ORGAN);
-        return contents;
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 200)

@@ -1,5 +1,9 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contentsAt;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.menu;
+
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -912,13 +916,13 @@ public final class WashingKidneyTests {
         BatchOrganContents[] before = new BatchOrganContents[1];
         h.startSequence()
                 .thenWaitUntil(() -> {
-                    BatchOrganContents now = read(level, at);
+                    BatchOrganContents now = contentsAt(h, at);
                     h.assertTrue(
                             now.batch().isPresent() && now.batch().get().batch().ticksDone() >= 60,
                             "a wash is running");
                 })
                 .thenExecute(() -> {
-                    before[0] = read(level, at);
+                    before[0] = contentsAt(h, at);
                     h.assertValueEqual(before[0].dirtyMb(), 250, "with its dirty water");
                     level.setChunkForced(chunk.x, chunk.z, false);
                 })
@@ -926,7 +930,7 @@ public final class WashingKidneyTests {
                 .thenExecute(() -> TestChunks.force(level, chunk))
                 .thenWaitUntil(() -> h.assertTrue(level.hasChunkAt(at), "the chunk is back"))
                 .thenExecute(() -> {
-                    BatchOrganContents back = read(level, at);
+                    BatchOrganContents back = contentsAt(h, at);
                     h.assertValueEqual(back.dirtyMb(), 250, "the dirty water came back from the disk");
                     h.assertValueEqual(back.ingredients().get(0).getCount(), 1, "the second Tailings waits");
                     h.assertTrue(back.batch().isPresent(), "the batch is the same one");
@@ -947,9 +951,9 @@ public final class WashingKidneyTests {
                     h.assertValueEqual(back.biomass().stored().units(), 1000 - WASH_BU, "and the biomass");
                 })
                 .thenWaitUntil(() -> h.assertTrue(
-                        read(level, at).history().completedBatches() >= 1, "the wash finished after the reload"))
+                        contentsAt(h, at).history().completedBatches() >= 1, "the wash finished after the reload"))
                 .thenExecute(() -> {
-                    BatchOrganContents done = read(level, at);
+                    BatchOrganContents done = contentsAt(h, at);
                     h.assertValueEqual(done.outputs().get(0).getCount(), 1, "one dust, not two");
                     h.assertValueEqual(done.outputs().get(1).getCount(), 1, "one washed Tailings");
                     level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
@@ -1012,11 +1016,6 @@ public final class WashingKidneyTests {
                 .setValue(VascularJunctionBlock.PORT.get(outlet), Port.OUTLET);
     }
 
-    /** The contents of a Kidney at an absolute position. */
-    private static BatchOrganContents read(ServerLevel level, BlockPos absolute) {
-        return level.getBlockEntity(absolute).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
-    }
-
     private static void preset(
             GameTestHelper h,
             BlockPos at,
@@ -1029,14 +1028,6 @@ public final class WashingKidneyTests {
 
     private static IItemHandler ports(GameTestHelper h, BlockPos at) {
         return MineralWorkshopTests.ports(h, at);
-    }
-
-    private static BatchOrganContents contents(GameTestHelper h, BlockPos at) {
-        return MineralWorkshopTests.contents(h, at);
-    }
-
-    private static org.jd.infestusfrontier.processing.BatchOrganMenu menu(GameTestHelper h, BlockPos at) {
-        return MineralWorkshopTests.menu(h, at);
     }
 
     private static void reload(GameTestHelper h, BlockPos at) {

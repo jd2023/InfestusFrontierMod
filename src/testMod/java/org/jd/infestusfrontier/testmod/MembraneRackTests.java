@@ -1,5 +1,9 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.load;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.menu;
+
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -8,9 +12,7 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -57,21 +59,22 @@ public final class MembraneRackTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 700)
     public static void fleshStringAndWaterMakeASheet(GameTestHelper h) {
         placeRack(h);
-        load(h, Items.ROTTEN_FLESH, 1);
-        load(h, Items.STRING, 1);
-        load(h, Items.WATER_BUCKET, 1);
+        load(h, RACK, Items.ROTTEN_FLESH, 1);
+        load(h, RACK, Items.STRING, 1);
+        load(h, RACK, Items.WATER_BUCKET, 1);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        BatchOrganMenu menu = menu(h, player);
+        BatchOrganMenu menu = menu(h, RACK, player);
         h.assertValueEqual(menu.ingredientSlots(), 2, "two ingredient wells");
         h.assertValueEqual(menu.waterCapacity(), 1000, "a small water tank");
         h.runAfterDelay(1, () -> {
-            BatchOrganContents started = contents(h);
+            BatchOrganContents started = contents(h, RACK);
             h.assertTrue(started.batch().isPresent(), "a batch runs on its own");
             h.assertValueEqual(started.waterMb(), 900, "100 mB of water used");
         });
-        h.runAtTickTime(FLESH_TICKS - 2, () -> h.assertTrue(contents(h).output().isEmpty(), "not done early"));
+        h.runAtTickTime(
+                FLESH_TICKS - 2, () -> h.assertTrue(contents(h, RACK).output().isEmpty(), "not done early"));
         h.runAtTickTime(FLESH_TICKS + 2, () -> {
-            BatchOrganContents done = contents(h);
+            BatchOrganContents done = contents(h, RACK);
             h.assertTrue(done.output().is(ProcessingModule.MEMBRANE_SHEET.get()), "one Membrane Sheet");
             h.assertValueEqual(done.history().completedBatches(), 1, "counted");
             h.succeed();
@@ -81,13 +84,14 @@ public final class MembraneRackTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 1300)
     public static void leatherTakesTwiceAsLong(GameTestHelper h) {
         placeRack(h);
-        load(h, Items.LEATHER, 1);
-        load(h, Items.STRING, 1);
-        load(h, Items.WATER_BUCKET, 1);
-        h.runAfterDelay(1, () -> h.assertTrue(contents(h).batch().isPresent(), "a batch runs"));
-        h.runAtTickTime(FLESH_TICKS + 2, () -> h.assertTrue(contents(h).output().isEmpty(), "leather is slower"));
+        load(h, RACK, Items.LEATHER, 1);
+        load(h, RACK, Items.STRING, 1);
+        load(h, RACK, Items.WATER_BUCKET, 1);
+        h.runAfterDelay(1, () -> h.assertTrue(contents(h, RACK).batch().isPresent(), "a batch runs"));
+        h.runAtTickTime(
+                FLESH_TICKS + 2, () -> h.assertTrue(contents(h, RACK).output().isEmpty(), "leather is slower"));
         h.runAtTickTime(LEATHER_TICKS + 2, () -> {
-            h.assertTrue(contents(h).output().is(ProcessingModule.MEMBRANE_SHEET.get()), "one Membrane Sheet");
+            h.assertTrue(contents(h, RACK).output().is(ProcessingModule.MEMBRANE_SHEET.get()), "one Membrane Sheet");
             h.succeed();
         });
     }
@@ -98,7 +102,7 @@ public final class MembraneRackTests {
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
         EcologyTests.use(h, player, RACK, Direction.UP);
         h.assertTrue(player.getMainHandItem().is(StorageModule.BIOMASS_BUCKET.get()), "the bucket stays full");
-        h.assertTrue(contents(h).biomass().capacity().isZero(), "no biomass tank");
+        h.assertTrue(contents(h, RACK).biomass().capacity().isZero(), "no biomass tank");
         h.assertValueEqual(
                 BiomassFluids.refusal(
                         new FluidStack(StorageModule.BIOMASS.get(), 1000),
@@ -112,13 +116,13 @@ public final class MembraneRackTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 700)
     public static void aHopperLoadsTheRackAndTheRackRuns(GameTestHelper h) {
         placeRack(h);
-        load(h, Items.WATER_BUCKET, 1);
+        load(h, RACK, Items.WATER_BUCKET, 1);
         h.setBlock(HOPPER, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
         HopperBlockEntity hopper = (HopperBlockEntity) h.getBlockEntity(HOPPER);
         hopper.setItem(0, new ItemStack(Items.ROTTEN_FLESH, 4));
         hopper.setItem(1, new ItemStack(Items.STRING, 4));
         h.runAfterDelay(40, () -> {
-            BatchOrganContents fed = contents(h);
+            BatchOrganContents fed = contents(h, RACK);
             h.assertTrue(fed.batch().isPresent(), "the hopper's items started a batch");
             h.assertValueEqual(
                     hopper.countItem(Items.ROTTEN_FLESH)
@@ -147,7 +151,7 @@ public final class MembraneRackTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aHopperOfferingOneIngredientCannotClogTheRack(GameTestHelper h) {
         placeRack(h);
-        load(h, Items.WATER_BUCKET, 1);
+        load(h, RACK, Items.WATER_BUCKET, 1);
         h.getBlockEntity(RACK)
                 .applyComponents(
                         DataComponentMap.builder()
@@ -167,7 +171,7 @@ public final class MembraneRackTests {
         hopper.setItem(0, new ItemStack(Items.ROTTEN_FLESH, 8));
         hopper.setItem(1, new ItemStack(Items.STRING, 4));
         h.runAfterDelay(40, () -> {
-            BatchOrganContents fed = contents(h);
+            BatchOrganContents fed = contents(h, RACK);
             h.assertFalse(fed.ingredients().get(1).is(Items.ROTTEN_FLESH), "the second slot never takes flesh");
             h.assertTrue(fed.batch().isPresent(), "the string got past the flesh and a batch runs");
             h.assertValueEqual(
@@ -182,37 +186,18 @@ public final class MembraneRackTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aSlotTakesOnlyWhatOneBatchCanUseWithTheRest(GameTestHelper h) {
         placeRack(h);
-        load(h, Items.ROTTEN_FLESH, 1);
+        load(h, RACK, Items.ROTTEN_FLESH, 1);
         Player leather = EcologyTests.holding(h, GameType.SURVIVAL, Items.LEATHER, 1);
         EcologyTests.use(h, leather, RACK, Direction.UP);
         h.assertValueEqual(leather.getMainHandItem().getCount(), 1, "leather stays in hand beside flesh");
-        h.assertTrue(contents(h).ingredients().get(1).isEmpty(), "no recipe takes flesh and leather together");
-        load(h, Items.STRING, 1);
-        h.assertTrue(contents(h).ingredients().get(1).is(Items.STRING), "string goes in beside flesh");
+        h.assertTrue(contents(h, RACK).ingredients().get(1).isEmpty(), "no recipe takes flesh and leather together");
+        load(h, RACK, Items.STRING, 1);
+        h.assertTrue(contents(h, RACK).ingredients().get(1).is(Items.STRING), "string goes in beside flesh");
         h.succeed();
     }
 
     private static void placeRack(GameTestHelper h) {
         h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
         h.setBlock(RACK, ProcessingModule.MEMBRANE_RACK.get());
-    }
-
-    private static void load(GameTestHelper h, Item item, int count) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, item, count);
-        for (int i = 0; i < count; i++) EcologyTests.use(h, player, RACK, Direction.UP);
-    }
-
-    private static BatchOrganMenu menu(GameTestHelper h, Player player) {
-        MenuProvider provider = (MenuProvider) h.getBlockEntity(RACK);
-        return (BatchOrganMenu) provider.createMenu(1, player.getInventory(), player);
-    }
-
-    private static BatchOrganContents contents(GameTestHelper h) {
-        var tag = h.getBlockEntity(RACK).saveWithoutMetadata(h.getLevel().registryAccess());
-        return BatchOrganContents.CODEC
-                .parse(
-                        h.getLevel().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE),
-                        tag.get("contents"))
-                .getOrThrow();
     }
 }

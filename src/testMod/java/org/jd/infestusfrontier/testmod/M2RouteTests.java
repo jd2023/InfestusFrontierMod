@@ -1,5 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.load;
+
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -74,7 +77,7 @@ public final class M2RouteTests {
             Player loader = EcologyTests.holding(h, GameType.SURVIVAL, item, 1);
             EcologyTests.use(h, loader, BOWL, Direction.UP);
         }
-        h.runAfterDelay(1, () -> h.assertTrue(bowlContents(h).batch().isPresent(), "the bowl batch runs on its own"));
+        h.runAfterDelay(1, () -> h.assertTrue(contents(h, BOWL).batch().isPresent(), "the bowl batch runs on its own"));
 
         Player feeder = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT, 10);
         ProcessingTests.feedRepeatedly(h, feeder, 10, WHEAT_GAP, () -> {
@@ -87,7 +90,7 @@ public final class M2RouteTests {
             h.assertTrue(carrier.getMainHandItem().is(Items.BUCKET), "bucket emptied into the bladder");
         });
         h.runAtTickTime(1210, () -> {
-            BatchOrganContents bowlNow = bowlContents(h);
+            BatchOrganContents bowlNow = contents(h, BOWL);
             h.assertTrue(bowlNow.output().is(EcologyModule.SPORE_CULTURE.get()), "spore culture in the output");
             h.assertValueEqual(bowlNow.output().getCount(), 1, "one spore culture");
             h.assertValueEqual(ProcessingTests.handler(h, BLADDER).tank().stored(), Biomass.of(1000), "bladder 1000");
@@ -140,8 +143,9 @@ public final class M2RouteTests {
             EcologyTests.use(h, loader, loom, Direction.UP);
         }
         h.runAtTickTime(450, () -> {
-            h.assertTrue(output(h, rack).is(ProcessingModule.MEMBRANE_SHEET.get()), "the first Membrane Sheet");
-            h.assertTrue(output(h, loom).is(ProcessingModule.BONE_PLATE.get()), "the first Bone Plate");
+            h.assertTrue(
+                    contents(h, rack).output().is(ProcessingModule.MEMBRANE_SHEET.get()), "the first Membrane Sheet");
+            h.assertTrue(contents(h, loom).output().is(ProcessingModule.BONE_PLATE.get()), "the first Bone Plate");
             h.succeed();
         });
     }
@@ -205,8 +209,9 @@ public final class M2RouteTests {
             load(h, bladder, StorageModule.BIOMASS_BUCKET.get(), 1);
         });
         h.runAtTickTime(2450, () -> {
-            h.assertTrue(output(h, furnaceBud).is(Items.IRON_INGOT), "the grown furnace smelted an iron ingot");
-            ItemStack woken = output(h, cradleBud);
+            h.assertTrue(
+                    contents(h, furnaceBud).output().is(Items.IRON_INGOT), "the grown furnace smelted an iron ingot");
+            ItemStack woken = contents(h, cradleBud).output();
             h.assertTrue(woken.is(EquipmentModule.AWAKENED_THORAX.get()), "the grown cradle woke the thorax");
             Player taker = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             taker.setShiftKeyDown(true);
@@ -255,12 +260,6 @@ public final class M2RouteTests {
         return bud;
     }
 
-    /** One item per use, as a player loads a batch organ by hand. */
-    private static void load(GameTestHelper h, BlockPos organ, Item item, int count) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, item, count);
-        for (int i = 0; i < count; i++) EcologyTests.use(h, player, organ, Direction.UP);
-    }
-
     /** The Dormant Thorax of the crafting table's chest pattern: eight rotten flesh around a gap. */
     private static ItemStack dormantThorax(GameTestHelper h) {
         List<ItemStack> grid = new java.util.ArrayList<>();
@@ -271,15 +270,6 @@ public final class M2RouteTests {
         ItemStack piece = recipe.get().value().assemble(input, h.getLevel().registryAccess());
         h.assertTrue(piece.is(EquipmentModule.DORMANT_THORAX.get()), "a Dormant Thorax");
         return piece;
-    }
-
-    private static ItemStack output(GameTestHelper h, BlockPos organ) {
-        var registries = h.getLevel().registryAccess();
-        var tag = h.getBlockEntity(organ).saveWithoutMetadata(registries);
-        return BatchOrganContents.CODEC
-                .parse(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag.get("contents"))
-                .getOrThrow()
-                .output();
     }
 
     private static ItemStack rotten() {
@@ -307,12 +297,5 @@ public final class M2RouteTests {
     private static void place(GameTestHelper h, Player player, ItemStack stack, BlockPos ground) {
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         h.placeAt(player, stack, ground, Direction.UP);
-    }
-
-    private static BatchOrganContents bowlContents(GameTestHelper h) {
-        BatchOrganContents contents =
-                h.getBlockEntity(BOWL).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
-        if (contents == null) h.fail("no bowl contents", BOWL);
-        return contents;
     }
 }

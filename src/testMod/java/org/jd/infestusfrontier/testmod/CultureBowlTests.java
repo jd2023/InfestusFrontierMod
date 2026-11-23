@@ -1,5 +1,9 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.load;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.menu;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -14,7 +18,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.ItemInteractionResult;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -103,9 +106,9 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void spareIngredientsWaitForTheNextBatch(GameTestHelper h) {
         placeBowl(h);
-        load(h, Items.RED_MUSHROOM, 3);
-        load(h, Items.WHEAT_SEEDS, 1);
-        load(h, Items.WATER_BUCKET, 1);
+        load(h, BOWL, Items.RED_MUSHROOM, 3);
+        load(h, BOWL, Items.WHEAT_SEEDS, 1);
+        load(h, BOWL, Items.WATER_BUCKET, 1);
         h.runAfterDelay(1, () -> {
             BatchOrganContents started = contents(h, BOWL);
             h.assertTrue(started.batch().isPresent(), "a batch runs");
@@ -240,13 +243,13 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void budRecipeNeedsFourItems(GameTestHelper h) {
         placeBowl(h);
-        load(h, EcologyModule.SPORE_CULTURE.get(), 1);
-        load(h, Items.ROTTEN_FLESH, 1);
-        load(h, Items.BONE_MEAL, 1);
+        load(h, BOWL, EcologyModule.SPORE_CULTURE.get(), 1);
+        load(h, BOWL, Items.ROTTEN_FLESH, 1);
+        load(h, BOWL, Items.BONE_MEAL, 1);
         h.runAfterDelay(2, () -> {
             h.assertTrue(contents(h, BOWL).batch().isEmpty(), "three items do not start the bud");
             h.assertTrue(contents(h, BOWL).ingredients().get(1).is(Items.ROTTEN_FLESH), "items stay");
-            load(h, Items.ROTTEN_FLESH, 1);
+            load(h, BOWL, Items.ROTTEN_FLESH, 1);
         });
         h.runAfterDelay(4, () -> {
             BatchOrganContents started = contents(h, BOWL);
@@ -304,7 +307,7 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void creativeBreakDropsTheLoadedBowl(GameTestHelper h) {
         placeBowl(h);
-        load(h, Items.RED_MUSHROOM, 3);
+        load(h, BOWL, Items.RED_MUSHROOM, 3);
         Player creative = EcologyTests.holding(h, GameType.CREATIVE, Items.AIR, 0);
         var state = h.getLevel().getBlockState(h.absolutePos(BOWL));
         state.getBlock().playerWillDestroy(h.getLevel(), h.absolutePos(BOWL), state, creative);
@@ -352,12 +355,12 @@ public final class CultureBowlTests {
         placeBowl(h);
         loadCultureInputs(h, false);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        BatchOrganMenu idle = menu(h, player);
+        BatchOrganMenu idle = menu(h, BOWL, player);
         h.assertValueEqual(idle.water(), 0, "no water yet");
         h.assertValueEqual(idle.state(), BatchOrganMenu.IDLE, "idle without water");
-        load(h, Items.WATER_BUCKET, 1);
+        load(h, BOWL, Items.WATER_BUCKET, 1);
         h.runAfterDelay(1, () -> {
-            BatchOrganMenu menu = menu(h, player);
+            BatchOrganMenu menu = menu(h, BOWL, player);
             h.assertValueEqual(menu.water(), 900, "water after the start");
             h.assertValueEqual(menu.stored(), 0, "no biomass");
             h.assertValueEqual(menu.capacity(), 2000, "biomass capacity");
@@ -372,8 +375,8 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void reloadKeepsIngredients(GameTestHelper h) {
         placeBowl(h);
-        load(h, Items.RED_MUSHROOM, 3);
-        load(h, Items.WHEAT_SEEDS, 1); // no water, so nothing starts
+        load(h, BOWL, Items.RED_MUSHROOM, 3);
+        load(h, BOWL, Items.WHEAT_SEEDS, 1); // no water, so nothing starts
         var registries = h.getLevel().registryAccess();
         CompoundTag tag = h.getBlockEntity(BOWL).saveWithoutMetadata(registries);
         BlockEntity fresh = ((EntityBlock) ProcessingModule.CULTURE_BOWL.get())
@@ -389,27 +392,16 @@ public final class CultureBowlTests {
         h.succeed();
     }
 
-    private static BatchOrganMenu menu(GameTestHelper h, Player player) {
-        // No GameTest player can receive a screen, so the menu is built the way the block entity builds it.
-        MenuProvider provider = (MenuProvider) h.getBlockEntity(BOWL);
-        return (BatchOrganMenu) provider.createMenu(1, player.getInventory(), player);
-    }
-
-    private static void load(GameTestHelper h, net.minecraft.world.item.Item item, int count) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, item, count);
-        for (int i = 0; i < count; i++) EcologyTests.use(h, player, BOWL, Direction.UP);
-    }
-
     private static void loadCultureInputs(GameTestHelper h, boolean withWater) {
-        load(h, Items.RED_MUSHROOM, 1);
-        load(h, Items.WHEAT_SEEDS, 1);
-        if (withWater) load(h, Items.WATER_BUCKET, 1);
+        load(h, BOWL, Items.RED_MUSHROOM, 1);
+        load(h, BOWL, Items.WHEAT_SEEDS, 1);
+        if (withWater) load(h, BOWL, Items.WATER_BUCKET, 1);
     }
 
     /** Loads a culture batch with water; the returned player put the last ingredient in and gets the credit. */
     private static Player loadCultureInputsAs(GameTestHelper h) {
-        load(h, Items.RED_MUSHROOM, 1);
-        load(h, Items.WATER_BUCKET, 1);
+        load(h, BOWL, Items.RED_MUSHROOM, 1);
+        load(h, BOWL, Items.WATER_BUCKET, 1);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT_SEEDS, 1);
         EcologyTests.use(h, player, BOWL, Direction.UP);
         return player;
@@ -419,7 +411,7 @@ public final class CultureBowlTests {
     public static void unreadableBowlRefusesIngredientsThroughItsMenu(GameTestHelper h) {
         var registries = unreadableBowl(h);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        BatchOrganMenu menu = menu(h, player);
+        BatchOrganMenu menu = menu(h, BOWL, player);
         h.assertFalse(menu.slots.get(0).mayPlace(new ItemStack(Items.RED_MUSHROOM)), "the slot refuses");
         ItemStack left = menu.slots.get(0).safeInsert(new ItemStack(Items.RED_MUSHROOM, 1));
         h.assertValueEqual(left.getCount(), 1, "nothing goes in");
@@ -576,7 +568,7 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void contentsAreValuesNotHandles(GameTestHelper h) {
         placeBowl(h);
-        load(h, Items.RED_MUSHROOM, 3);
+        load(h, BOWL, Items.RED_MUSHROOM, 3);
         BatchOrganContents first = contents(h, BOWL);
         var ops = h.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         BatchOrganContents decoded = BatchOrganContents.CODEC
@@ -613,13 +605,6 @@ public final class CultureBowlTests {
     private static void placeBowl(GameTestHelper h) {
         h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
         h.setBlock(BOWL, ProcessingModule.CULTURE_BOWL.get());
-    }
-
-    private static BatchOrganContents contents(GameTestHelper h, BlockPos pos) {
-        BatchOrganContents contents =
-                h.getBlockEntity(pos).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
-        if (contents == null) h.fail("no bowl contents", pos);
-        return contents;
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 1300)

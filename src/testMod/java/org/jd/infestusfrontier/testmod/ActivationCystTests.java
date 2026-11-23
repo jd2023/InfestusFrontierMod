@@ -1,14 +1,14 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.load;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -104,21 +104,9 @@ public final class ActivationCystTests {
         h.setBlock(CYST, ProcessingModule.ACTIVATION_CYST.get());
     }
 
-    private static void load(GameTestHelper h, BlockPos organ, Item item, int count) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, item, count);
-        for (int i = 0; i < count; i++) EcologyTests.use(h, player, organ, Direction.UP);
-    }
-
     private static int ticksRequired(GameTestHelper h, BlockPos organ) {
         BatchOrganContents contents = contents(h, organ);
         h.assertTrue(contents.batch().isPresent(), "a batch runs at " + organ);
         return contents.batch().orElseThrow().batch().ticksRequired();
-    }
-
-    private static BatchOrganContents contents(GameTestHelper h, BlockPos organ) {
-        BatchOrganContents contents =
-                h.getBlockEntity(organ).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
-        if (contents == null) h.fail("no organ contents", organ);
-        return contents;
     }
 }

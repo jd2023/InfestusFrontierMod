@@ -1,5 +1,9 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.load;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.menu;
+
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -9,13 +13,11 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -59,8 +61,8 @@ public final class BioFurnaceTests {
     public static void aWorkingFurnaceLightsItsSurroundingsAsAVanillaFurnaceDoes(GameTestHelper h) {
         placeFurnace(h);
         h.assertValueEqual(h.getBlockState(FURNACE).getLightEmission(), 0, "an idle furnace gives no light");
-        load(h, Items.RAW_IRON, 1);
-        load(h, StorageModule.BIOMASS_BUCKET.get(), 1);
+        load(h, FURNACE, Items.RAW_IRON, 1);
+        load(h, FURNACE, StorageModule.BIOMASS_BUCKET.get(), 1);
         h.succeedWhen(() -> {
             BlockState state = h.getBlockState(FURNACE);
             h.assertTrue(state.getValue(BatchOrganBlock.WORKING), "the furnace works");
@@ -75,10 +77,10 @@ public final class BioFurnaceTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 400)
     public static void rawIronAndFortyBiomassSmeltAnIngotInSixteenSeconds(GameTestHelper h) {
         placeFurnace(h);
-        load(h, Items.RAW_IRON, 1);
-        load(h, StorageModule.BIOMASS_BUCKET.get(), 1);
+        load(h, FURNACE, Items.RAW_IRON, 1);
+        load(h, FURNACE, StorageModule.BIOMASS_BUCKET.get(), 1);
         h.runAfterDelay(1, () -> {
-            BatchOrganContents started = contents(h);
+            BatchOrganContents started = contents(h, FURNACE);
             h.assertTrue(started.batch().isPresent(), "a batch runs on its own");
             h.assertValueEqual(started.batch().orElseThrow().batch().recipe(), RAW_IRON_RECIPE, "the vanilla recipe");
             h.assertValueEqual(started.batch().orElseThrow().batch().ticksRequired(), STAGE0_TICKS, "16 seconds");
@@ -86,9 +88,10 @@ public final class BioFurnaceTests {
             h.assertTrue(started.ingredients().get(0).isEmpty(), "the raw iron is taken");
         });
         h.runAtTickTime(
-                STAGE0_TICKS - 2, () -> h.assertTrue(contents(h).output().isEmpty(), "not done early"));
+                STAGE0_TICKS - 2,
+                () -> h.assertTrue(contents(h, FURNACE).output().isEmpty(), "not done early"));
         h.runAtTickTime(STAGE0_TICKS + 2, () -> {
-            BatchOrganContents done = contents(h);
+            BatchOrganContents done = contents(h, FURNACE);
             h.assertTrue(done.output().is(Items.IRON_INGOT), "an iron ingot");
             h.assertValueEqual(done.history().completedBatches(), 1, "counted");
             h.assertTrue(done.experience() > 0.69f && done.experience() < 0.71f, "the recipe's 0.7 experience waits");
@@ -102,7 +105,7 @@ public final class BioFurnaceTests {
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.STICK, 1);
         EcologyTests.use(h, player, FURNACE, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "a stick stays in the hand");
-        h.assertTrue(contents(h).ingredients().get(0).isEmpty(), "and out of the furnace");
+        h.assertTrue(contents(h, FURNACE).ingredients().get(0).isEmpty(), "and out of the furnace");
         Player water = EcologyTests.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
         EcologyTests.use(h, water, FURNACE, Direction.UP);
         h.assertTrue(water.getMainHandItem().is(Items.WATER_BUCKET), "water stays in the bucket");
@@ -132,13 +135,13 @@ public final class BioFurnaceTests {
         h.assertValueEqual(saved.experience(), 7.0f, "the experience survives a save");
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         player.setPos(Vec3.atBottomCenterOf(h.absolutePos(FURNACE.above())));
-        BatchOrganMenu menu = menu(h, player);
+        BatchOrganMenu menu = menu(h, FURNACE, player);
         menu.clicked(menu.outputSlot(), 0, ClickType.QUICK_MOVE, player);
         h.assertValueEqual(player.getInventory().countItem(Items.IRON_INGOT), 3, "shift-click took three ingots");
         h.assertValueEqual(experienceAround(h), 7, "seven points of experience for the shift-click");
-        h.assertValueEqual(contents(h).experience(), 0f, "nothing left in the furnace");
+        h.assertValueEqual(contents(h, FURNACE).experience(), 0f, "nothing left in the furnace");
         preset(h, new ItemStack(Items.IRON_INGOT, 2), OrganHistory.NONE, Optional.empty(), 5.0f);
-        BatchOrganMenu again = menu(h, player);
+        BatchOrganMenu again = menu(h, FURNACE, player);
         again.clicked(again.outputSlot(), 0, ClickType.PICKUP, player);
         h.assertValueEqual(again.getCarried().getCount(), 2, "a plain click picks the two ingots up");
         h.assertValueEqual(experienceAround(h), 12, "five more points for the click");
@@ -170,8 +173,8 @@ public final class BioFurnaceTests {
         BlockPos furnace2 = ground2.above();
         h.setBlock(ground2, EcologyModule.LIVING_SUBSTRATE.get());
         h.setBlock(furnace2, ProcessingModule.BIO_FURNACE.get());
-        load(h, Items.ROTTEN_FLESH, 1);
-        load(h, StorageModule.BIOMASS_BUCKET.get(), 1);
+        load(h, FURNACE, Items.ROTTEN_FLESH, 1);
+        load(h, FURNACE, StorageModule.BIOMASS_BUCKET.get(), 1);
         Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.STRING, 1);
         EcologyTests.use(h, loader, furnace2, Direction.UP);
         Player bucket = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
@@ -179,19 +182,16 @@ public final class BioFurnaceTests {
         var registries = h.getLevel().registryAccess();
         h.runAfterDelay(2, () -> {
             for (BlockPos pos : List.of(FURNACE, furnace2)) {
-                BatchOrganContents running =
-                        h.getBlockEntity(pos).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
+                BatchOrganContents running = contents(h, pos);
                 h.assertTrue(running.batch().isPresent(), "a batch runs at " + pos);
                 h.getBlockEntity(pos).saveWithoutMetadata(registries); // throws without the clamp
             }
         });
         h.runAtTickTime(STAGE0_TICKS + 2, () -> {
-            BatchOrganContents sour =
-                    h.getBlockEntity(FURNACE).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
+            BatchOrganContents sour = contents(h, FURNACE);
             h.assertTrue(sour.output().is(Items.LEATHER), "the sour recipe still smelts");
             h.assertValueEqual(sour.experience(), 0f, "and leaves no debt");
-            BatchOrganContents rich =
-                    h.getBlockEntity(furnace2).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
+            BatchOrganContents rich = contents(h, furnace2);
             h.assertTrue(rich.output().is(Items.STICK), "the rich recipe smelts too");
             h.assertValueEqual(rich.experience(), BatchOrganContents.MAX_EXPERIENCE, "capped at 1000");
             h.getBlockEntity(furnace2).saveWithoutMetadata(registries);
@@ -219,7 +219,7 @@ public final class BioFurnaceTests {
         preset(h, ItemStack.EMPTY, new OrganHistory(63), Optional.of(almostDone), 0f);
         h.assertBlockProperty(FURNACE, BatchOrganBlock.STAGE, 0);
         h.runAfterDelay(3, () -> {
-            BatchOrganContents grown = contents(h);
+            BatchOrganContents grown = contents(h, FURNACE);
             h.assertValueEqual(grown.history().completedBatches(), 64, "the 64th batch is done");
             h.assertBlockProperty(FURNACE, BatchOrganBlock.STAGE, 1);
             h.assertTrue(grown.batch().isPresent(), "the next batch started from the waiting raw iron");
@@ -271,22 +271,5 @@ public final class BioFurnaceTests {
     private static void placeFurnace(GameTestHelper h) {
         h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
         h.setBlock(FURNACE, ProcessingModule.BIO_FURNACE.get());
-    }
-
-    private static void load(GameTestHelper h, Item item, int count) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, item, count);
-        for (int i = 0; i < count; i++) EcologyTests.use(h, player, FURNACE, Direction.UP);
-    }
-
-    private static BatchOrganMenu menu(GameTestHelper h, Player player) {
-        MenuProvider provider = (MenuProvider) h.getBlockEntity(FURNACE);
-        return (BatchOrganMenu) provider.createMenu(1, player.getInventory(), player);
-    }
-
-    private static BatchOrganContents contents(GameTestHelper h) {
-        BatchOrganContents contents =
-                h.getBlockEntity(FURNACE).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
-        if (contents == null) h.fail("no furnace contents", FURNACE);
-        return contents;
     }
 }

@@ -1,23 +1,23 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.load;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -64,11 +64,6 @@ public final class OrganMenuLifecycleTests {
         h.setBlock(BOWL, ProcessingModule.CULTURE_BOWL.get());
     }
 
-    private static void load(GameTestHelper h, Item item, int count) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, item, count);
-        for (int i = 0; i < count; i++) EcologyTests.use(h, player, BOWL, Direction.UP);
-    }
-
     private static int count(List<ItemStack> stacks, Item item) {
         int total = 0;
         for (ItemStack stack : stacks) if (stack.is(item)) total += stack.getCount();
@@ -76,9 +71,7 @@ public final class OrganMenuLifecycleTests {
     }
 
     private static int bowlHolds(GameTestHelper h, Item item) {
-        BatchOrganContents contents =
-                h.getBlockEntity(BOWL).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
-        return contents == null ? 0 : count(contents.ingredients(), item);
+        return count(contents(h, BOWL).ingredients(), item);
     }
 
     private static int palmHolds(GameTestHelper h, Item item) {
@@ -115,7 +108,7 @@ public final class OrganMenuLifecycleTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aBatchMenuOfABrokenAndReplacedBowlCannotMoveItems(GameTestHelper h) {
         placeBowl(h);
-        load(h, Items.RED_MUSHROOM, 3);
+        load(h, BOWL, Items.RED_MUSHROOM, 3);
         Worker viewer = new Worker(h, "old_bowl_viewer");
         AbstractContainerMenu old = viewer.open(h, BOWL);
         h.assertTrue(old.stillValid(viewer), "the screen is valid while its bowl stands");
@@ -149,7 +142,7 @@ public final class OrganMenuLifecycleTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aMenuOpenedOnTheReplacementBowlWorksAndTheOldOneStaysDead(GameTestHelper h) {
         placeBowl(h);
-        load(h, Items.RED_MUSHROOM, 1);
+        load(h, BOWL, Items.RED_MUSHROOM, 1);
         Worker viewer = new Worker(h, "old_viewer");
         AbstractContainerMenu old = viewer.open(h, BOWL);
         h.getLevel().destroyBlock(h.absolutePos(BOWL), true);
@@ -172,7 +165,7 @@ public final class OrganMenuLifecycleTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aBowlThatChangesStateKeepsItsOpenMenu(GameTestHelper h) {
         placeBowl(h);
-        load(h, Items.RED_MUSHROOM, 2);
+        load(h, BOWL, Items.RED_MUSHROOM, 2);
         Worker viewer = new Worker(h, "working_viewer");
         AbstractContainerMenu menu = viewer.open(h, BOWL);
         BlockEntity organ = h.getBlockEntity(BOWL);
@@ -189,7 +182,7 @@ public final class OrganMenuLifecycleTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aMenuOfABowlThatWasOnlyRemovedIsInvalid(GameTestHelper h) {
         placeBowl(h);
-        load(h, Items.RED_MUSHROOM, 2);
+        load(h, BOWL, Items.RED_MUSHROOM, 2);
         Worker viewer = new Worker(h, "removed_viewer");
         AbstractContainerMenu old = viewer.open(h, BOWL);
         h.getLevel().destroyBlock(h.absolutePos(BOWL), true);

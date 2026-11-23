@@ -1,5 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.load;
+
 import com.mojang.authlib.GameProfile;
 import java.util.List;
 import java.util.UUID;
@@ -33,7 +36,6 @@ import org.jd.infestusfrontier.equipment.ToolMutation;
 import org.jd.infestusfrontier.equipment.api.Reserves;
 import org.jd.infestusfrontier.logistics.LogisticsModule;
 import org.jd.infestusfrontier.processing.ProcessingModule;
-import org.jd.infestusfrontier.processing.api.BatchOrganContents;
 import org.jd.infestusfrontier.storage.BiomassBladderMenu;
 import org.jd.infestusfrontier.storage.StorageModule;
 
@@ -116,12 +118,13 @@ public final class LivingToolTests {
         Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         loader.setItemInHand(InteractionHand.MAIN_HAND, worn);
         EcologyTests.use(h, loader, ORGAN, Direction.UP);
-        load(h, EcologyModule.SPORE_CULTURE.get(), 1);
-        load(h, StorageModule.BIOMASS_BUCKET.get(), 1);
+        load(h, ORGAN, EcologyModule.SPORE_CULTURE.get(), 1);
+        load(h, ORGAN, StorageModule.BIOMASS_BUCKET.get(), 1);
         h.runAfterDelay(
-                1, () -> h.assertValueEqual(contents(h).biomass().stored().units(), 900, "100 BU spent on waking"));
+                1,
+                () -> h.assertValueEqual(contents(h, ORGAN).biomass().stored().units(), 900, "100 BU spent on waking"));
         h.runAtTickTime(AWAKENING_TICKS + 2, () -> {
-            ItemStack woken = contents(h).output();
+            ItemStack woken = contents(h, ORGAN).output();
             h.assertTrue(woken.is(EquipmentModule.LIVING_HATCHET.get()), "a Living Hatchet");
             h.assertValueEqual(woken.getMaxDamage(), LivingTool.LIVING_USES, "256 blocks");
             h.assertValueEqual(woken.getDamageValue(), 128, "still half worn");
@@ -184,12 +187,14 @@ public final class LivingToolTests {
         Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         loader.setItemInHand(InteractionHand.MAIN_HAND, tool);
         EcologyTests.use(h, loader, ORGAN, Direction.UP);
-        load(h, LogisticsModule.CONTRACTILE_FIBER.get(), 1);
-        load(h, StorageModule.BIOMASS_BUCKET.get(), 1);
+        load(h, ORGAN, LogisticsModule.CONTRACTILE_FIBER.get(), 1);
+        load(h, ORGAN, StorageModule.BIOMASS_BUCKET.get(), 1);
         h.runAfterDelay(
-                1, () -> h.assertValueEqual(contents(h).biomass().stored().units(), 800, "200 BU spent on the graft"));
+                1,
+                () -> h.assertValueEqual(
+                        contents(h, ORGAN).biomass().stored().units(), 800, "200 BU spent on the graft"));
         h.runAtTickTime(AWAKENING_TICKS + 2, () -> {
-            ItemStack grafted = contents(h).output();
+            ItemStack grafted = contents(h, ORGAN).output();
             h.assertTrue(grafted.is(EquipmentModule.LIVING_PICK.get()), "the same pick");
             h.assertValueEqual(
                     grafted.get(EquipmentModule.TOOL_MUTATION.get()), ToolMutation.CONTRACTILE, "now Contractile");
@@ -203,8 +208,8 @@ public final class LivingToolTests {
     public static void theCradleRefusesAContractileGraftOnAToolThatHasIt(GameTestHelper h) {
         h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
         h.setBlock(ORGAN, ProcessingModule.AWAKENING_CRADLE.get());
-        load(h, LogisticsModule.CONTRACTILE_FIBER.get(), 1);
-        load(h, StorageModule.BIOMASS_BUCKET.get(), 1);
+        load(h, ORGAN, LogisticsModule.CONTRACTILE_FIBER.get(), 1);
+        load(h, ORGAN, StorageModule.BIOMASS_BUCKET.get(), 1);
         for (var tool :
                 List.of(EquipmentModule.LIVING_PICK, EquipmentModule.LIVING_HATCHET, EquipmentModule.LIVING_SPADE)) {
             ItemStack grafted = new ItemStack(tool.get());
@@ -216,15 +221,18 @@ public final class LivingToolTests {
             h.assertValueEqual(loader.getMainHandItem().getCount(), 1, "the tool stays in the hand");
             h.assertTrue(loader.getMainHandItem().is(tool.get()), "the same tool");
             h.assertValueEqual(
-                    contents(h).ingredients().stream().filter(i -> !i.isEmpty()).count(),
+                    contents(h, ORGAN).ingredients().stream()
+                            .filter(i -> !i.isEmpty())
+                            .count(),
                     1L,
                     "only the fiber is in the Cradle");
             h.assertTrue(
-                    contents(h).ingredients().stream().anyMatch(i -> i.is(LogisticsModule.CONTRACTILE_FIBER.get())),
+                    contents(h, ORGAN).ingredients().stream()
+                            .anyMatch(i -> i.is(LogisticsModule.CONTRACTILE_FIBER.get())),
                     "and the fiber is still there");
-            h.assertValueEqual(contents(h).biomass().stored().units(), 1000, "no biomass spent");
+            h.assertValueEqual(contents(h, ORGAN).biomass().stored().units(), 1000, "no biomass spent");
         }
-        h.assertTrue(contents(h).output().isEmpty(), "nothing was made");
+        h.assertTrue(contents(h, ORGAN).output().isEmpty(), "nothing was made");
         h.succeed();
     }
 
@@ -368,18 +376,5 @@ public final class LivingToolTests {
     private static void fill(ItemStack tool, int units) {
         BiomassTank reserve = Reserves.of(tool).orElseThrow();
         tool.set(EquipmentModule.RESERVE.get(), ((Outcome.Done<BiomassTank>) reserve.fill(Biomass.of(units))).value());
-    }
-
-    private static void load(GameTestHelper h, Item item, int count) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, item, count);
-        for (int i = 0; i < count; i++) EcologyTests.use(h, player, ORGAN, Direction.UP);
-    }
-
-    private static BatchOrganContents contents(GameTestHelper h) {
-        var registries = h.getLevel().registryAccess();
-        var tag = h.getBlockEntity(ORGAN).saveWithoutMetadata(registries);
-        return BatchOrganContents.CODEC
-                .parse(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag.get("contents"))
-                .getOrThrow();
     }
 }

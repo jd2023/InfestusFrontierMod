@@ -1,5 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.load;
+
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,7 +24,6 @@ import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.ecology.EcologyModule;
 import org.jd.infestusfrontier.equipment.EquipmentModule;
 import org.jd.infestusfrontier.equipment.api.Reserves;
-import org.jd.infestusfrontier.processing.BatchOrganMenu;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.processing.api.BatchOrganContents;
 import org.jd.infestusfrontier.storage.BiomassBladderMenu;
@@ -94,10 +96,10 @@ public final class EquipmentTests {
         Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         loader.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, worn);
         EcologyTests.use(h, loader, ORGAN, Direction.UP);
-        load(h, EcologyModule.SPORE_CULTURE.get(), 1);
-        load(h, StorageModule.BIOMASS_BUCKET.get(), 1);
+        load(h, ORGAN, EcologyModule.SPORE_CULTURE.get(), 1);
+        load(h, ORGAN, StorageModule.BIOMASS_BUCKET.get(), 1);
         h.runAfterDelay(1, () -> {
-            BatchOrganContents started = contents(h);
+            BatchOrganContents started = contents(h, ORGAN);
             h.assertTrue(started.batch().isPresent(), "a batch runs on its own");
             h.assertValueEqual(started.biomass().stored().units(), 900, "100 BU spent on waking");
         });
@@ -105,7 +107,7 @@ public final class EquipmentTests {
                 3, // the state shows the batch from the next tick
                 () -> h.assertValueEqual(h.getBlockState(ORGAN).getLightEmission(), 7, "the waking cocoon glows"));
         h.runAtTickTime(AWAKENING_TICKS + 2, () -> {
-            ItemStack woken = contents(h).output();
+            ItemStack woken = contents(h, ORGAN).output();
             h.assertTrue(woken.is(EquipmentModule.AWAKENED_THORAX.get()), "an Awakened Thorax");
             h.assertValueEqual(woken.getMaxDamage(), 128, "G1 chest durability");
             h.assertValueEqual(woken.getDamageValue(), 64, "still half worn");
@@ -154,23 +156,5 @@ public final class EquipmentTests {
         menu.clickMenuButton(player, BiomassBladderMenu.FILL_BUTTON);
         h.assertValueEqual(StorageTests.tank(h).stored(), Biomass.of(960), "a full piece takes no more");
         h.succeed();
-    }
-
-    private static void load(GameTestHelper h, Item item, int count) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, item, count);
-        for (int i = 0; i < count; i++) EcologyTests.use(h, player, ORGAN, Direction.UP);
-    }
-
-    private static BatchOrganMenu menu(GameTestHelper h, Player player) {
-        MenuProvider provider = (MenuProvider) h.getBlockEntity(ORGAN);
-        return (BatchOrganMenu) provider.createMenu(1, player.getInventory(), player);
-    }
-
-    private static BatchOrganContents contents(GameTestHelper h) {
-        var registries = h.getLevel().registryAccess();
-        var tag = h.getBlockEntity(ORGAN).saveWithoutMetadata(registries);
-        return BatchOrganContents.CODEC
-                .parse(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag.get("contents"))
-                .getOrThrow();
     }
 }

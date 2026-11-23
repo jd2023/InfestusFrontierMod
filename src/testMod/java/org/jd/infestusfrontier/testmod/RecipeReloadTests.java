@@ -1,5 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.load;
+
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -7,10 +10,7 @@ import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -59,7 +59,7 @@ public final class RecipeReloadTests {
         h.startSequence()
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    refused[0] = contents(h);
+                    refused[0] = contents(h, RACK);
                     h.assertTrue(refused[0].batch().isEmpty(), "100 mB of water are asked and 50 are held");
                     h.assertValueEqual(refused[0].waterMb(), 50, "the water is untouched");
                     reload[0] = RecipeReloads.reload(h.getLevel().getServer());
@@ -68,13 +68,15 @@ public final class RecipeReloadTests {
                 .thenIdle(5)
                 .thenExecute(() -> {
                     h.assertValueEqual(
-                            contents(h), refused[0], "a reload that changes nothing starts nothing and spends nothing");
+                            contents(h, RACK),
+                            refused[0],
+                            "a reload that changes nothing starts nothing and spends nothing");
                     reload[0] = RecipeReloads.reloadWithWater(h.getLevel().getServer(), 50);
                 })
                 .thenWaitUntil(() -> done(h, reload[0]))
                 .thenIdle(2)
                 .thenExecute(() -> {
-                    BatchOrganContents started = contents(h);
+                    BatchOrganContents started = contents(h, RACK);
                     h.assertTrue(started.batch().isPresent(), "the reload made the batch affordable and it started");
                     h.assertValueEqual(started.waterMb(), 0, "the reduced 50 mB were spent");
                     h.assertValueEqual(started.ingredients().get(0).getCount(), 1, "one flesh spent");
@@ -83,7 +85,7 @@ public final class RecipeReloadTests {
                 })
                 .thenIdle(SHEET_TICKS)
                 .thenExecute(() -> {
-                    BatchOrganContents done = contents(h);
+                    BatchOrganContents done = contents(h, RACK);
                     h.assertTrue(done.batch().isEmpty(), "the one batch finished and no second one started");
                     h.assertTrue(done.output().is(ProcessingModule.MEMBRANE_SHEET.get()), "a Membrane Sheet");
                     h.assertValueEqual(done.output().getCount(), 1, "exactly one batch's output");
@@ -97,11 +99,12 @@ public final class RecipeReloadTests {
                 .thenExecute(() -> {
                     fill(h, 50);
                     h.assertTrue(
-                            contents(h).batch().isEmpty(), "the shipped recipe is back: 50 mB cannot pay it again");
+                            contents(h, RACK).batch().isEmpty(),
+                            "the shipped recipe is back: 50 mB cannot pay it again");
                 })
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    h.assertTrue(contents(h).batch().isEmpty(), "the restored recipe still asks 100 mB");
+                    h.assertTrue(contents(h, RACK).batch().isEmpty(), "the restored recipe still asks 100 mB");
                     h.succeed();
                 });
     }
@@ -118,7 +121,7 @@ public final class RecipeReloadTests {
         h.startSequence()
                 .thenIdle(2)
                 .thenExecute(() -> {
-                    BatchOrganContents running = contents(h);
+                    BatchOrganContents running = contents(h, RACK);
                     h.assertTrue(running.batch().isPresent(), "a batch runs");
                     h.assertValueEqual(running.waterMb(), 900, "it was started at 100 mB");
                     reload[0] = RecipeReloads.reloadWithWater(h.getLevel().getServer(), 50);
@@ -126,14 +129,14 @@ public final class RecipeReloadTests {
                 .thenWaitUntil(() -> done(h, reload[0]))
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    BatchOrganContents running = contents(h);
+                    BatchOrganContents running = contents(h, RACK);
                     h.assertTrue(running.batch().isPresent(), "the same batch still runs");
                     h.assertValueEqual(running.waterMb(), 900, "the reload spent and refunded nothing");
                     h.assertValueEqual(running.ingredients().get(0).getCount(), 1, "one flesh is spent");
                 })
                 .thenIdle(SHEET_TICKS)
                 .thenExecute(() -> {
-                    BatchOrganContents next = contents(h);
+                    BatchOrganContents next = contents(h, RACK);
                     h.assertValueEqual(next.output().getCount(), 1, "the saved batch finished once");
                     h.assertValueEqual(next.history().completedBatches(), 1, "and was counted once");
                     h.assertTrue(next.batch().isPresent(), "the next batch started");
@@ -152,14 +155,9 @@ public final class RecipeReloadTests {
     private static void placeRack(GameTestHelper h, int sets, int waterMb) {
         h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
         h.setBlock(RACK, ProcessingModule.MEMBRANE_RACK.get());
-        load(h, Items.ROTTEN_FLESH, sets);
-        load(h, Items.STRING, sets);
+        load(h, RACK, Items.ROTTEN_FLESH, sets);
+        load(h, RACK, Items.STRING, sets);
         fill(h, waterMb);
-    }
-
-    private static void load(GameTestHelper h, Item item, int count) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, item, count);
-        for (int i = 0; i < count; i++) EcologyTests.use(h, player, RACK, Direction.UP);
     }
 
     private static void fill(GameTestHelper h, int waterMb) {
@@ -169,14 +167,5 @@ public final class RecipeReloadTests {
                 tank.fill(new FluidStack(Fluids.WATER, waterMb), IFluidHandler.FluidAction.EXECUTE),
                 waterMb,
                 "the water went in");
-    }
-
-    private static BatchOrganContents contents(GameTestHelper h) {
-        var tag = h.getBlockEntity(RACK).saveWithoutMetadata(h.getLevel().registryAccess());
-        return BatchOrganContents.CODEC
-                .parse(
-                        h.getLevel().registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE),
-                        tag.get("contents"))
-                .getOrThrow();
     }
 }

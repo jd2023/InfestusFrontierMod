@@ -1,5 +1,7 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -311,7 +313,7 @@ public final class M3RouteTests {
             h.assertTrue(digested >= wheat, "cycle " + k + ": " + digested + " of " + wheat + " wheat digested");
             h.assertTrue(quiet(), "cycle " + k + ": wheat still on its way to the Sac");
             if (k > FARM_CYCLES) {
-                BatchOrganContents furnace = furnace();
+                BatchOrganContents furnace = contents(h, FURNACE);
                 int due = IRON_PER_CYCLE * (k - FARM_CYCLES);
                 h.assertTrue(
                         furnace.history().completedBatches() >= due
@@ -362,9 +364,9 @@ public final class M3RouteTests {
                 h.assertTrue(water.getFluidInTank(0).is(Fluids.WATER), "every bed is still watered");
             }
             h.assertTrue(
-                    furnace().output().is(Items.IRON_INGOT)
-                            && furnace().output().getCount() == IRON_PER_CYCLE * FURNACE_CYCLES,
-                    "the declared workload was smelted: " + furnace().output());
+                    contents(h, FURNACE).output().is(Items.IRON_INGOT)
+                            && contents(h, FURNACE).output().getCount() == IRON_PER_CYCLE * FURNACE_CYCLES,
+                    "the declared workload was smelted: " + contents(h, FURNACE).output());
             LOGGER.info("INFESTUS_M3_DONE start={} end={} gained={}", start, last, last - start);
         }
 
@@ -407,15 +409,8 @@ public final class M3RouteTests {
         }
 
         private int smelts() {
-            BatchOrganContents furnace = furnace();
+            BatchOrganContents furnace = contents(h, FURNACE);
             return furnace.history().completedBatches() + (furnace.batch().isPresent() ? 1 : 0);
-        }
-
-        private BatchOrganContents furnace() {
-            BatchOrganContents contents =
-                    h.getBlockEntity(FURNACE).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
-            if (contents == null) h.fail("no furnace contents", FURNACE);
-            return contents;
         }
     }
 }

@@ -1,5 +1,6 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
 import static org.jd.infestusfrontier.testmod.PalmNet.SETTLE;
 import static org.jd.infestusfrontier.testmod.PalmNet.rig;
 import static org.jd.infestusfrontier.testmod.ShapingPalmTests.stack;
@@ -767,10 +768,6 @@ public final class WorkshopAdvancementTests {
 
     private static ItemStack tailings(Metal metal, int units) {
         return MineralModule.tailings(new Parcel(metal, units));
-    }
-
-    private static BatchOrganContents contents(GameTestHelper h, BlockPos at) {
-        return h.getBlockEntity(at).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
     }
 
     private static IItemHandler ports(GameTestHelper h, BlockPos at) {

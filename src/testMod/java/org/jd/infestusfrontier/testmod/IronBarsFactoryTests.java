@@ -279,13 +279,14 @@ public final class IronBarsFactoryTests {
                     .orElseThrow();
         }
 
-        BatchOrganContents contents(BlockPos organ) {
-            return level.getBlockEntity(organ).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
+        /** What the organ at the absolute position {@code organ} holds. */
+        BatchOrganContents contentsOf(BlockPos organ) {
+            return BatchOrgans.contentsAt(h, organ);
         }
 
         /** Replaces what the organ holds, as a chunk saved in that state would. */
         void preset(BlockPos organ, List<ItemStack> ingredients, List<ItemStack> outputs) {
-            BatchOrganContents like = contents(organ);
+            BatchOrganContents like = contentsOf(organ);
             level.getBlockEntity(organ)
                     .applyComponents(
                             DataComponentMap.builder()
@@ -384,9 +385,9 @@ public final class IronBarsFactoryTests {
             return stored(reservoir)
                     + stored(biomassJunction)
                     + stored(waterJunction)
-                    + contents(gizzard).biomass().stored().units()
-                    + contents(kidney).biomass().stored().units()
-                    + contents(furnace).biomass().stored().units()
+                    + contentsOf(gizzard).biomass().stored().units()
+                    + contentsOf(kidney).biomass().stored().units()
+                    + contentsOf(furnace).biomass().stored().units()
                     + rote(palm).biomass().stored().units();
         }
 
@@ -404,7 +405,7 @@ public final class IronBarsFactoryTests {
 
         /** True when the organ holds no finished product. */
         boolean outputsEmpty(BlockPos organ) {
-            return contents(organ).outputs().stream().allMatch(ItemStack::isEmpty);
+            return contentsOf(organ).outputs().stream().allMatch(ItemStack::isEmpty);
         }
 
         /** Items of one kind in a chest. */
@@ -436,7 +437,7 @@ public final class IronBarsFactoryTests {
         int count(net.minecraft.world.item.Item item) {
             int total = in(waste, item) + in(bars, item);
             for (BlockPos organ : List.of(gizzard, kidney, furnace)) {
-                BatchOrganContents held = contents(organ);
+                BatchOrganContents held = contentsOf(organ);
                 for (ItemStack stack : held.ingredients()) if (stack.is(item)) total += stack.getCount();
                 for (ItemStack stack : held.outputs()) if (stack.is(item)) total += stack.getCount();
             }
@@ -463,11 +464,11 @@ public final class IronBarsFactoryTests {
             int rawLeft) {}
 
     private static Ledger ledger(Line line) {
-        BatchOrganContents kidney = line.contents(line.kidney);
+        BatchOrganContents kidney = line.contentsOf(line.kidney);
         return new Ledger(
-                line.contents(line.gizzard).history().completedBatches(),
+                line.contentsOf(line.gizzard).history().completedBatches(),
                 kidney.history().completedBatches(),
-                line.contents(line.furnace).history().completedBatches(),
+                line.contentsOf(line.furnace).history().completedBatches(),
                 line.rote(line.palm).cycles(),
                 line.count(Items.IRON_BARS),
                 line.count(Items.IRON_INGOT),
@@ -529,7 +530,7 @@ public final class IronBarsFactoryTests {
                 .thenExecute(() -> marks[0] = h.getLevel().getGameTime())
                 .thenIdle(300)
                 .thenExecute(() -> {
-                    BatchOrganContents gizzard = line.contents(line.gizzard);
+                    BatchOrganContents gizzard = line.contentsOf(line.gizzard);
                     h.assertTrue(gizzard.batch().isEmpty(), "no biomass reaches the Gizzard, so it grinds nothing");
                     h.assertValueEqual(gizzard.biomass().stored().units(), 0, "its biomass tank reads 0");
                     h.assertValueEqual(
@@ -550,9 +551,9 @@ public final class IronBarsFactoryTests {
                 })
                 // biomass is back; water is still cut: the Kidney waits and the rest of the line works
                 .thenWaitUntil(() -> {
-                    BatchOrganContents kidney = line.contents(line.kidney);
+                    BatchOrganContents kidney = line.contentsOf(line.kidney);
                     h.assertTrue(
-                            line.contents(line.gizzard).history().completedBatches() == RAW
+                            line.contentsOf(line.gizzard).history().completedBatches() == RAW
                                     && kidney.ingredients().get(0).getCount() == RAW
                                     && line.rote(line.palm).cycles() == 2,
                             "the unwashed line made 60 dust, 15 ingots and two crafts");
@@ -560,14 +561,14 @@ public final class IronBarsFactoryTests {
                 .thenWaitUntil(() -> h.assertTrue(
                         line.rote(line.palm).cycle().isEmpty()
                                 && line.in(line.bars, Items.IRON_BARS) == 2 * BARS
-                                && line.contents(line.furnace).batch().isEmpty()
-                                && line.contents(line.furnace).ingredients().stream()
+                                && line.contentsOf(line.furnace).batch().isEmpty()
+                                && line.contentsOf(line.furnace).ingredients().stream()
                                                 .mapToInt(ItemStack::getCount)
                                                 .sum()
                                         == 0,
                         "everything that can be made without water is made"))
                 .thenExecute(() -> {
-                    BatchOrganContents kidney = line.contents(line.kidney);
+                    BatchOrganContents kidney = line.contentsOf(line.kidney);
                     h.assertTrue(kidney.batch().isEmpty(), "no water, so the Kidney washes nothing");
                     h.assertValueEqual(kidney.waterMb(), 0, "its clean water tank reads 0");
                     h.assertValueEqual(kidney.ingredients().get(0).getCount(), RAW, "the 15 Tailings wait in it");
@@ -580,7 +581,7 @@ public final class IronBarsFactoryTests {
                 })
                 // water is back: the washing begins; unload and load the whole line in the middle of it
                 .thenWaitUntil(() -> {
-                    BatchOrganContents kidney = line.contents(line.kidney);
+                    BatchOrganContents kidney = line.contentsOf(line.kidney);
                     h.assertTrue(
                             kidney.history().completedBatches() >= 2
                                     && kidney.batch().isPresent()
@@ -588,7 +589,7 @@ public final class IronBarsFactoryTests {
                             "the Kidney is washing");
                 })
                 .thenExecute(() -> {
-                    before[0] = line.contents(line.kidney);
+                    before[0] = line.contentsOf(line.kidney);
                     palmBefore[0] = line.rote(line.palm);
                     line.forget();
                 })
@@ -596,7 +597,7 @@ public final class IronBarsFactoryTests {
                 .thenExecute(line::remember)
                 .thenWaitUntil(() -> h.assertTrue(line.loaded(), "and came back"))
                 .thenExecute(() -> {
-                    BatchOrganContents back = line.contents(line.kidney);
+                    BatchOrganContents back = line.contentsOf(line.kidney);
                     h.assertTrue(
                             back.batch().isPresent(), "the wash in the middle of the save is still the same batch");
                     h.assertValueEqual(
@@ -665,21 +666,21 @@ public final class IronBarsFactoryTests {
         ChestBlockEntity waste = line.chest(line.waste);
         for (int slot = 0; slot < waste.getContainerSize(); slot++)
             waste.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
-        BatchOrganContents gizzard = line.contents(line.gizzard);
+        BatchOrganContents gizzard = line.contentsOf(line.gizzard);
         List<ItemStack> trays = new ArrayList<>(gizzard.outputs());
         trays.set(RESIDUE, new ItemStack(MineralModule.ROCK_RESIDUE.get(), 62));
         line.preset(line.gizzard, gizzard.ingredients(), trays);
         int[] spent = new int[1];
         h.startSequence()
                 .thenWaitUntil(() -> {
-                    BatchOrganContents now = line.contents(line.gizzard);
+                    BatchOrganContents now = line.contentsOf(line.gizzard);
                     h.assertTrue(
                             now.history().completedBatches() == 2 && now.batch().isEmpty(),
                             "two grinds are done and the third waits");
                 })
                 .thenIdle(200)
                 .thenExecute(() -> {
-                    BatchOrganContents now = line.contents(line.gizzard);
+                    BatchOrganContents now = line.contentsOf(line.gizzard);
                     h.assertTrue(now.batch().isEmpty(), "the Gizzard stays paused");
                     h.assertValueEqual(now.history().completedBatches(), 2, "no third grind");
                     h.assertValueEqual(now.outputs().get(RESIDUE).getCount(), 64, "its residue tray is full");
@@ -692,7 +693,7 @@ public final class IronBarsFactoryTests {
                     waste.clearContent();
                 })
                 .thenWaitUntil(() -> h.assertTrue(
-                        line.contents(line.gizzard).history().completedBatches() >= 3,
+                        line.contentsOf(line.gizzard).history().completedBatches() >= 3,
                         "emptying the chest lets the residue go and the grind resume"))
                 .thenWaitUntil(() -> h.assertTrue(finished(line, 62), "the stock has become bars"))
                 .thenIdle(200)
@@ -877,9 +878,9 @@ public final class IronBarsFactoryTests {
         return line.rote(line.palm).cycles() == CRAFTS
                 && line.rote(line.palm).cycle().isEmpty()
                 && line.in(line.bars, Items.IRON_BARS) == CRAFTS * BARS
-                && line.contents(line.kidney).batch().isEmpty()
-                && line.contents(line.gizzard).batch().isEmpty()
-                && line.contents(line.furnace).batch().isEmpty()
+                && line.contentsOf(line.kidney).batch().isEmpty()
+                && line.contentsOf(line.gizzard).batch().isEmpty()
+                && line.contentsOf(line.furnace).batch().isEmpty()
                 && line.outputsEmpty(line.gizzard)
                 && line.outputsEmpty(line.kidney)
                 && line.outputsEmpty(line.furnace)

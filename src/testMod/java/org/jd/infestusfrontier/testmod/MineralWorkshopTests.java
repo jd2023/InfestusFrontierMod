@@ -1,5 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.menu;
+
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
 import java.io.ByteArrayInputStream;
@@ -18,7 +21,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -53,7 +55,6 @@ import org.jd.infestusfrontier.logistics.MouthMode;
 import org.jd.infestusfrontier.mineral.MineralModule;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
-import org.jd.infestusfrontier.processing.BatchOrganMenu;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.processing.api.BatchOrganContents;
 import org.jd.infestusfrontier.processing.api.OrganBatch;
@@ -1066,18 +1067,6 @@ public final class MineralWorkshopTests {
 
     static IItemHandler ports(GameTestHelper h, BlockPos at) {
         return h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(at), Direction.UP);
-    }
-
-    static BatchOrganContents contents(GameTestHelper h, BlockPos at) {
-        BatchOrganContents contents =
-                h.getBlockEntity(at).collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
-        if (contents == null) h.fail("no organ contents", at);
-        return contents;
-    }
-
-    static BatchOrganMenu menu(GameTestHelper h, BlockPos at) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        return (BatchOrganMenu) ((MenuProvider) h.getBlockEntity(at)).createMenu(1, player.getInventory(), player);
     }
 
     static void mouth(GameTestHelper h, BlockPos at, MouthMode mode) {
