@@ -4,8 +4,8 @@ import static org.jd.infestusfrontier.testmod.ShapingPalmTests.loose;
 import static org.jd.infestusfrontier.testmod.ShapingPalmTests.open;
 import static org.jd.infestusfrontier.testmod.ShapingPalmTests.palm;
 import static org.jd.infestusfrontier.testmod.ShapingPalmTests.put;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.reload;
 import static org.jd.infestusfrontier.testmod.ShapingPalmTests.stack;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.reload;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
@@ -51,7 +51,6 @@ import org.jd.infestusfrontier.processing.api.PalmRote;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
-import org.jd.infestusfrontier.testmod.ShapingPalmTests.MenuPlayer;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;

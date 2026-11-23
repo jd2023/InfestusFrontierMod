@@ -1,14 +1,9 @@
 package org.jd.infestusfrontier.testmod;
 
-import com.mojang.authlib.GameProfile;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.reload;
+
 import java.util.ArrayList;
 import java.util.List;
-import java.util.OptionalInt;
-import java.util.UUID;
-import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -17,9 +12,6 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -36,7 +28,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -161,7 +152,7 @@ public final class MixedCrawTests {
 
     /** Opens a pod's own screen for a server player. */
     private static MenuPlayer open(GameTestHelper h, BlockPos pod) {
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "craw_tests");
         BlockPos at = h.absolutePos(pod);
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
         player.openMenu((MenuProvider) h.getBlockEntity(pod), at);
@@ -209,25 +200,6 @@ public final class MixedCrawTests {
 
     private static CompoundTag saved(GameTestHelper h, BlockEntity entity) {
         return entity.saveWithFullMetadata(h.getLevel().registryAccess());
-    }
-
-    /** Saves the block entity to bytes and loads them into a fresh one of the same block, put in its place. */
-    private static void reload(GameTestHelper h, BlockPos at) {
-        var registries = h.getLevel().registryAccess();
-        try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            NbtIo.writeCompressed(h.getBlockEntity(at).saveWithFullMetadata(registries), bytes);
-            CompoundTag read =
-                    NbtIo.readCompressed(new ByteArrayInputStream(bytes.toByteArray()), NbtAccounter.unlimitedHeap());
-            BlockPos absolute = h.absolutePos(at);
-            BlockEntity fresh =
-                    ((EntityBlock) h.getBlockState(at).getBlock()).newBlockEntity(absolute, h.getBlockState(at));
-            fresh.loadWithComponents(read, registries);
-            h.getLevel().removeBlockEntity(absolute);
-            h.getLevel().setBlockEntity(fresh);
-        } catch (IOException e) {
-            h.fail("could not save and read the pod: " + e.getMessage());
-        }
     }
 
     // ---- the mutation ----
@@ -950,7 +922,7 @@ public final class MixedCrawTests {
                 .thenExecute(() -> {
                     port[0] = level.getCapability(Capabilities.ItemHandler.BLOCK, root, Direction.UP);
                     h.assertValueEqual(port[0].getSlots(), 2, "two pods");
-                    FakePlayer player = new MenuPlayer(level);
+                    FakePlayer player = new MenuPlayer(level, "craw_tests");
                     player.moveTo(east.getX() + 0.5, east.getY(), east.getZ() - 1.5);
                     player.openMenu((MenuProvider) level.getBlockEntity(east), east);
                     player.containerMenu.setCarried(gel(1));
@@ -996,18 +968,5 @@ public final class MixedCrawTests {
                     level.setChunkForced(far.x, far.z, false);
                 })
                 .thenSucceed();
-    }
-
-    /** A server player outside the player list that opens menus without a client, as in the stem tests. */
-    private static final class MenuPlayer extends FakePlayer {
-        MenuPlayer(ServerLevel level) {
-            super(level, new GameProfile(UUID.fromString("5b1d2c3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d"), "craw_tests"));
-        }
-
-        @Override
-        public OptionalInt openMenu(MenuProvider provider, Consumer<RegistryFriendlyByteBuf> extra) {
-            containerMenu = provider.createMenu(1, getInventory(), this);
-            return OptionalInt.of(1);
-        }
     }
 }

@@ -343,7 +343,7 @@ public final class RoutingWorkTests {
         ItemAccess access = access(h, DOORS.getFirst());
         settled(h, DOORS.getFirst())
                 .thenExecute(() -> {
-                    ShapingPalmTests.MenuPlayer player = ShapingPalmTests.open(h, chosen);
+                    MenuPlayer player = ShapingPalmTests.open(h, chosen);
                     for (int step = 0; step < 2; step++)
                         player.containerMenu.clickMenuButton(player, MouthMenu.PRIORITY_UP);
                     player.closeContainer();

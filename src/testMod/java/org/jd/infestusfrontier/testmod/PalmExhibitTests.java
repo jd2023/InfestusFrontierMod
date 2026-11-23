@@ -38,7 +38,6 @@ import org.jd.infestusfrontier.processing.api.PalmContents;
 import org.jd.infestusfrontier.processing.api.PalmRote;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
 import org.jd.infestusfrontier.storage.api.ItemStore;
-import org.jd.infestusfrontier.testmod.ShapingPalmTests.MenuPlayer;
 
 /**
  * The two Palm supply exhibits of the default demo ({@code captures/demo.json}, south of row C at x 40 to 80): a Capsule

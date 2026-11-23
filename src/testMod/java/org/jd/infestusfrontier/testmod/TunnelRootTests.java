@@ -3,6 +3,8 @@ package org.jd.infestusfrontier.testmod;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.stored;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.tick;
 
 import java.util.Comparator;
 import java.util.List;
@@ -34,14 +36,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -79,124 +78,87 @@ public final class TunnelRootTests {
     private static final int SEGMENTS = 16;
     private static final int BUCKET_BU = 1000;
 
+    private static final int REACH = 6;
+
     /** A head's yard: rock around {@code start}, the middle of a chunk the yard forces for itself. */
-    private record Site(ServerLevel level, BlockPos start, ChunkPos chunk) {
-        private static final int REACH = 6;
+    private static Site site(GameTestHelper h, int slot) {
+        return Site.of(
+                h,
+                new BlockPos(208008, TOP, 262408),
+                slot,
+                new BlockPos(-REACH, -2, -REACH),
+                new BlockPos(REACH, 4, REACH));
+    }
 
-        static Site of(GameTestHelper h, int slot) {
-            BlockPos origin = h.absolutePos(BlockPos.ZERO);
-            BlockPos start =
-                    new BlockPos((origin.getX() & ~15) + 208008, TOP, (origin.getZ() & ~15) + 262408 + slot * 64);
-            Site site = new Site(h.getLevel(), start, new ChunkPos(start));
-            TestChunks.force(site.level, site.chunk);
-            site.clear();
-            return site;
-        }
+    /**
+     * Stone from the floor layer under the start to the layer over the tunnel, with the head on Living Substrate at
+     * {@code start}, facing {@code facing}, and air over it.
+     */
+    private static void plant(Site site, Direction facing) {
+        for (BlockPos cell :
+                BlockPos.betweenClosed(site.at(-REACH + 1, -1, -REACH + 1), site.at(REACH - 1, 2, REACH - 1)))
+            site.level().setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        site.set(0, -1, 0, EcologyTests.mature());
+        site.set(0, 1, 0, Blocks.AIR);
+        site.level()
+                .setBlockAndUpdate(
+                        site.start(),
+                        MiningModule.TUNNEL_ROOT.get().defaultBlockState().setValue(TunnelRootBlock.FACING, facing));
+    }
 
-        BlockPos at(int dx, int dy, int dz) {
-            return start.offset(dx, dy, dz);
-        }
+    /** Where the head is now; it moves. */
+    private static BlockPos head(Site site) {
+        for (BlockPos cell : BlockPos.betweenClosed(site.at(-REACH, -1, -REACH), site.at(REACH, 2, REACH)))
+            if (site.level().getBlockState(cell).is(MiningModule.TUNNEL_ROOT.get())) return cell.immutable();
+        throw new IllegalStateException("No head in the yard");
+    }
 
-        BlockState state(int dx, int dy, int dz) {
-            return level.getBlockState(at(dx, dy, dz));
-        }
+    private static BlockEntity entity(Site site) {
+        return site.level().getBlockEntity(head(site));
+    }
 
-        void set(int dx, int dy, int dz, BlockState state) {
-            level.setBlockAndUpdate(at(dx, dy, dz), state);
-        }
+    private static CompoundTag saved(Site site) {
+        return entity(site).saveWithFullMetadata(site.level().registryAccess());
+    }
 
-        void set(int dx, int dy, int dz, Block block) {
-            set(dx, dy, dz, block.defaultBlockState());
-        }
+    /** Loads the head's own saved state changed by {@code change}, as a load from disk does. */
+    private static void load(Site site, Consumer<CompoundTag> change) {
+        CompoundTag tag = saved(site);
+        change.accept(tag);
+        entity(site).loadWithComponents(tag, site.level().registryAccess());
+    }
 
-        /** Everything in the yard to air, block entities and loose items included. */
-        void clear() {
-            for (BlockPos cell : BlockPos.betweenClosed(at(-REACH, -2, -REACH), at(REACH, 4, REACH))) {
-                level.removeBlockEntity(cell);
-                level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-            for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, yard())) item.discard();
-        }
+    /** The wait for the next step is over. */
+    private static void due(Site site) {
+        load(site, tag -> tag.putInt("ticks", Tunnelling.STEP_TICKS));
+    }
 
-        void release() {
-            clear();
-            level.setChunkForced(chunk.x, chunk.z, false);
-        }
+    private static TunnelRootMenu menu(Site site, Player player) {
+        return (TunnelRootMenu) ((MenuProvider) entity(site)).createMenu(0, player.getInventory(), player);
+    }
 
-        AABB yard() {
-            return AABB.encapsulatingFullBlocks(at(-REACH, -2, -REACH), at(REACH, 4, REACH));
-        }
+    private static Optional<String> stop(Site site, Player player) {
+        return menu(site, player).stopKey();
+    }
 
-        /**
-         * Stone from the floor layer under the start to the layer over the tunnel, with the head on Living Substrate
-         * at {@code start}, facing {@code facing}, and air over it.
-         */
-        void plant(Direction facing) {
-            for (BlockPos cell : BlockPos.betweenClosed(at(-REACH + 1, -1, -REACH + 1), at(REACH - 1, 2, REACH - 1)))
-                level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-            set(0, -1, 0, EcologyTests.mature());
-            set(0, 1, 0, Blocks.AIR);
-            level.setBlockAndUpdate(
-                    start, MiningModule.TUNNEL_ROOT.get().defaultBlockState().setValue(TunnelRootBlock.FACING, facing));
-        }
+    /** {@code player} right-clicks the head holding {@code stack}. */
+    private static void feed(Site site, Player player, ItemStack stack) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        BlockPos head = head(site);
+        site.level()
+                .getBlockState(head)
+                .useItemOn(
+                        stack,
+                        site.level(),
+                        player,
+                        InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(head), Direction.UP, head, false));
+    }
 
-        /** Where the head is now; it moves. */
-        BlockPos head() {
-            for (BlockPos cell : BlockPos.betweenClosed(at(-REACH, -1, -REACH), at(REACH, 2, REACH)))
-                if (level.getBlockState(cell).is(MiningModule.TUNNEL_ROOT.get())) return cell.immutable();
-            throw new IllegalStateException("No head in the yard");
-        }
-
-        BlockEntity entity() {
-            return level.getBlockEntity(head());
-        }
-
-        CompoundTag saved() {
-            return entity().saveWithFullMetadata(level.registryAccess());
-        }
-
-        /** Loads the head's own saved state changed by {@code change}, as a load from disk does. */
-        void load(Consumer<CompoundTag> change) {
-            CompoundTag tag = saved();
-            change.accept(tag);
-            entity().loadWithComponents(tag, level.registryAccess());
-        }
-
-        /** The wait for the next step is over. */
-        void due() {
-            load(tag -> tag.putInt("ticks", Tunnelling.STEP_TICKS));
-        }
-
-        TunnelRootMenu menu(Player player) {
-            return (TunnelRootMenu) ((MenuProvider) entity()).createMenu(0, player.getInventory(), player);
-        }
-
-        Optional<String> stop(Player player) {
-            return menu(player).stopKey();
-        }
-
-        /** {@code player} right-clicks the head holding {@code stack}. */
-        void feed(Player player, ItemStack stack) {
-            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-            BlockPos head = head();
-            level.getBlockState(head)
-                    .useItemOn(
-                            stack,
-                            level,
-                            player,
-                            InteractionHand.MAIN_HAND,
-                            new BlockHitResult(Vec3.atCenterOf(head), Direction.UP, head, false));
-        }
-
-        /** Sixteen segments and one bucket of biomass, by hand. */
-        void supply(Player player) {
-            feed(player, new ItemStack(MiningModule.ROOT_SEGMENT.get(), SEGMENTS));
-            feed(player, new ItemStack(StorageModule.BIOMASS_BUCKET.get()));
-        }
-
-        int loose() {
-            return level.getEntitiesOfClass(ItemEntity.class, yard()).size();
-        }
+    /** Sixteen segments and one bucket of biomass, by hand. */
+    private static void supply(Site site, Player player) {
+        feed(site, player, new ItemStack(MiningModule.ROOT_SEGMENT.get(), SEGMENTS));
+        feed(site, player, new ItemStack(StorageModule.BIOMASS_BUCKET.get()));
     }
 
     private static String key(Refusal stop) {
@@ -205,10 +167,6 @@ public final class TunnelRootTests {
 
     private static int segments(CompoundTag tag) {
         return tag.getCompound("segments").getInt("count");
-    }
-
-    private static int stored(CompoundTag tag) {
-        return tag.getCompound("tank").getInt("stored");
     }
 
     /** The output's stacks as {@code item count} lines, empty slots left out. */
@@ -239,48 +197,48 @@ public final class TunnelRootTests {
             template = "empty",
             timeoutTicks = 3 * STEP_WAIT + 60 + Tunnelling.CRAWL_TICKS) // and one crawl watched to its end
     public static void aHeadCutsALevelTunnelWithATurnAndLaysAFlushRoot(GameTestHelper h) {
-        Site site = Site.of(h, 0);
-        site.plant(Direction.NORTH);
+        Site site = site(h, 0);
+        plant(site, Direction.NORTH);
         site.set(0, 1, -1, Blocks.IRON_ORE); // stone grade cuts iron
         site.set(-1, 0, -1, Blocks.COAL_ORE);
         ServerPlayer steward = player(h);
-        site.supply(steward);
+        supply(site, steward);
         PendingCredits credits = PendingCredits.get(h.getLevel());
-        site.due();
+        due(site);
         h.startSequence()
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.at(0, 0, -1), "the first step, north"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.at(0, 0, -1), "the first step, north"))
                 .thenExecute(() -> {
                     h.assertValueEqual(
                             headState(site).getValue(TunnelRootBlock.STRIDE), Stride.STRAIGHT, "it crawls in straight");
-                    TunnelRootMenu menu = site.menu(steward);
+                    TunnelRootMenu menu = menu(site, steward);
                     h.assertTrue(menu.clickMenuButton(steward, TunnelRootMenu.LEFT_BUTTON), "the screen steers");
-                    h.assertValueEqual(site.menu(steward).steer(), Steer.LEFT, "the next step goes left");
+                    h.assertValueEqual(menu(site, steward).steer(), Steer.LEFT, "the next step goes left");
                     h.assertValueEqual(
                             headState(site).getValue(TunnelRootBlock.STEER), Stride.LEFT, "the head leans left");
-                    site.due();
+                    due(site);
                 })
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.at(-1, 0, -1), "the turned step, west"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.at(-1, 0, -1), "the turned step, west"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.menu(steward).steer(), Steer.STRAIGHT, "after a turn, straight again");
+                    h.assertValueEqual(menu(site, steward).steer(), Steer.STRAIGHT, "after a turn, straight again");
                     BlockState turned = headState(site);
                     h.assertValueEqual(turned.getValue(TunnelRootBlock.STRIDE), Stride.LEFT, "it crawls round left");
                     h.assertValueEqual(turned.getValue(TunnelRootBlock.STEER), Stride.STRAIGHT, "steered on");
                     h.assertValueEqual(turned.getValue(TunnelRootBlock.FACING), Direction.WEST, "facing west");
-                    h.assertTrue(site.saved().getInt("ticks") < Tunnelling.CRAWL_TICKS, "still crawling in");
+                    h.assertTrue(saved(site).getInt("ticks") < Tunnelling.CRAWL_TICKS, "still crawling in");
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(
                         headState(site).getValue(TunnelRootBlock.STRIDE), Stride.REST, "the crawl ends at rest"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.head(), site.at(-1, 0, -1), "at rest where it crawled to");
-                    int waited = site.saved().getInt("ticks");
+                    h.assertValueEqual(head(site), site.at(-1, 0, -1), "at rest where it crawled to");
+                    int waited = saved(site).getInt("ticks");
                     h.assertTrue(
                             waited >= Tunnelling.CRAWL_TICKS && waited < Tunnelling.STEP_TICKS,
                             "it rests once its crawl's time is up, before the next step: " + waited);
-                    site.due();
+                    due(site);
                 })
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.at(-2, 0, -1), "straight on, west"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.at(-2, 0, -1), "straight on, west"))
                 .thenExecute(() -> {
-                    ServerLevel level = site.level;
+                    ServerLevel level = site.level();
                     h.assertValueEqual(
                             site.state(-2, 0, -1).getValue(TunnelRootBlock.FACING), Direction.WEST, "it faces west");
                     for (BlockPos cell : List.of(
@@ -312,7 +270,7 @@ public final class TunnelRootTests {
                                 cell.isCollisionShapeFullBlock(level, site.at(dx, -1, -1)),
                                 "flush: a full block in the floor");
                     }
-                    CompoundTag tag = site.saved();
+                    CompoundTag tag = saved(site);
                     h.assertValueEqual(tag.getInt("cells"), 3, "three cells laid");
                     h.assertValueEqual(segments(tag), SEGMENTS - 3, "one segment a step");
                     h.assertValueEqual(stored(tag), BUCKET_BU - 3 * Tunnelling.STEP_BIOMASS_BU, "biomass a step");
@@ -339,7 +297,7 @@ public final class TunnelRootTests {
 
     /** The head's block state, which the client animates. */
     private static BlockState headState(Site site) {
-        return site.level.getBlockState(site.head());
+        return site.level().getBlockState(head(site));
     }
 
     private static void stand(ServerPlayer player, BlockPos cell) {
@@ -353,21 +311,21 @@ public final class TunnelRootTests {
             template = "empty",
             timeoutTicks = Tunnelling.STEP_TICKS + STEP_WAIT)
     public static void aStepComesEveryTwentySeconds(GameTestHelper h) {
-        Site site = Site.of(h, 1);
-        site.plant(Direction.EAST);
-        site.supply(EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
+        Site site = site(h, 1);
+        plant(site, Direction.EAST);
+        supply(site, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
         long planted = h.getLevel().getGameTime();
         long[] stepped = new long[1];
         h.startSequence()
                 .thenIdle(Tunnelling.STEP_TICKS - 10)
-                .thenExecute(() -> h.assertValueEqual(site.head(), site.start, "it waits"))
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.at(1, 0, 0), "then it steps east"))
+                .thenExecute(() -> h.assertValueEqual(head(site), site.start(), "it waits"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.at(1, 0, 0), "then it steps east"))
                 .thenExecute(() -> {
                     stepped[0] = h.getLevel().getGameTime() - planted;
                     h.assertTrue(
                             stepped[0] >= Tunnelling.STEP_TICKS && stepped[0] <= Tunnelling.STEP_TICKS + 5,
                             "twenty seconds, not " + stepped[0] + " ticks");
-                    h.assertValueEqual(site.saved().getInt("ticks"), 0, "and the wait starts over");
+                    h.assertValueEqual(saved(site).getInt("ticks"), 0, "and the wait starts over");
                     site.release();
                 })
                 .thenSucceed();
@@ -379,15 +337,15 @@ public final class TunnelRootTests {
      * partner.
      */
     private static void cutsAPairOnce(GameTestHelper h, int slot, Consumer<Site> place, List<String> drops) {
-        Site site = Site.of(h, slot);
-        site.plant(Direction.NORTH);
-        site.supply(EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
+        Site site = site(h, slot);
+        plant(site, Direction.NORTH);
+        supply(site, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
         place.accept(site);
-        site.due();
+        due(site);
         h.startSequence()
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.at(0, 0, -1), "it steps into the cut"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.at(0, 0, -1), "it steps into the cut"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(output(site.saved()), drops, "each block's drops, once");
+                    h.assertValueEqual(output(saved(site)), drops, "each block's drops, once");
                     h.assertValueEqual(site.loose(), 0, "nothing dropped loose");
                     h.assertTrue(site.state(0, 1, -1).isAir(), "the cut is open");
                     site.release();
@@ -397,7 +355,7 @@ public final class TunnelRootTests {
 
     /** Placed without updates, so a pair the yard's stone would not hold stays as placed until the head cuts it. */
     private static void quietly(Site site, int dx, int dy, int dz, BlockState state) {
-        site.level.setBlock(site.at(dx, dy, dz), state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        site.level().setBlock(site.at(dx, dy, dz), state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = STEP_WAIT)
@@ -444,36 +402,36 @@ public final class TunnelRootTests {
      */
     private static void stopsThenResumes(
             GameTestHelper h, int slot, Refusal stop, Consumer<Site> spoil, Consumer<Site> fix, List<String> drops) {
-        Site site = Site.of(h, slot);
-        site.plant(Direction.NORTH);
+        Site site = site(h, slot);
+        plant(site, Direction.NORTH);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        site.supply(player);
+        supply(site, player);
         spoil.accept(site);
-        site.due();
-        CompoundTag spoiled = site.saved();
+        due(site);
+        CompoundTag spoiled = saved(site);
         CompoundTag[] fixed = new CompoundTag[1];
         h.startSequence()
-                .thenWaitUntil(() -> h.assertValueEqual(site.stop(player), Optional.of(key(stop)), "it names " + stop))
+                .thenWaitUntil(() -> h.assertValueEqual(stop(site, player), Optional.of(key(stop)), "it names " + stop))
                 .thenIdle(2 * Tunnelling.RETRY_TICKS)
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.head(), site.start, "it stays");
-                    h.assertValueEqual(site.stop(player), Optional.of(key(stop)), "and still names " + stop);
-                    CompoundTag stopped = site.saved();
+                    h.assertValueEqual(head(site), site.start(), "it stays");
+                    h.assertValueEqual(stop(site, player), Optional.of(key(stop)), "and still names " + stop);
+                    CompoundTag stopped = saved(site);
                     for (String key : List.of("segments", "output", "tank", "cells"))
                         h.assertValueEqual(stopped.get(key), spoiled.get(key), "stopped, it keeps its " + key);
                     h.assertValueEqual(site.loose(), 0, "nothing dropped");
                     fix.accept(site);
-                    fixed[0] = site.saved();
+                    fixed[0] = saved(site);
                 })
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.at(0, 0, -1), "fixed, it steps"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.at(0, 0, -1), "fixed, it steps"))
                 .thenExecute(() -> {
-                    CompoundTag after = site.saved();
+                    CompoundTag after = saved(site);
                     h.assertValueEqual(after.getInt("cells"), 1, "one cell");
                     h.assertValueEqual(segments(after), segments(fixed[0]) - 1, "one segment paid, none lost");
                     h.assertValueEqual(
                             stored(after), stored(fixed[0]) - Tunnelling.STEP_BIOMASS_BU, "one step's biomass");
                     h.assertValueEqual(output(after), drops, "the cut's drops, once");
-                    h.assertValueEqual(site.stop(player), Optional.empty(), "no stop shown");
+                    h.assertValueEqual(stop(site, player), Optional.empty(), "no stop shown");
                     h.assertValueEqual(site.loose(), 0, "nothing loose");
                     h.assertTrue(site.state(0, -1, -1).is(MiningModule.ROOT_CELL.get()), "a root cell under it");
                     site.release();
@@ -490,8 +448,8 @@ public final class TunnelRootTests {
                 h,
                 2,
                 Tunnelling.NO_SEGMENT,
-                site -> site.load(tag -> tag.put("segments", new CompoundTag())),
-                site -> site.feed(loader, new ItemStack(MiningModule.ROOT_SEGMENT.get(), 3)),
+                site -> load(site, tag -> tag.put("segments", new CompoundTag())),
+                site -> feed(site, loader, new ItemStack(MiningModule.ROOT_SEGMENT.get(), 3)),
                 TWO_STONE);
     }
 
@@ -502,9 +460,9 @@ public final class TunnelRootTests {
                 h,
                 3,
                 Tunnelling.NO_BIOMASS,
-                site -> site.load(tag -> tag.getCompound("tank").putInt("stored", Tunnelling.STEP_BIOMASS_BU - 1)),
+                site -> load(site, tag -> tag.getCompound("tank").putInt("stored", Tunnelling.STEP_BIOMASS_BU - 1)),
                 site -> {
-                    site.feed(loader, new ItemStack(StorageModule.BIOMASS_BUCKET.get()));
+                    feed(site, loader, new ItemStack(StorageModule.BIOMASS_BUCKET.get()));
                     h.assertTrue(loader.getMainHandItem().is(Items.BUCKET), "the bucket comes back empty");
                 },
                 TWO_STONE);
@@ -517,7 +475,7 @@ public final class TunnelRootTests {
                 h,
                 4,
                 Tunnelling.OUTPUT_FULL,
-                site -> site.load(tag -> {
+                site -> load(site, tag -> {
                     ListTag output = tag.getList("output", Tag.TAG_COMPOUND);
                     CompoundTag full = new CompoundTag();
                     full.putString("id", "minecraft:dirt");
@@ -525,7 +483,7 @@ public final class TunnelRootTests {
                     output.set(0, full);
                 }),
                 site -> {
-                    TunnelRootMenu menu = site.menu(taker);
+                    TunnelRootMenu menu = menu(site, taker);
                     h.assertFalse(menu.getSlot(1).mayPlace(new ItemStack(Items.DIRT)), "the output takes nothing in");
                     menu.quickMoveStack(taker, 1);
                     h.assertValueEqual(taker.getInventory().countItem(Items.DIRT), 63, "the dirt is the player's");
@@ -552,7 +510,7 @@ public final class TunnelRootTests {
                 Tunnelling.UNSUPPORTED,
                 site -> site.set(0, 1, -1, Blocks.CHEST),
                 site -> {
-                    site.level.removeBlockEntity(site.at(0, 1, -1));
+                    site.level().removeBlockEntity(site.at(0, 1, -1));
                     site.set(0, 1, -1, Blocks.AIR);
                 },
                 List.of("minecraft:cobblestone 1"));
@@ -578,17 +536,17 @@ public final class TunnelRootTests {
      */
     private static void takesTheStepAnyway(
             GameTestHelper h, int slot, Consumer<Site> spoil, List<String> drops, Consumer<Site> after) {
-        Site site = Site.of(h, slot);
-        site.plant(Direction.NORTH);
+        Site site = site(h, slot);
+        plant(site, Direction.NORTH);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        site.supply(player);
+        supply(site, player);
         spoil.accept(site);
-        site.due();
+        due(site);
         h.startSequence()
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.at(0, 0, -1), "it steps all the same"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.at(0, 0, -1), "it steps all the same"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.stop(player), Optional.empty(), "and names no stop");
-                    CompoundTag tag = site.saved();
+                    h.assertValueEqual(stop(site, player), Optional.empty(), "and names no stop");
+                    CompoundTag tag = saved(site);
                     h.assertValueEqual(tag.getInt("cells"), 1, "one step");
                     h.assertValueEqual(segments(tag), SEGMENTS - 1, "one segment, laid as the floor");
                     h.assertValueEqual(output(tag), drops, "the cut's ordinary drops, once");
@@ -606,7 +564,7 @@ public final class TunnelRootTests {
     public static void waterBesideTheCutFloodsTheTunnel(GameTestHelper h) {
         takesTheStepAnyway(h, 7, site -> site.set(1, 1, -1, Blocks.WATER), TWO_STONE, site -> {
             h.assertTrue(site.state(1, 1, -1).is(Blocks.WATER), "the source is still there");
-            h.assertFalse(site.level.getFluidState(site.at(0, 1, -1)).isEmpty(), "and water runs into the cut");
+            h.assertFalse(site.level().getFluidState(site.at(0, 1, -1)).isEmpty(), "and water runs into the cut");
             h.assertTrue(site.state(0, 0, -1).is(MiningModule.TUNNEL_ROOT.get()), "the head lives on, wet");
         });
     }
@@ -615,7 +573,7 @@ public final class TunnelRootTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 3 * STEP_WAIT)
     public static void lavaInTheCutIsCutInto(GameTestHelper h) {
         takesTheStepAnyway(h, 22, site -> site.set(0, 1, -1, Blocks.LAVA), List.of("minecraft:cobblestone 1"), site -> {
-            h.assertFalse(site.level.getFluidState(site.at(0, 1, -1)).isEmpty(), "the lava is left to flow");
+            h.assertFalse(site.level().getFluidState(site.at(0, 1, -1)).isEmpty(), "the lava is left to flow");
             h.assertValueEqual(site.loose(), 0, "nothing dropped loose");
         });
     }
@@ -629,7 +587,7 @@ public final class TunnelRootTests {
         takesTheStepAnyway(h, 8, site -> site.set(0, 2, -1, Blocks.GRAVEL), TWO_STONE, site -> {
             h.assertFalse(site.state(0, 2, -1).is(Blocks.GRAVEL), "the gravel has left the roof");
             int fallen = site.state(0, 1, -1).is(Blocks.GRAVEL) ? 1 : 0;
-            for (ItemEntity item : site.level.getEntitiesOfClass(ItemEntity.class, site.yard()))
+            for (ItemEntity item : site.level().getEntitiesOfClass(ItemEntity.class, site.yard()))
                 if (item.getItem().is(Items.GRAVEL)) fallen += item.getItem().getCount();
             h.assertValueEqual(fallen, 1, "one gravel, in the tunnel as a block or as its item");
             h.assertTrue(site.state(0, 0, -1).is(MiningModule.TUNNEL_ROOT.get()), "the head lives");
@@ -643,12 +601,12 @@ public final class TunnelRootTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 3 * STEP_WAIT)
     public static void aHeadThatStepsOverAHoleDiesAndLeavesNothing(GameTestHelper h) {
-        Site site = Site.of(h, 23);
-        site.plant(Direction.NORTH);
-        site.supply(EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
+        Site site = site(h, 23);
+        plant(site, Direction.NORTH);
+        supply(site, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
         site.set(0, -1, -1, Blocks.AIR);
         site.set(0, -2, -1, Blocks.AIR);
-        site.due();
+        due(site);
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(site.state(0, 1, -1).isAir(), "it cuts"))
                 .thenExecute(() -> {
@@ -656,7 +614,7 @@ public final class TunnelRootTests {
                     h.assertTrue(site.state(0, 0, 0).isAir(), "it left the cell behind it");
                     h.assertTrue(site.state(0, -1, -1).isAir(), "no root cell bridges the hole");
                     for (BlockPos cell : BlockPos.betweenClosed(site.at(-6, -1, -6), site.at(6, 2, 6)))
-                        h.assertFalse(site.level.getBlockState(cell).is(MiningModule.TUNNEL_ROOT.get()), "no head");
+                        h.assertFalse(site.level().getBlockState(cell).is(MiningModule.TUNNEL_ROOT.get()), "no head");
                     h.assertTrue(site.state(0, -1, 0).is(EcologyModule.LIVING_SUBSTRATE.get()), "the start stays");
                     h.assertValueEqual(site.loose(), 0, "nothing dropped: not the head, its segments or its cut");
                     site.release();
@@ -670,10 +628,10 @@ public final class TunnelRootTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 100)
     public static void aHeadWhoseGroundIsBrokenDiesWithoutDrops(GameTestHelper h) {
-        Site site = Site.of(h, 24);
-        site.plant(Direction.NORTH);
-        site.supply(EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
-        site.load(tag -> {
+        Site site = site(h, 24);
+        plant(site, Direction.NORTH);
+        supply(site, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
+        load(site, tag -> {
             ListTag output = tag.getList("output", Tag.TAG_COMPOUND);
             CompoundTag coal = new CompoundTag();
             coal.putString("id", "minecraft:coal");
@@ -685,7 +643,7 @@ public final class TunnelRootTests {
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(site.state(0, 0, 0).isAir(), "the head dies"))
                 .thenExecute(() -> {
-                    for (ItemEntity item : site.level.getEntitiesOfClass(ItemEntity.class, site.yard()))
+                    for (ItemEntity item : site.level().getEntitiesOfClass(ItemEntity.class, site.yard()))
                         h.assertFalse(
                                 item.getItem().is(MiningModule.TUNNEL_ROOT_ITEM.get())
                                         || item.getItem().is(MiningModule.ROOT_SEGMENT.get())
@@ -820,35 +778,28 @@ public final class TunnelRootTests {
                 .thenSucceed();
     }
 
-    /** Runs the server's ticker of the block entity of {@code type} at {@code pos} once. */
-    private static <T extends BlockEntity> void tick(ServerLevel level, BlockPos pos, BlockEntityType<T> type) {
-        T entity = type.getBlockEntity(level, pos);
-        BlockEntityTicker<T> ticker = level.getBlockState(pos).getTicker(level, type);
-        if (entity != null && ticker != null) ticker.tick(level, pos, level.getBlockState(pos), entity);
-    }
-
     // ---- limits ----
 
     /** The 64th cell is the last: the head then stops with a full-length root, cuts nothing and pays nothing. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 3 * STEP_WAIT)
     public static void aRootStopsAtSixtyFourCells(GameTestHelper h) {
-        Site site = Site.of(h, 11);
-        site.plant(Direction.NORTH);
+        Site site = site(h, 11);
+        plant(site, Direction.NORTH);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        site.supply(player);
-        site.load(tag -> tag.putInt("cells", Tunnelling.MAX_CELLS - 1));
-        site.due();
+        supply(site, player);
+        load(site, tag -> tag.putInt("cells", Tunnelling.MAX_CELLS - 1));
+        due(site);
         h.startSequence()
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.at(0, 0, -1), "the last cell"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.at(0, 0, -1), "the last cell"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.saved().getInt("cells"), Tunnelling.MAX_CELLS, "sixty-four");
-                    site.due();
+                    h.assertValueEqual(saved(site).getInt("cells"), Tunnelling.MAX_CELLS, "sixty-four");
+                    due(site);
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(
-                        site.stop(player), Optional.of(key(Tunnelling.FULL_LENGTH)), "the root is full length"))
+                        stop(site, player), Optional.of(key(Tunnelling.FULL_LENGTH)), "the root is full length"))
                 .thenExecute(() -> {
-                    CompoundTag tag = site.saved();
-                    h.assertValueEqual(site.head(), site.at(0, 0, -1), "it moves no further");
+                    CompoundTag tag = saved(site);
+                    h.assertValueEqual(head(site), site.at(0, 0, -1), "it moves no further");
                     h.assertTrue(site.state(0, 0, -2).is(Blocks.STONE), "and cuts nothing");
                     h.assertValueEqual(tag.getInt("cells"), Tunnelling.MAX_CELLS, "still sixty-four");
                     h.assertValueEqual(segments(tag), SEGMENTS - 1, "and pays nothing");
@@ -860,17 +811,18 @@ public final class TunnelRootTests {
     /** Segments past sixteen stay in the hand; a full tank refuses a bucket and the bucket stays full. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void theHeadHoldsSixteenSegmentsAndTwoBucketsAndNoMore(GameTestHelper h) {
-        Site site = Site.of(h, 12);
-        site.plant(Direction.NORTH);
+        Site site = site(h, 12);
+        plant(site, Direction.NORTH);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        site.feed(player, new ItemStack(MiningModule.ROOT_SEGMENT.get(), 20));
+        feed(site, player, new ItemStack(MiningModule.ROOT_SEGMENT.get(), 20));
         h.assertValueEqual(player.getMainHandItem().getCount(), 4, "sixteen go in, four stay in the hand");
-        site.feed(player, new ItemStack(MiningModule.ROOT_SEGMENT.get(), 4));
+        feed(site, player, new ItemStack(MiningModule.ROOT_SEGMENT.get(), 4));
         h.assertValueEqual(player.getMainHandItem().getCount(), 4, "a full head takes none");
-        for (int bucket = 0; bucket < 2; bucket++) site.feed(player, new ItemStack(StorageModule.BIOMASS_BUCKET.get()));
-        site.feed(player, new ItemStack(StorageModule.BIOMASS_BUCKET.get()));
+        for (int bucket = 0; bucket < 2; bucket++)
+            feed(site, player, new ItemStack(StorageModule.BIOMASS_BUCKET.get()));
+        feed(site, player, new ItemStack(StorageModule.BIOMASS_BUCKET.get()));
         h.assertTrue(player.getMainHandItem().is(StorageModule.BIOMASS_BUCKET.get()), "a third bucket stays full");
-        CompoundTag tag = site.saved();
+        CompoundTag tag = saved(site);
         h.assertValueEqual(segments(tag), Tunnelling.MAX_SEGMENTS, "sixteen segments");
         h.assertValueEqual(stored(tag), Tunnelling.BIOMASS_CAPACITY_BU, "two buckets");
         site.release();
@@ -883,14 +835,14 @@ public final class TunnelRootTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void theScreenSteersAndNothingButAHandFeedsTheHead(GameTestHelper h) {
-        Site site = Site.of(h, 13);
-        site.plant(Direction.NORTH);
+        Site site = site(h, 13);
+        plant(site, Direction.NORTH);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        TunnelRootMenu menu = site.menu(player);
+        TunnelRootMenu menu = menu(site, player);
         h.assertTrue(menu.clickMenuButton(player, TunnelRootMenu.RIGHT_BUTTON), "right");
-        h.assertValueEqual(site.menu(player).steer(), Steer.RIGHT, "steered right");
+        h.assertValueEqual(menu(site, player).steer(), Steer.RIGHT, "steered right");
         h.assertTrue(menu.clickMenuButton(player, TunnelRootMenu.STRAIGHT_BUTTON), "straight");
-        h.assertValueEqual(site.menu(player).steer(), Steer.STRAIGHT, "steered straight");
+        h.assertValueEqual(menu(site, player).steer(), Steer.STRAIGHT, "steered straight");
         h.assertFalse(menu.clickMenuButton(player, 3), "no fourth way");
         h.assertTrue(menu.getSlot(0).mayPlace(new ItemStack(MiningModule.ROOT_SEGMENT.get())), "segments go in");
         h.assertFalse(menu.getSlot(0).mayPlace(new ItemStack(Items.DIRT)), "nothing else");
@@ -898,10 +850,12 @@ public final class TunnelRootTests {
             h.assertFalse(menu.getSlot(slot).mayPlace(new ItemStack(Items.COBBLESTONE)), "the output only gives");
         for (Direction side : Direction.values()) {
             h.assertTrue(
-                    site.level.getCapability(Capabilities.ItemHandler.BLOCK, site.start, side) == null, "no items");
+                    site.level().getCapability(Capabilities.ItemHandler.BLOCK, site.start(), side) == null, "no items");
             h.assertTrue(
-                    site.level.getCapability(Capabilities.FluidHandler.BLOCK, site.start, side) == null, "no fluid");
-            h.assertTrue(site.level.getCapability(BiomassCapabilities.BLOCK, site.start, side) == null, "no biomass");
+                    site.level().getCapability(Capabilities.FluidHandler.BLOCK, site.start(), side) == null,
+                    "no fluid");
+            h.assertTrue(
+                    site.level().getCapability(BiomassCapabilities.BLOCK, site.start(), side) == null, "no biomass");
         }
         site.release();
         h.succeed();
@@ -934,52 +888,55 @@ public final class TunnelRootTests {
     }
 
     private static void savedSteering(GameTestHelper h, boolean legacy) {
-        Site site = Site.of(h, legacy ? 32 : 14);
-        site.plant(Direction.NORTH);
+        Site site = site(h, legacy ? 32 : 14);
+        plant(site, Direction.NORTH);
         ServerPlayer steward = player(h);
-        site.supply(steward);
+        supply(site, steward);
         site.set(0, 0, -1, Blocks.COAL_ORE);
-        site.due();
+        due(site);
         BlockEntity[] before = new BlockEntity[1];
         CompoundTag[] saved = new CompoundTag[1];
         h.startSequence()
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.at(0, 0, -1), "one step"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.at(0, 0, -1), "one step"))
                 .thenExecute(() -> {
-                    site.menu(steward).clickMenuButton(steward, TunnelRootMenu.RIGHT_BUTTON);
-                    before[0] = site.entity();
-                    saved[0] = site.saved();
+                    menu(site, steward).clickMenuButton(steward, TunnelRootMenu.RIGHT_BUTTON);
+                    before[0] = entity(site);
+                    saved[0] = saved(site);
                     if (legacy) {
                         saved[0].putInt("steer", Steer.RIGHT.ordinal());
-                        site.level.setBlock(
-                                site.head(),
-                                site.level.getBlockState(site.head()).setValue(TunnelRootBlock.STEER, Stride.STRAIGHT),
-                                Block.UPDATE_CLIENTS);
-                        site.entity().loadWithComponents(saved[0], site.level.registryAccess());
+                        site.level()
+                                .setBlock(
+                                        head(site),
+                                        site.level()
+                                                .getBlockState(head(site))
+                                                .setValue(TunnelRootBlock.STEER, Stride.STRAIGHT),
+                                        Block.UPDATE_CLIENTS);
+                        entity(site).loadWithComponents(saved[0], site.level().registryAccess());
                     }
-                    site.level.save(null, true, false);
-                    site.level.setChunkForced(site.chunk.x, site.chunk.z, false);
+                    site.level().save(null, true, false);
+                    site.level().setChunkForced(site.chunk().x, site.chunk().z, false);
                 })
-                .thenWaitUntil(() -> h.assertFalse(site.level.hasChunkAt(site.start), "the chunk is gone"))
-                .thenExecute(() -> site.level.save(null, true, false))
+                .thenWaitUntil(() -> h.assertFalse(site.level().hasChunkAt(site.start()), "the chunk is gone"))
+                .thenExecute(() -> site.level().save(null, true, false))
                 .thenIdle(2 * Tunnelling.RETRY_TICKS)
-                .thenExecute(() -> TestChunks.force(site.level, site.chunk))
+                .thenExecute(() -> TestChunks.force(site.level(), site.chunk()))
                 .thenWaitUntil(() -> h.assertTrue(
-                        site.level.hasChunkAt(site.start) && site.level.getBlockEntity(site.at(0, 0, -1)) != null,
+                        site.level().hasChunkAt(site.start()) && site.level().getBlockEntity(site.at(0, 0, -1)) != null,
                         "the chunk and the head are back"))
                 .thenExecute(() -> {
-                    h.assertTrue(site.entity() != before[0], "a new block entity, read from the saved chunk");
-                    CompoundTag back = site.saved();
+                    h.assertTrue(entity(site) != before[0], "a new block entity, read from the saved chunk");
+                    CompoundTag back = saved(site);
                     for (String key : List.of("segments", "output", "tank", "cells", "steward"))
                         h.assertValueEqual(back.get(key), saved[0].get(key), key + " survives");
-                    h.assertValueEqual(site.menu(steward).steer(), Steer.RIGHT, "the steering survives in its state");
+                    h.assertValueEqual(menu(site, steward).steer(), Steer.RIGHT, "the steering survives in its state");
                     h.assertValueEqual(output(back), List.of("minecraft:cobblestone 1", "minecraft:coal 1"), "drops");
                     int waited = back.getInt("ticks") - saved[0].getInt("ticks");
                     h.assertTrue(waited >= 0 && waited <= 5, "it did not work while gone: " + waited);
-                    site.due();
+                    due(site);
                 })
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.at(1, 0, -1), "it carries on, steered right"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.at(1, 0, -1), "it carries on, steered right"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.saved().getInt("cells"), 2, "from where it was");
+                    h.assertValueEqual(saved(site).getInt("cells"), 2, "from where it was");
                     site.release();
                 })
                 .thenSucceed();
@@ -988,23 +945,23 @@ public final class TunnelRootTests {
     /** Impossible saved numbers are kept as they were; the head then does nothing and takes nothing. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 3 * STEP_WAIT)
     public static void anUnreadableHeadKeepsItsSavedBytesAndDoesNothing(GameTestHelper h) {
-        Site site = Site.of(h, 15);
-        site.plant(Direction.NORTH);
+        Site site = site(h, 15);
+        plant(site, Direction.NORTH);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        site.supply(player);
-        site.load(tag -> {
+        supply(site, player);
+        load(site, tag -> {
             tag.putInt("cells", Tunnelling.MAX_CELLS + 1);
             tag.putInt("ticks", Tunnelling.STEP_TICKS);
         });
         h.startSequence()
                 .thenIdle(2 * Tunnelling.RETRY_TICKS)
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.head(), site.start, "it does not move");
+                    h.assertValueEqual(head(site), site.start(), "it does not move");
                     h.assertTrue(site.state(0, 0, -1).is(Blocks.STONE), "it cuts nothing");
-                    site.feed(player, new ItemStack(MiningModule.ROOT_SEGMENT.get(), 2));
+                    feed(site, player, new ItemStack(MiningModule.ROOT_SEGMENT.get(), 2));
                     h.assertValueEqual(player.getMainHandItem().getCount(), 2, "it takes nothing");
-                    site.menu(player).clickMenuButton(player, TunnelRootMenu.LEFT_BUTTON);
-                    CompoundTag kept = site.saved();
+                    menu(site, player).clickMenuButton(player, TunnelRootMenu.LEFT_BUTTON);
+                    CompoundTag kept = saved(site);
                     h.assertValueEqual(kept.getInt("cells"), Tunnelling.MAX_CELLS + 1, "the saved bytes stay");
                     h.assertValueEqual(segments(kept), SEGMENTS, "all of them");
                     h.assertValueEqual(
@@ -1022,18 +979,18 @@ public final class TunnelRootTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aBrokenHeadComesOutWholeAndKeepsItsRoot(GameTestHelper h) {
-        Site site = Site.of(h, 16);
-        site.plant(Direction.NORTH);
+        Site site = site(h, 16);
+        plant(site, Direction.NORTH);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        site.supply(player);
-        site.load(tag -> tag.putInt("cells", 5));
-        site.menu(player).clickMenuButton(player, TunnelRootMenu.LEFT_BUTTON);
-        CompoundTag held = site.saved();
+        supply(site, player);
+        load(site, tag -> tag.putInt("cells", 5));
+        menu(site, player).clickMenuButton(player, TunnelRootMenu.LEFT_BUTTON);
+        CompoundTag held = saved(site);
         List<ItemStack> drops = Block.getDrops(
-                site.level.getBlockState(site.start),
-                site.level,
-                site.start,
-                site.entity(),
+                site.level().getBlockState(site.start()),
+                site.level(),
+                site.start(),
+                entity(site),
                 player,
                 new ItemStack(InteractionModule.SURGICAL_BLADE.get()));
         h.assertValueEqual(drops.size(), 1, "one item, nothing spilled: " + drops);
@@ -1053,7 +1010,7 @@ public final class TunnelRootTests {
         BlockState placed = site.state(2, 0, 0);
         h.assertTrue(placed.is(MiningModule.TUNNEL_ROOT.get()), "planted again");
         h.assertValueEqual(placed.getValue(TunnelRootBlock.FACING), Direction.EAST, "facing away from the player");
-        CompoundTag again = site.saved();
+        CompoundTag again = saved(site);
         for (String key : List.of("segments", "output", "tank", "cells", "steer"))
             h.assertValueEqual(again.get(key), held.get(key), key + " travels on the item");
         h.assertValueEqual(again.getInt("cells"), 5, "the cells it laid");
@@ -1064,9 +1021,9 @@ public final class TunnelRootTests {
     /** A bud on substrate grows a head from survival materials, facing away from the player who grew it. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aBudGrowsAHeadFacingAwayFromTheGrower(GameTestHelper h) {
-        Site site = Site.of(h, 17);
+        Site site = site(h, 17);
         site.set(0, -1, 0, EcologyTests.mature());
-        site.level.setBlockAndUpdate(site.start, OrganModule.ORGAN_BUD.get().defaultBlockState());
+        site.level().setBlockAndUpdate(site.start(), OrganModule.ORGAN_BUD.get().defaultBlockState());
         Player grower = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         grower.setYRot(-90F); // facing east
         // the pickaxe first: only this growth takes one, so the bud's choice is fixed before the bones
@@ -1076,20 +1033,20 @@ public final class TunnelRootTests {
                 new ItemStack(Items.ROTTEN_FLESH, 4))) {
             h.assertTrue(site.state(0, 0, 0).is(OrganModule.ORGAN_BUD.get()), "still a bud");
             grower.setItemInHand(InteractionHand.MAIN_HAND, material);
-            site.level
-                    .getBlockState(site.start)
+            site.level()
+                    .getBlockState(site.start())
                     .useItemOn(
                             material,
-                            site.level,
+                            site.level(),
                             grower,
                             InteractionHand.MAIN_HAND,
-                            new BlockHitResult(Vec3.atCenterOf(site.start), Direction.UP, site.start, false));
+                            new BlockHitResult(Vec3.atCenterOf(site.start()), Direction.UP, site.start(), false));
             h.assertTrue(grower.getMainHandItem().isEmpty(), "the bud takes " + material);
         }
         BlockState head = site.state(0, 0, 0);
         h.assertTrue(head.is(MiningModule.TUNNEL_ROOT.get()), "a head has grown");
         h.assertValueEqual(head.getValue(TunnelRootBlock.FACING), Direction.EAST, "facing away from the grower");
-        CompoundTag fresh = site.saved();
+        CompoundTag fresh = saved(site);
         h.assertValueEqual(fresh.getInt("cells"), 0, "no cells yet");
         h.assertValueEqual(segments(fresh), 0, "and no supplies");
         site.release();

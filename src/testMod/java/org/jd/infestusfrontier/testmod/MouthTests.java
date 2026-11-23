@@ -1,15 +1,11 @@
 package org.jd.infestusfrontier.testmod;
 
-import com.mojang.authlib.GameProfile;
-import java.util.OptionalInt;
-import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -33,7 +29,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -804,22 +799,6 @@ public final class MouthTests {
     }
 
     private static ServerPlayer fakePlayer(GameTestHelper h) {
-        return new MenuPlayer(h.getLevel());
-    }
-
-    /**
-     * A server player that is never in the player list, so no login event or other test sees it. It opens a menu the
-     * way the server does, without the transfer to a client it does not have.
-     */
-    private static final class MenuPlayer extends FakePlayer {
-        MenuPlayer(ServerLevel level) {
-            super(level, new GameProfile(UUID.fromString("3c6e8f1a-6d1e-4b8e-9a64-2f5c0e7d4b11"), "mouth_tests"));
-        }
-
-        @Override
-        public OptionalInt openMenu(MenuProvider provider, Consumer<RegistryFriendlyByteBuf> extra) {
-            containerMenu = provider.createMenu(1, getInventory(), this);
-            return OptionalInt.of(1);
-        }
+        return new MenuPlayer(h.getLevel(), "mouth_tests");
     }
 }

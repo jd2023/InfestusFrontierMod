@@ -17,7 +17,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -49,96 +48,79 @@ public final class LeachingPodTests {
     /** Ticks a whole run of layers takes, with a margin. */
     private static final int RUN_TICKS = 700;
 
-    /** A pod's yard: the pod at {@code pod}, in the middle of a chunk, with its own chunk forced. */
-    private record Site(ServerLevel level, BlockPos pod, ChunkPos chunk) {
-        static Site of(GameTestHelper h, int slot) {
-            BlockPos origin = h.absolutePos(BlockPos.ZERO);
-            BlockPos pod =
-                    new BlockPos((origin.getX() & ~15) + 192008, TOP, (origin.getZ() & ~15) + 230408 + slot * 64);
-            Site site = new Site(h.getLevel(), pod, new ChunkPos(pod));
-            TestChunks.force(site.level, site.chunk);
-            site.clear();
-            return site;
-        }
+    /** A pod's yard: the pod at {@code start}, in the middle of a chunk, with its own chunk forced. */
+    private static Site site(GameTestHelper h, int slot) {
+        return Site.of(
+                h,
+                new BlockPos(192008, TOP, 230408),
+                slot,
+                new BlockPos(-BOX - 1, -Leaching.MAX_LAYERS - 3, -BOX - 1),
+                new BlockPos(BOX + 1, 2, BOX + 1));
+    }
 
-        BlockPos at(int dx, int below, int dz) {
-            return pod.offset(dx, -below, dz);
-        }
+    /** The cell {@code dx}, {@code dz} from the pod, {@code below} layers under it. */
+    private static BlockPos at(Site site, int dx, int below, int dz) {
+        return site.at(dx, -below, dz);
+    }
 
-        void set(int dx, int below, int dz, BlockState state) {
-            level.setBlockAndUpdate(at(dx, below, dz), state);
-        }
+    private static void set(Site site, int dx, int below, int dz, BlockState state) {
+        site.level().setBlockAndUpdate(at(site, dx, below, dz), state);
+    }
 
-        /** Every cell of the yard from one layer above the pod to {@code layers} below it, as one block. */
-        void fill(int fromBelow, int toBelow, BlockState state) {
-            for (int below = fromBelow; below <= toBelow; below++)
-                for (int dx = -BOX; dx <= BOX; dx++) for (int dz = -BOX; dz <= BOX; dz++) set(dx, below, dz, state);
-        }
+    /** Every cell of the yard from one layer above the pod to {@code layers} below it, as one block. */
+    private static void fill(Site site, int fromBelow, int toBelow, BlockState state) {
+        for (int below = fromBelow; below <= toBelow; below++)
+            for (int dx = -BOX; dx <= BOX; dx++) for (int dz = -BOX; dz <= BOX; dz++) set(site, dx, below, dz, state);
+    }
 
-        /** A pod on a substrate cell over {@code layers} layers of {@code ground}. */
-        void plant(int layers, BlockState ground) {
-            fill(1, layers + 1, ground);
-            set(0, 1, 0, EcologyTests.mature());
-            level.setBlockAndUpdate(pod, MiningModule.LEACHING_POD.get().defaultBlockState());
-        }
+    /** A pod on a substrate cell over {@code layers} layers of {@code ground}. */
+    private static void plant(Site site, int layers, BlockState ground) {
+        fill(site, 1, layers + 1, ground);
+        set(site, 0, 1, 0, EcologyTests.mature());
+        site.level()
+                .setBlockAndUpdate(site.start(), MiningModule.LEACHING_POD.get().defaultBlockState());
+    }
 
-        void clear() {
-            for (int below = -2; below <= Leaching.MAX_LAYERS + 3; below++)
-                for (int dx = -BOX - 1; dx <= BOX + 1; dx++)
-                    for (int dz = -BOX - 1; dz <= BOX + 1; dz++) {
-                        BlockPos cell = at(dx, below, dz);
-                        level.removeBlockEntity(cell);
-                        level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    }
-        }
+    private static CompoundTag saved(Site site) {
+        return site.saved(BlockPos.ZERO);
+    }
 
-        void release() {
-            clear();
-            level.setChunkForced(chunk.x, chunk.z, false);
-        }
+    private static boolean spent(Site site) {
+        return site.level().getBlockState(site.start()).getValue(LeachingPodBlock.SPENT);
+    }
 
-        CompoundTag saved() {
-            return level.getBlockEntity(pod).saveWithFullMetadata(level.registryAccess());
-        }
+    /** Leached Rock in the yard, below the pod. */
+    private static int leached(Site site) {
+        int count = 0;
+        for (int below = 0; below <= Leaching.MAX_LAYERS + 3; below++) count += leachedIn(site, below);
+        return count;
+    }
 
-        boolean spent() {
-            return level.getBlockState(pod).getValue(LeachingPodBlock.SPENT);
-        }
-
-        /** Leached Rock in the yard, below the pod. */
-        int leached() {
-            int count = 0;
-            for (int below = 0; below <= Leaching.MAX_LAYERS + 3; below++)
-                for (int dx = -BOX; dx <= BOX; dx++)
-                    for (int dz = -BOX; dz <= BOX; dz++)
-                        if (level.getBlockState(at(dx, below, dz)).is(MiningModule.LEACHED_ROCK.get())) count++;
-            return count;
-        }
-
-        /** Parts of the pod's root in the yard, below the pod. */
-        int rooted() {
-            int count = 0;
-            for (int below = 0; below <= Leaching.MAX_LAYERS + 3; below++)
-                for (int dx = -BOX; dx <= BOX; dx++)
-                    for (int dz = -BOX; dz <= BOX; dz++)
-                        if (level.getBlockState(at(dx, below, dz)).is(MiningModule.LEACHING_ROOT.get())) count++;
-            return count;
-        }
-
-        /** Items lying loose around the pod's column. */
-        int loose() {
-            return level.getEntitiesOfClass(ItemEntity.class, new AABB(pod).inflate(BOX, Leaching.MAX_LAYERS + 2, BOX))
-                    .size();
-        }
-
-        /** Leached Rock in layer {@code below} below the pod. */
-        int leachedIn(int below) {
-            int count = 0;
+    /** Parts of the pod's root in the yard, below the pod. */
+    private static int rooted(Site site) {
+        int count = 0;
+        for (int below = 0; below <= Leaching.MAX_LAYERS + 3; below++)
             for (int dx = -BOX; dx <= BOX; dx++)
                 for (int dz = -BOX; dz <= BOX; dz++)
-                    if (level.getBlockState(at(dx, below, dz)).is(MiningModule.LEACHED_ROCK.get())) count++;
-            return count;
-        }
+                    if (site.level().getBlockState(at(site, dx, below, dz)).is(MiningModule.LEACHING_ROOT.get()))
+                        count++;
+        return count;
+    }
+
+    /** Items lying loose around the pod's column. */
+    private static int loose(Site site) {
+        return site.level()
+                .getEntitiesOfClass(ItemEntity.class, new AABB(site.start()).inflate(BOX, Leaching.MAX_LAYERS + 2, BOX))
+                .size();
+    }
+
+    /** Leached Rock in layer {@code below} below the pod. */
+    private static int leachedIn(Site site, int below) {
+        int count = 0;
+        for (int dx = -BOX; dx <= BOX; dx++)
+            for (int dz = -BOX; dz <= BOX; dz++)
+                if (site.level().getBlockState(at(site, dx, below, dz)).is(MiningModule.LEACHED_ROCK.get())) count++;
+        return count;
     }
 
     private static BlockState state(Block block) {
@@ -156,48 +138,49 @@ public final class LeachingPodTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = RUN_TICKS + 100)
     public static void aPodLeachesOnlyTaggedSoftGroundInSevenWideDiscsDownToSixteenLayers(GameTestHelper h) {
-        Site site = Site.of(h, 0);
-        site.fill(2, Leaching.MAX_LAYERS, state(Blocks.STONE));
-        site.fill(Leaching.MAX_LAYERS + 1, Leaching.MAX_LAYERS + 1, state(Blocks.DIRT));
-        site.fill(0, 1, state(Blocks.DIRT));
-        site.set(0, 1, 0, EcologyTests.mature());
-        site.set(0, 0, 0, state(Blocks.AIR));
+        Site site = site(h, 0);
+        fill(site, 2, Leaching.MAX_LAYERS, state(Blocks.STONE));
+        fill(site, Leaching.MAX_LAYERS + 1, Leaching.MAX_LAYERS + 1, state(Blocks.DIRT));
+        fill(site, 0, 1, state(Blocks.DIRT));
+        set(site, 0, 1, 0, EcologyTests.mature());
+        set(site, 0, 0, 0, state(Blocks.AIR));
         // layer 2: ore, a chest, water and obsidian stand in the stone
-        site.set(1, 2, 0, state(Blocks.IRON_ORE));
-        site.set(-2, 2, 1, state(Blocks.DIAMOND_ORE));
-        site.set(0, 2, 2, state(Blocks.CHEST));
-        ((ChestBlockEntity) site.level.getBlockEntity(site.at(0, 2, 2))).setItem(0, new ItemStack(Items.BONE, 7));
-        site.set(2, 2, -1, state(Blocks.WATER));
-        site.set(0, 2, -2, state(Blocks.OBSIDIAN));
+        set(site, 1, 2, 0, state(Blocks.IRON_ORE));
+        set(site, -2, 2, 1, state(Blocks.DIAMOND_ORE));
+        set(site, 0, 2, 2, state(Blocks.CHEST));
+        ((ChestBlockEntity) site.level().getBlockEntity(at(site, 0, 2, 2))).setItem(0, new ItemStack(Items.BONE, 7));
+        set(site, 2, 2, -1, state(Blocks.WATER));
+        set(site, 0, 2, -2, state(Blocks.OBSIDIAN));
         // layer 3: deepslate throughout, a tagged block that is too hard
-        site.fill(3, 3, state(Blocks.DEEPSLATE));
+        fill(site, 3, 3, state(Blocks.DEEPSLATE));
         // layer 4: loose and sandy ground, and a block with a block entity
-        site.fill(4, 4, state(Blocks.SAND));
+        fill(site, 4, 4, state(Blocks.SAND));
         for (int dx = -BOX; dx <= BOX; dx += 2)
-            for (int dz = -BOX; dz <= BOX; dz += 2) site.set(dx, 4, dz, state(Blocks.GRAVEL));
-        site.set(0, 4, 1, state(Blocks.SANDSTONE));
-        site.set(1, 4, 1, state(Blocks.SUSPICIOUS_SAND));
+            for (int dz = -BOX; dz <= BOX; dz += 2) set(site, dx, 4, dz, state(Blocks.GRAVEL));
+        set(site, 0, 4, 1, state(Blocks.SANDSTONE));
+        set(site, 1, 4, 1, state(Blocks.SUSPICIOUS_SAND));
         // layer 5: the Nether's ground, and a quartz ore
-        site.fill(5, 5, state(Blocks.NETHERRACK));
-        site.set(1, 5, 0, state(Blocks.BASALT));
-        site.set(-1, 5, 0, state(Blocks.BLACKSTONE));
-        site.set(0, 5, 1, state(Blocks.NETHER_QUARTZ_ORE));
+        fill(site, 5, 5, state(Blocks.NETHERRACK));
+        set(site, 1, 5, 0, state(Blocks.BASALT));
+        set(site, -1, 5, 0, state(Blocks.BLACKSTONE));
+        set(site, 0, 5, 1, state(Blocks.NETHER_QUARTZ_ORE));
         // layer 6: the other base stones, a cave and lava
-        site.fill(6, 6, state(Blocks.ANDESITE));
-        site.set(1, 6, 0, state(Blocks.GRANITE));
-        site.set(-1, 6, 0, state(Blocks.DIORITE));
-        site.set(0, 6, 1, state(Blocks.TUFF));
-        site.set(1, 6, -1, state(Blocks.AIR));
-        site.set(-1, 6, -1, state(Blocks.LAVA));
+        fill(site, 6, 6, state(Blocks.ANDESITE));
+        set(site, 1, 6, 0, state(Blocks.GRANITE));
+        set(site, -1, 6, 0, state(Blocks.DIORITE));
+        set(site, 0, 6, 1, state(Blocks.TUFF));
+        set(site, 1, 6, -1, state(Blocks.AIR));
+        set(site, -1, 6, -1, state(Blocks.LAVA));
         // layer 7: dirt of several kinds
-        site.fill(7, 7, state(Blocks.DIRT));
-        site.set(1, 7, 0, state(Blocks.GRASS_BLOCK));
-        site.set(-1, 7, 0, state(Blocks.PODZOL));
-        site.set(0, 7, 1, state(Blocks.COARSE_DIRT));
-        site.level.setBlockAndUpdate(site.pod, MiningModule.LEACHING_POD.get().defaultBlockState());
+        fill(site, 7, 7, state(Blocks.DIRT));
+        set(site, 1, 7, 0, state(Blocks.GRASS_BLOCK));
+        set(site, -1, 7, 0, state(Blocks.PODZOL));
+        set(site, 0, 7, 1, state(Blocks.COARSE_DIRT));
+        site.level()
+                .setBlockAndUpdate(site.start(), MiningModule.LEACHING_POD.get().defaultBlockState());
         List<BlockState> before = snapshot(site);
         h.startSequence()
-                .thenWaitUntil(() -> h.assertTrue(site.spent(), "the pod has done its work"))
+                .thenWaitUntil(() -> h.assertTrue(spent(site), "the pod has done its work"))
                 .thenExecute(() -> {
                     int[] expected = new int[Leaching.MAX_LAYERS + 2];
                     expected[1] = Leaching.MAX_BLOCKS_PER_LAYER - 1; // the root under the pod
@@ -211,76 +194,81 @@ public final class LeachingPodTests {
                         expected[below] = Leaching.MAX_BLOCKS_PER_LAYER;
                     int total = 0;
                     for (int below = 1; below <= Leaching.MAX_LAYERS; below++) {
-                        h.assertValueEqual(site.leachedIn(below), expected[below], "layer " + below + " leached");
+                        h.assertValueEqual(leachedIn(site, below), expected[below], "layer " + below + " leached");
                         total += expected[below];
                     }
-                    h.assertValueEqual(site.leached(), total, "no Leached Rock outside the sixteen discs");
-                    h.assertValueEqual(site.rooted(), 2, "the root grew through the substrate and the stone");
+                    h.assertValueEqual(leached(site), total, "no Leached Rock outside the sixteen discs");
+                    h.assertValueEqual(rooted(site), 2, "the root grew through the substrate and the stone");
                     int index = 0;
                     for (int below = -1; below <= Leaching.MAX_LAYERS + 2; below++)
                         for (int dx = -BOX; dx <= BOX; dx++)
                             for (int dz = -BOX; dz <= BOX; dz++) {
-                                BlockPos cell = site.at(dx, below, dz);
+                                BlockPos cell = at(site, dx, below, dz);
                                 BlockState was = before.get(index++);
                                 boolean inDisc = Leaching.DISC.contains(new Leaching.Cell(dx, dz));
                                 boolean worked = inDisc && below >= 1 && below <= Leaching.MAX_LAYERS;
                                 if (!worked || !was.is(MiningModule.LEACHABLE) || !isSoft(site, cell, was))
                                     h.assertTrue(
-                                            site.level.getBlockState(cell).equals(was) || cell.equals(site.pod),
+                                            site.level().getBlockState(cell).equals(was) || cell.equals(site.start()),
                                             "untouched: " + cell + " was " + was);
                             }
                     h.assertTrue(
-                            site.level.getBlockState(site.at(1, 2, 0)).is(Blocks.IRON_ORE), "the iron ore is in place");
+                            site.level().getBlockState(at(site, 1, 2, 0)).is(Blocks.IRON_ORE),
+                            "the iron ore is in place");
                     h.assertTrue(
-                            site.level.getBlockState(site.at(-2, 2, 1)).is(Blocks.DIAMOND_ORE),
+                            site.level().getBlockState(at(site, -2, 2, 1)).is(Blocks.DIAMOND_ORE),
                             "the diamond ore is in place");
                     h.assertTrue(
-                            ((ChestBlockEntity) site.level.getBlockEntity(site.at(0, 2, 2))).countItem(Items.BONE) == 7,
+                            ((ChestBlockEntity) site.level().getBlockEntity(at(site, 0, 2, 2))).countItem(Items.BONE)
+                                    == 7,
                             "the chest still holds its bones");
-                    h.assertTrue(site.level.getBlockState(site.at(2, 2, -1)).is(Blocks.WATER), "the water stays water");
-                    h.assertTrue(site.level.getBlockState(site.at(-1, 6, -1)).is(Blocks.LAVA), "the lava stays lava");
                     h.assertTrue(
-                            site.level.getBlockState(site.at(0, 3, 0)).is(Blocks.DEEPSLATE),
+                            site.level().getBlockState(at(site, 2, 2, -1)).is(Blocks.WATER), "the water stays water");
+                    h.assertTrue(
+                            site.level().getBlockState(at(site, -1, 6, -1)).is(Blocks.LAVA), "the lava stays lava");
+                    h.assertTrue(
+                            site.level().getBlockState(at(site, 0, 3, 0)).is(Blocks.DEEPSLATE),
                             "deepslate is too hard for a pod");
                     h.assertTrue(
-                            site.level.getBlockState(site.at(1, 4, 1)).is(Blocks.SUSPICIOUS_SAND),
+                            site.level().getBlockState(at(site, 1, 4, 1)).is(Blocks.SUSPICIOUS_SAND),
                             "a block with a block entity stays");
                     h.assertTrue(
-                            site.level.getBlockState(site.at(0, 1, 0)).is(MiningModule.LEACHING_ROOT.get()),
+                            site.level().getBlockState(at(site, 0, 1, 0)).is(MiningModule.LEACHING_ROOT.get()),
                             "the first layer includes the substrate under the pod: it is the root's top");
                     h.assertTrue(
-                            site.level.getBlockState(site.at(0, 2, 0)).is(MiningModule.LEACHING_ROOT.get()),
+                            site.level().getBlockState(at(site, 0, 2, 0)).is(MiningModule.LEACHING_ROOT.get()),
                             "the root grows on through stone");
                     h.assertTrue(
-                            site.level.getBlockState(site.at(0, 4, 0)).is(MiningModule.LEACHED_ROCK.get()),
+                            site.level().getBlockState(at(site, 0, 4, 0)).is(MiningModule.LEACHED_ROCK.get()),
                             "under the deepslate that ended it the column is plain Leached Rock: the root never resumes");
                     h.assertTrue(
-                            site.level
-                                    .getBlockState(site.at(0, Leaching.MAX_LAYERS + 1, 0))
+                            site.level()
+                                    .getBlockState(at(site, 0, Leaching.MAX_LAYERS + 1, 0))
                                     .is(Blocks.DIRT),
                             "the layer after the sixteenth is untouched");
                     h.assertTrue(
-                            site.level.getBlockState(site.at(3, 1, 3)).is(Blocks.DIRT),
+                            site.level().getBlockState(at(site, 3, 1, 3)).is(Blocks.DIRT),
                             "a corner of the square is not in the disc");
                     h.assertTrue(
-                            site.level.getBlockState(site.at(4, 1, 0)).is(Blocks.DIRT),
+                            site.level().getBlockState(at(site, 4, 1, 0)).is(Blocks.DIRT),
                             "the disc is seven wide, not nine");
-                    CompoundTag tag = site.saved();
+                    CompoundTag tag = saved(site);
                     h.assertValueEqual(tag.getInt("layers"), Leaching.MAX_LAYERS, "sixteen layers worked");
                     h.assertValueEqual(
                             tag.getInt("charges"), 1, "fifteen charges paid: the layer that changed nothing was free");
                     for (int below = 1; below <= Leaching.MAX_LAYERS; below++)
                         for (int dx = -3; dx <= 3; dx++)
                             for (int dz = -3; dz <= 3; dz++) {
-                                BlockState rock = site.level.getBlockState(site.at(dx, below, dz));
+                                BlockState rock = site.level().getBlockState(at(site, dx, below, dz));
                                 if (rock.is(MiningModule.LEACHED_ROCK.get()))
                                     h.assertValueEqual(rock.getLightEmission(), 0, "Leached Rock gives no light");
                             }
                     h.assertTrue(
-                            site.level.getBlockState(site.at(0, 1, 0)).getLightEmission() > 0,
+                            site.level().getBlockState(at(site, 0, 1, 0)).getLightEmission() > 0,
                             "the root lights the pit");
                     h.assertTrue(
-                            site.level.getBlockState(site.pod).is(MiningModule.LEACHING_POD.get()), "the pod stays");
+                            site.level().getBlockState(site.start()).is(MiningModule.LEACHING_POD.get()),
+                            "the pod stays");
                     site.release();
                 })
                 .thenSucceed();
@@ -288,7 +276,7 @@ public final class LeachingPodTests {
 
     /** What the pod's rule says about {@code was} at {@code cell}: soft enough, no fluid, no block entity. */
     private static boolean isSoft(Site site, BlockPos cell, BlockState was) {
-        return Leaching.softEnough(was.getDestroySpeed(site.level, cell))
+        return Leaching.softEnough(was.getDestroySpeed(site.level(), cell))
                 && was.getFluidState().isEmpty()
                 && !was.hasBlockEntity();
     }
@@ -298,7 +286,7 @@ public final class LeachingPodTests {
         List<BlockState> cells = new java.util.ArrayList<>();
         for (int below = -1; below <= Leaching.MAX_LAYERS + 2; below++)
             for (int dx = -BOX; dx <= BOX; dx++)
-                for (int dz = -BOX; dz <= BOX; dz++) cells.add(site.level.getBlockState(site.at(dx, below, dz)));
+                for (int dz = -BOX; dz <= BOX; dz++) cells.add(site.level().getBlockState(at(site, dx, below, dz)));
         return cells;
     }
 
@@ -310,32 +298,33 @@ public final class LeachingPodTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = RUN_TICKS)
     public static void theRootEndsAtOreOrACavityAndNeverReplacesIt(GameTestHelper h) {
-        Site ore = Site.of(h, 8);
-        ore.plant(6, state(Blocks.STONE));
-        ore.set(0, 3, 0, state(Blocks.IRON_ORE));
-        Site cave = Site.of(h, 9);
-        cave.plant(6, state(Blocks.STONE));
-        cave.set(0, 3, 0, state(Blocks.AIR));
+        Site ore = site(h, 8);
+        plant(ore, 6, state(Blocks.STONE));
+        set(ore, 0, 3, 0, state(Blocks.IRON_ORE));
+        Site cave = site(h, 9);
+        plant(cave, 6, state(Blocks.STONE));
+        set(cave, 0, 3, 0, state(Blocks.AIR));
         h.startSequence()
-                .thenWaitUntil(() -> h.assertTrue(ore.spent() && cave.spent(), "both pods have done their work"))
+                .thenWaitUntil(() -> h.assertTrue(spent(ore) && spent(cave), "both pods have done their work"))
                 .thenExecute(() -> {
                     for (Site site : List.of(ore, cave)) {
                         for (int below = 1; below <= 2; below++)
                             h.assertTrue(
-                                    site.level
-                                            .getBlockState(site.at(0, below, 0))
+                                    site.level()
+                                            .getBlockState(at(site, 0, below, 0))
                                             .is(MiningModule.LEACHING_ROOT.get()),
                                     "the root down to layer " + below);
-                        h.assertValueEqual(site.rooted(), 2, "and no further");
+                        h.assertValueEqual(rooted(site), 2, "and no further");
                         for (int below = 4; below <= 6; below++)
                             h.assertTrue(
-                                    site.level
-                                            .getBlockState(site.at(0, below, 0))
+                                    site.level()
+                                            .getBlockState(at(site, 0, below, 0))
                                             .is(MiningModule.LEACHED_ROCK.get()),
                                     "below the break the column is Leached Rock, layer " + below);
                     }
-                    h.assertTrue(ore.level.getBlockState(ore.at(0, 3, 0)).is(Blocks.IRON_ORE), "the ore is untouched");
-                    h.assertTrue(cave.level.getBlockState(cave.at(0, 3, 0)).isAir(), "the cavity stays open");
+                    h.assertTrue(
+                            ore.level().getBlockState(at(ore, 0, 3, 0)).is(Blocks.IRON_ORE), "the ore is untouched");
+                    h.assertTrue(cave.level().getBlockState(at(cave, 0, 3, 0)).isAir(), "the cavity stays open");
                     ore.release();
                     cave.release();
                 })
@@ -348,39 +337,43 @@ public final class LeachingPodTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = RUN_TICKS)
     public static void aPodDiesWithoutDropsWhenTheBlockUnderItIsBroken(GameTestHelper h) {
-        Site working = Site.of(h, 6);
-        working.plant(Leaching.MAX_LAYERS, state(Blocks.STONE));
-        Site finished = Site.of(h, 7);
-        finished.plant(1, state(Blocks.STONE));
+        Site working = site(h, 6);
+        plant(working, Leaching.MAX_LAYERS, state(Blocks.STONE));
+        Site finished = site(h, 7);
+        plant(finished, 1, state(Blocks.STONE));
         ServerPlayer miner = TestDrops.miner(h, new ItemStack(Items.DIAMOND_SHOVEL));
         h.startSequence()
-                .thenWaitUntil(() -> h.assertTrue(working.saved().getInt("layers") >= 3, "one pod is at work"))
+                .thenWaitUntil(() -> h.assertTrue(saved(working).getInt("layers") >= 3, "one pod is at work"))
                 .thenExecute(() -> {
-                    h.assertFalse(working.spent(), "still working");
+                    h.assertFalse(spent(working), "still working");
                     h.assertTrue(
-                            working.level.getBlockState(working.at(0, 1, 0)).is(MiningModule.LEACHING_ROOT.get()),
+                            working.level().getBlockState(at(working, 0, 1, 0)).is(MiningModule.LEACHING_ROOT.get()),
                             "it stands on its root");
-                    h.assertTrue(miner.gameMode.destroyBlock(working.at(0, 1, 0)), "a player breaks the root under it");
-                })
-                .thenWaitUntil(() ->
-                        h.assertTrue(working.level.getBlockState(working.pod).isAir(), "the pod is dead"))
-                .thenExecute(() -> {
-                    h.assertValueEqual(working.loose(), 0, "nothing dropped");
                     h.assertTrue(
-                            working.level.getBlockState(working.at(0, 2, 0)).is(MiningModule.LEACHING_ROOT.get()),
-                            "the root below stays");
-                })
-                .thenWaitUntil(() -> h.assertTrue(finished.spent(), "the other pod has finished"))
-                .thenExecute(() -> {
-                    h.assertTrue(
-                            finished.level.getBlockState(finished.at(0, 1, 0)).is(MiningModule.LEACHING_ROOT.get()),
-                            "the finished pod stands on its root too");
-                    h.assertTrue(miner.gameMode.destroyBlock(finished.at(0, 1, 0)), "a player breaks it");
+                            miner.gameMode.destroyBlock(at(working, 0, 1, 0)), "a player breaks the root under it");
                 })
                 .thenWaitUntil(() -> h.assertTrue(
-                        finished.level.getBlockState(finished.pod).isAir(), "the finished pod dies just the same"))
+                        working.level().getBlockState(working.start()).isAir(), "the pod is dead"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(finished.loose(), 0, "and drops nothing either");
+                    h.assertValueEqual(loose(working), 0, "nothing dropped");
+                    h.assertTrue(
+                            working.level().getBlockState(at(working, 0, 2, 0)).is(MiningModule.LEACHING_ROOT.get()),
+                            "the root below stays");
+                })
+                .thenWaitUntil(() -> h.assertTrue(spent(finished), "the other pod has finished"))
+                .thenExecute(() -> {
+                    h.assertTrue(
+                            finished.level()
+                                    .getBlockState(at(finished, 0, 1, 0))
+                                    .is(MiningModule.LEACHING_ROOT.get()),
+                            "the finished pod stands on its root too");
+                    h.assertTrue(miner.gameMode.destroyBlock(at(finished, 0, 1, 0)), "a player breaks it");
+                })
+                .thenWaitUntil(() -> h.assertTrue(
+                        finished.level().getBlockState(finished.start()).isAir(),
+                        "the finished pod dies just the same"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(loose(finished), 0, "and drops nothing either");
                     working.release();
                     finished.release();
                 })
@@ -429,29 +422,30 @@ public final class LeachingPodTests {
             batch = "leaching_unload",
             timeoutTicks = 1500)
     public static void aPodKeepsItsProgressThroughItsChunkLeavingAndReturning(GameTestHelper h) {
-        Site site = Site.of(h, 1);
-        site.plant(Leaching.MAX_LAYERS, state(Blocks.STONE));
+        Site site = site(h, 1);
+        plant(site, Leaching.MAX_LAYERS, state(Blocks.STONE));
         int[] before = new int[2];
         h.startSequence()
                 .thenWaitUntil(
-                        () -> h.assertTrue(site.saved().getInt("layers") >= 3, "the pod has leached three layers"))
+                        () -> h.assertTrue(saved(site).getInt("layers") >= 3, "the pod has leached three layers"))
                 .thenExecute(() -> {
-                    CompoundTag tag = site.saved();
+                    CompoundTag tag = saved(site);
                     before[0] = tag.getInt("layers");
                     before[1] = tag.getInt("charges");
-                    site.level.setChunkForced(site.chunk.x, site.chunk.z, false);
+                    site.level().setChunkForced(site.chunk().x, site.chunk().z, false);
                 })
-                .thenWaitUntil(() -> h.assertFalse(site.level.hasChunkAt(site.pod), "the pod's chunk is gone"))
+                .thenWaitUntil(() -> h.assertFalse(site.level().hasChunkAt(site.start()), "the pod's chunk is gone"))
                 .thenIdle(5 * Leaching.LAYER_TICKS)
-                .thenExecute(() -> TestChunks.force(site.level, site.chunk))
+                .thenExecute(() -> TestChunks.force(site.level(), site.chunk()))
                 .thenWaitUntil(() -> {
-                    h.assertTrue(site.level.hasChunkAt(site.pod), "the chunk is back");
-                    h.assertTrue(site.level.getBlockState(site.pod).is(MiningModule.LEACHING_POD.get()), "the pod");
-                    h.assertTrue(site.level.getBlockEntity(site.pod) != null, "with its block entity");
+                    h.assertTrue(site.level().hasChunkAt(site.start()), "the chunk is back");
+                    h.assertTrue(
+                            site.level().getBlockState(site.start()).is(MiningModule.LEACHING_POD.get()), "the pod");
+                    h.assertTrue(site.level().getBlockEntity(site.start()) != null, "with its block entity");
                 })
                 .thenExecute(() -> {
-                    CompoundTag after = site.saved();
-                    h.assertFalse(site.spent(), "an unloaded pod is not a spent one");
+                    CompoundTag after = saved(site);
+                    h.assertFalse(spent(site), "an unloaded pod is not a spent one");
                     h.assertTrue(
                             after.getInt("layers") >= before[0] && after.getInt("layers") <= before[0] + 1,
                             "it did not work while its chunk was gone: " + before[0] + " then "
@@ -461,21 +455,21 @@ public final class LeachingPodTests {
                             Leaching.MAX_CHARGES - after.getInt("layers"),
                             "one charge a layer, none twice");
                     h.assertValueEqual(
-                            site.leached() + site.rooted(),
+                            leached(site) + rooted(site),
                             after.getInt("layers") * Leaching.MAX_BLOCKS_PER_LAYER,
                             "the ground matches the progress: no layer repeated, none lost");
-                    h.assertValueEqual(site.rooted(), after.getInt("layers"), "one part of root a layer");
+                    h.assertValueEqual(rooted(site), after.getInt("layers"), "one part of root a layer");
                 })
-                .thenWaitUntil(() -> h.assertTrue(site.spent(), "it finishes its work"))
+                .thenWaitUntil(() -> h.assertTrue(spent(site), "it finishes its work"))
                 .thenExecute(() -> {
-                    CompoundTag done = site.saved();
+                    CompoundTag done = saved(site);
                     h.assertValueEqual(done.getInt("layers"), Leaching.MAX_LAYERS, "sixteen layers");
                     h.assertValueEqual(done.getInt("charges"), 0, "sixteen charges, each paid once");
                     h.assertValueEqual(
-                            site.leached() + site.rooted(),
+                            leached(site) + rooted(site),
                             Leaching.MAX_LAYERS * Leaching.MAX_BLOCKS_PER_LAYER,
                             "every layer leached once");
-                    h.assertValueEqual(site.rooted(), Leaching.MAX_LAYERS, "the root runs the whole depth");
+                    h.assertValueEqual(rooted(site), Leaching.MAX_LAYERS, "the root runs the whole depth");
                     site.release();
                 })
                 .thenSucceed();
@@ -484,40 +478,44 @@ public final class LeachingPodTests {
     /** A pod loaded from its own saved tag carries on from it; one whose numbers are impossible waits, untouched. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 300)
     public static void aPodLoadsItsSavedProgressAndKeepsUnreadableDataUntouched(GameTestHelper h) {
-        Site site = Site.of(h, 2);
-        site.plant(4, state(Blocks.STONE));
-        CompoundTag progress = site.saved();
+        Site site = site(h, 2);
+        plant(site, 4, state(Blocks.STONE));
+        CompoundTag progress = saved(site);
         progress.putInt("layers", 2);
         progress.putInt("charges", 5);
         progress.putInt("ticks", 0);
-        site.level.getBlockEntity(site.pod).loadWithComponents(progress, site.level.registryAccess());
-        Site bad = Site.of(h, 3);
-        bad.plant(4, state(Blocks.STONE));
-        CompoundTag impossible = bad.saved();
+        site.level()
+                .getBlockEntity(site.start())
+                .loadWithComponents(progress, site.level().registryAccess());
+        Site bad = site(h, 3);
+        plant(bad, 4, state(Blocks.STONE));
+        CompoundTag impossible = saved(bad);
         impossible.putInt("layers", 99);
         impossible.putInt("charges", 3);
         impossible.putInt("ticks", 0);
-        bad.level.getBlockEntity(bad.pod).loadWithComponents(impossible, bad.level.registryAccess());
+        bad.level()
+                .getBlockEntity(bad.start())
+                .loadWithComponents(impossible, bad.level().registryAccess());
         h.startSequence()
-                .thenWaitUntil(() -> h.assertTrue(site.saved().getInt("layers") >= 3, "it works on from its layers"))
+                .thenWaitUntil(() -> h.assertTrue(saved(site).getInt("layers") >= 3, "it works on from its layers"))
                 .thenExecute(() -> {
-                    CompoundTag now = site.saved();
+                    CompoundTag now = saved(site);
                     h.assertValueEqual(
                             now.getInt("charges"), 5 - (now.getInt("layers") - 2), "paying from its charges");
-                    h.assertValueEqual(site.leachedIn(1), 0, "layer one was done before, so it is not redone");
+                    h.assertValueEqual(leachedIn(site, 1), 0, "layer one was done before, so it is not redone");
                     h.assertValueEqual(
-                            site.leachedIn(3),
+                            leachedIn(site, 3),
                             Leaching.MAX_BLOCKS_PER_LAYER,
                             "layer three is the next, all Leached Rock: the root above was never grown, so none grows"
                                     + " below");
                 })
                 .thenIdle(2 * Leaching.LAYER_TICKS)
                 .thenExecute(() -> {
-                    h.assertValueEqual(bad.leached(), 0, "an unreadable pod converts nothing");
-                    CompoundTag kept = bad.saved();
+                    h.assertValueEqual(leached(bad), 0, "an unreadable pod converts nothing");
+                    CompoundTag kept = saved(bad);
                     h.assertValueEqual(kept.getInt("layers"), 99, "and keeps its saved bytes");
                     h.assertValueEqual(kept.getInt("charges"), 3, "all of them");
-                    h.assertFalse(bad.spent(), "and is not spent");
+                    h.assertFalse(spent(bad), "and is not spent");
                     site.release();
                     bad.release();
                 })
@@ -529,38 +527,38 @@ public final class LeachingPodTests {
     /** A Bud on Living Substrate grows a pod from starter materials; the pod cannot be picked up again. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 100)
     public static void aBudGrowsAPodFromSurvivalMaterialsAndABrokenPodLeavesNothing(GameTestHelper h) {
-        Site site = Site.of(h, 4);
-        site.set(0, 1, 0, EcologyTests.mature());
-        site.level.setBlockAndUpdate(site.pod, OrganModule.ORGAN_BUD.get().defaultBlockState());
+        Site site = site(h, 4);
+        set(site, 0, 1, 0, EcologyTests.mature());
+        site.level().setBlockAndUpdate(site.start(), OrganModule.ORGAN_BUD.get().defaultBlockState());
         Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         for (ItemStack material : List.of(
                 new ItemStack(Items.SPIDER_EYE),
                 new ItemStack(Items.ROTTEN_FLESH, 4),
                 new ItemStack(Items.BONE_MEAL, 4))) {
-            h.assertTrue(site.level.getBlockState(site.pod).is(OrganModule.ORGAN_BUD.get()), "still a bud");
+            h.assertTrue(site.level().getBlockState(site.start()).is(OrganModule.ORGAN_BUD.get()), "still a bud");
             gardener.setItemInHand(InteractionHand.MAIN_HAND, material);
-            site.level
-                    .getBlockState(site.pod)
+            site.level()
+                    .getBlockState(site.start())
                     .useItemOn(
                             material,
-                            site.level,
+                            site.level(),
                             gardener,
                             InteractionHand.MAIN_HAND,
                             new BlockHitResult(
-                                    Vec3.atCenterOf(site.pod).add(0, 0.5, 0), Direction.UP, site.pod, false));
+                                    Vec3.atCenterOf(site.start()).add(0, 0.5, 0), Direction.UP, site.start(), false));
             h.assertTrue(gardener.getMainHandItem().isEmpty(), "the bud takes " + material);
         }
-        h.assertTrue(site.level.getBlockState(site.pod).is(MiningModule.LEACHING_POD.get()), "the pod has grown");
-        h.assertFalse(site.spent(), "a new pod is not spent");
-        CompoundTag fresh = site.saved();
+        h.assertTrue(site.level().getBlockState(site.start()).is(MiningModule.LEACHING_POD.get()), "the pod has grown");
+        h.assertFalse(spent(site), "a new pod is not spent");
+        CompoundTag fresh = saved(site);
         h.assertValueEqual(fresh.getInt("layers"), 0, "no layers yet");
         h.assertValueEqual(fresh.getInt("charges"), Leaching.MAX_CHARGES, "all its charges");
         h.assertTrue(
                 Block.getDrops(
-                                site.level.getBlockState(site.pod),
-                                site.level,
-                                site.pod,
-                                site.level.getBlockEntity(site.pod),
+                                site.level().getBlockState(site.start()),
+                                site.level(),
+                                site.start(),
+                                site.level().getBlockEntity(site.start()),
                                 null,
                                 new ItemStack(Items.DIAMOND_PICKAXE))
                         .isEmpty(),
@@ -572,15 +570,15 @@ public final class LeachingPodTests {
     /** The steward earns Ground Gone Soft when the pod converts its first layer, online or through the credit. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 200)
     public static void aPodCreditsItsStewardWhenItLeachesItsFirstLayer(GameTestHelper h) {
-        Site site = Site.of(h, 5);
-        site.plant(3, state(Blocks.STONE));
+        Site site = site(h, 5);
+        plant(site, 3, state(Blocks.STONE));
         ServerPlayer steward = player(h);
         ServerPlayer bystander = player(h);
         PendingCredits credits = PendingCredits.get(h.getLevel());
-        BlockState pod = site.level.getBlockState(site.pod);
-        pod.getBlock().setPlacedBy(site.level, site.pod, pod, steward, ItemStack.EMPTY);
+        BlockState pod = site.level().getBlockState(site.start());
+        pod.getBlock().setPlacedBy(site.level(), site.start(), pod, steward, ItemStack.EMPTY);
         h.startSequence()
-                .thenWaitUntil(() -> h.assertTrue(site.leachedIn(1) > 0, "the pod leached a layer"))
+                .thenWaitUntil(() -> h.assertTrue(leachedIn(site, 1) > 0, "the pod leached a layer"))
                 .thenExecute(() -> {
                     h.assertTrue(
                             credits.holdsAutomatic(steward.getUUID(), id("leaching_pod")), "the steward is credited");

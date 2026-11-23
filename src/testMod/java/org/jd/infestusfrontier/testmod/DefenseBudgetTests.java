@@ -32,20 +32,13 @@ public final class DefenseBudgetTests {
         var server = h.getLevel().getServer();
         var quota = server.overworld().getData(DefenseModule.SCANS);
         while (quota.take(server.getTickCount())) {}
-        tick(h, pos, h.getBlockEntity(pos).getType());
+        TestBlockEntities.tick(
+                h.getLevel(), h.absolutePos(pos), h.getBlockEntity(pos).getType());
         h.assertValueEqual(prey.getHealth(), health, "denied scan cannot strike");
         h.assertValueEqual(sentry.tank().stored(), Biomass.of(100), "denied scan cannot spend");
         h.runAfterDelay(40, () -> {
             h.assertTrue(prey.getHealth() < health, "normal ticks resume the strike after admission returns");
             h.succeed();
         });
-    }
-
-    private static <T extends net.minecraft.world.level.block.entity.BlockEntity> void tick(
-            GameTestHelper h, BlockPos pos, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
-        var state = h.getBlockState(pos);
-        var block = (net.minecraft.world.level.block.EntityBlock) state.getBlock();
-        var ticker = block.getTicker(h.getLevel(), state, type);
-        ticker.tick(h.getLevel(), h.absolutePos(pos), state, type.getBlockEntity(h.getLevel(), h.absolutePos(pos)));
     }
 }

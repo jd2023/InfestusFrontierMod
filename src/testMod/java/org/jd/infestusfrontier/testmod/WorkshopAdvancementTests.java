@@ -76,7 +76,6 @@ import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
 import org.jd.infestusfrontier.storage.api.ItemStore;
 import org.jd.infestusfrontier.storage.api.ItemStores;
-import org.jd.infestusfrontier.testmod.ShapingPalmTests.MenuPlayer;
 
 /**
  * The storage and ore-processing milestones of the advancement tab. Every milestone is earned by a successful action
@@ -552,7 +551,7 @@ public final class WorkshopAdvancementTests {
             put(menu, saved, CELL, log(1));
             h.assertTrue(menu.clickMenuButton(saved, ShapingPalmMenu.RESTOCK), "restock");
             saved.closeContainer();
-            ShapingPalmTests.reload(h, rig.palm());
+            TestBlockEntities.reload(h, rig.palm());
             saved.open(h, rig.palm());
             takeResult(saved);
             h.assertTrue(done(h, saved, PALM_MILESTONE), "what the Mouth fetched is still fetched after a save");
@@ -659,7 +658,7 @@ public final class WorkshopAdvancementTests {
         h.runAtTickTime(70, () -> {
             h.assertTrue(rote(h).cycle().isPresent(), "a cycle is under way");
             h.assertTrue(rote(h).cycle().get().supplied(), "and it knows its log came from the network");
-            ShapingPalmTests.reload(h, ROTE);
+            TestBlockEntities.reload(h, ROTE);
             h.assertTrue(rote(h).cycle().get().supplied(), "a save and a read keep that");
             h.assertValueEqual(stewardOf(h), Optional.of(steward.getUUID()), "and the steward");
         });

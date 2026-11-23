@@ -3,6 +3,7 @@ package org.jd.infestusfrontier.testmod;
 import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
 import static org.jd.infestusfrontier.testmod.BatchOrgans.contentsAt;
 import static org.jd.infestusfrontier.testmod.BatchOrgans.menu;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.reload;
 
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
@@ -1028,10 +1029,6 @@ public final class WashingKidneyTests {
 
     private static IItemHandler ports(GameTestHelper h, BlockPos at) {
         return MineralWorkshopTests.ports(h, at);
-    }
-
-    private static void reload(GameTestHelper h, BlockPos at) {
-        MineralWorkshopTests.reload(h, at);
     }
 
     private static void mouth(GameTestHelper h, BlockPos at, MouthMode mode) {

@@ -20,7 +20,6 @@ import org.jd.infestusfrontier.logistics.LogisticsModule;
 import org.jd.infestusfrontier.logistics.MouthBlock;
 import org.jd.infestusfrontier.logistics.MouthMode;
 import org.jd.infestusfrontier.processing.ProcessingModule;
-import org.jd.infestusfrontier.testmod.ShapingPalmTests.MenuPlayer;
 
 /**
  * What the Palm tests build: a Shaping Palm that stands on a Mouth, Item Veins along a row, and Mouths with chests. The

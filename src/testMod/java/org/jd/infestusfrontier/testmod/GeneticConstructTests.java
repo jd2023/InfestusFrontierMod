@@ -3,6 +3,7 @@ package org.jd.infestusfrontier.testmod;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.stored;
 
 import com.klikli_dev.modonomicon.book.page.BookRecipePage;
 import com.klikli_dev.modonomicon.data.BookDataManager;
@@ -36,7 +37,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -93,145 +93,123 @@ public final class GeneticConstructTests {
     private static final BlockPos DEMO_MIN = new BlockPos(148, -62, -24);
     private static final BlockPos DEMO_MAX = new BlockPos(162, -56, -18);
 
+    private static final int REACH = 6;
+
     /**
-     * A yard: rock from the floor layer to the layer over a tunnel, a DNA Bank on substrate at {@code bank()} and a
+     * A yard: rock from the floor layer to the layer over a tunnel, a DNA Bank on substrate at {@code bankAt} and a
      * Tunnel Root head on substrate at {@code start}, facing north, in the middle of a chunk the yard forces.
      */
-    private record Site(ServerLevel level, BlockPos start, ChunkPos chunk) {
-        private static final int REACH = 6;
-
-        static Site of(GameTestHelper h, int slot) {
-            BlockPos origin = h.absolutePos(BlockPos.ZERO);
-            BlockPos start =
-                    new BlockPos((origin.getX() & ~15) + 320008, TOP, (origin.getZ() & ~15) + 320008 + slot * 64);
-            Site site = new Site(h.getLevel(), start, new ChunkPos(start));
-            TestChunks.force(site.level, site.chunk);
-            site.clear();
-            for (BlockPos cell : BlockPos.betweenClosed(
-                    start.offset(-REACH + 1, -1, -REACH + 1), start.offset(REACH - 1, 2, REACH - 1)))
-                site.level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-            for (BlockPos organ : List.of(start, site.bankAt())) {
-                site.level.setBlockAndUpdate(organ.below(), EcologyTests.mature());
-                site.level.setBlock(organ, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                site.level.setBlock(organ.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-            site.level.setBlockAndUpdate(
-                    start,
-                    MiningModule.TUNNEL_ROOT
-                            .get()
-                            .defaultBlockState()
-                            .setValue(TunnelRootBlock.FACING, Direction.NORTH));
-            site.level.setBlockAndUpdate(
-                    site.bankAt(), GeneticsModule.DNA_BANK.get().defaultBlockState());
-            return site;
+    private static Site site(GameTestHelper h, int slot) {
+        Site site = Site.of(
+                h,
+                new BlockPos(320008, TOP, 320008),
+                slot,
+                new BlockPos(-REACH, -2, -REACH),
+                new BlockPos(REACH, 4, REACH));
+        ServerLevel level = site.level();
+        BlockPos start = site.start();
+        for (BlockPos cell :
+                BlockPos.betweenClosed(start.offset(-REACH + 1, -1, -REACH + 1), start.offset(REACH - 1, 2, REACH - 1)))
+            level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        for (BlockPos organ : List.of(start, bankAt(site))) {
+            level.setBlockAndUpdate(organ.below(), EcologyTests.mature());
+            level.setBlock(organ, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(organ.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
+        level.setBlockAndUpdate(
+                start,
+                MiningModule.TUNNEL_ROOT.get().defaultBlockState().setValue(TunnelRootBlock.FACING, Direction.NORTH));
+        level.setBlockAndUpdate(bankAt(site), GeneticsModule.DNA_BANK.get().defaultBlockState());
+        return site;
+    }
 
-        void clear() {
-            for (BlockPos cell :
-                    BlockPos.betweenClosed(start.offset(-REACH, -2, -REACH), start.offset(REACH, 4, REACH))) {
-                level.removeBlockEntity(cell);
-                level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-            for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, yard())) item.discard();
-        }
+    private static BlockPos bankAt(Site site) {
+        return site.at(3, 0, 3);
+    }
 
-        void release() {
-            clear();
-            level.setChunkForced(chunk.x, chunk.z, false);
-        }
+    /** Where the head is now; it moves. */
+    private static BlockPos head(Site site) {
+        for (BlockPos cell : BlockPos.betweenClosed(site.at(-REACH, -1, -REACH), site.at(REACH, 2, REACH)))
+            if (site.level().getBlockState(cell).is(MiningModule.TUNNEL_ROOT.get())) return cell.immutable();
+        throw new IllegalStateException("No head in the yard");
+    }
 
-        AABB yard() {
-            return AABB.encapsulatingFullBlocks(start.offset(-REACH, -2, -REACH), start.offset(REACH, 4, REACH));
-        }
+    private static CompoundTag headSaved(Site site) {
+        return site.level()
+                .getBlockEntity(head(site))
+                .saveWithFullMetadata(site.level().registryAccess());
+    }
 
-        int loose() {
-            return level.getEntitiesOfClass(ItemEntity.class, yard()).size();
-        }
+    private static CompoundTag bankSaved(Site site) {
+        return site.level()
+                .getBlockEntity(bankAt(site))
+                .saveWithFullMetadata(site.level().registryAccess());
+    }
 
-        BlockPos bankAt() {
-            return start.offset(3, 0, 3);
-        }
+    /** Loads the organ's own saved state at {@code pos} changed by {@code change}, as a load from disk does. */
+    private static void load(Site site, BlockPos pos, Consumer<CompoundTag> change) {
+        BlockEntity organ = site.level().getBlockEntity(pos);
+        CompoundTag tag = organ.saveWithFullMetadata(site.level().registryAccess());
+        change.accept(tag);
+        organ.loadWithComponents(tag, site.level().registryAccess());
+    }
 
-        /** Where the head is now; it moves. */
-        BlockPos head() {
-            for (BlockPos cell :
-                    BlockPos.betweenClosed(start.offset(-REACH, -1, -REACH), start.offset(REACH, 2, REACH)))
-                if (level.getBlockState(cell).is(MiningModule.TUNNEL_ROOT.get())) return cell.immutable();
-            throw new IllegalStateException("No head in the yard");
-        }
+    private static DnaBankMenu bankMenu(Site site, Player player) {
+        return (DnaBankMenu)
+                ((MenuProvider) site.level().getBlockEntity(bankAt(site))).createMenu(0, player.getInventory(), player);
+    }
 
-        CompoundTag headSaved() {
-            return level.getBlockEntity(head()).saveWithFullMetadata(level.registryAccess());
-        }
+    private static TunnelRootMenu headMenu(Site site, Player player) {
+        return (TunnelRootMenu)
+                ((MenuProvider) site.level().getBlockEntity(head(site))).createMenu(0, player.getInventory(), player);
+    }
 
-        CompoundTag bankSaved() {
-            return level.getBlockEntity(bankAt()).saveWithFullMetadata(level.registryAccess());
-        }
+    /** {@code player} right-clicks {@code pos} holding {@code stack}, as the block answers it. */
+    private static void use(Site site, Player player, BlockPos pos, ItemStack stack) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        site.level()
+                .getBlockState(pos)
+                .useItemOn(
+                        stack,
+                        site.level(),
+                        player,
+                        InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+    }
 
-        /** Loads the organ's own saved state at {@code pos} changed by {@code change}, as a load from disk does. */
-        void load(BlockPos pos, Consumer<CompoundTag> change) {
-            BlockEntity organ = level.getBlockEntity(pos);
-            CompoundTag tag = organ.saveWithFullMetadata(level.registryAccess());
-            change.accept(tag);
-            organ.loadWithComponents(tag, level.registryAccess());
-        }
+    private static void feedHead(Site site, int units) {
+        load(site, head(site), tag -> tag.getCompound("tank").putInt("stored", units));
+    }
 
-        DnaBankMenu bankMenu(Player player) {
-            return (DnaBankMenu)
-                    ((MenuProvider) level.getBlockEntity(bankAt())).createMenu(0, player.getInventory(), player);
-        }
+    private static void feedBank(Site site, int units) {
+        var handler = site.level().getCapability(BiomassCapabilities.BLOCK, bankAt(site), null);
+        if (handler == null || !handler.insert(Biomass.of(units), false).isDone())
+            throw new IllegalStateException("could not feed the bank");
+    }
 
-        TunnelRootMenu headMenu(Player player) {
-            return (TunnelRootMenu)
-                    ((MenuProvider) level.getBlockEntity(head())).createMenu(0, player.getInventory(), player);
-        }
+    /** The bank keeps the pig genome at {@code points}. */
+    private static void pigGenome(Site site, int points) {
+        load(site, bankAt(site), tag -> {
+            ListTag genomes = new ListTag();
+            CompoundTag genome = new CompoundTag();
+            genome.putString("species", PIG.toString());
+            genome.putInt("points", points);
+            genomes.add(genome);
+            tag.put("genomes", genomes);
+        });
+    }
 
-        /** {@code player} right-clicks {@code pos} holding {@code stack}, as the block answers it. */
-        void use(Player player, BlockPos pos, ItemStack stack) {
-            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-            level.getBlockState(pos)
-                    .useItemOn(
-                            stack,
-                            level,
-                            player,
-                            InteractionHand.MAIN_HAND,
-                            new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-        }
-
-        void feedHead(int units) {
-            load(head(), tag -> tag.getCompound("tank").putInt("stored", units));
-        }
-
-        void feedBank(int units) {
-            var handler = level.getCapability(BiomassCapabilities.BLOCK, bankAt(), null);
-            if (handler == null || !handler.insert(Biomass.of(units), false).isDone())
-                throw new IllegalStateException("could not feed the bank");
-        }
-
-        /** The bank keeps the pig genome at {@code points}. */
-        void pigGenome(int points) {
-            load(bankAt(), tag -> {
-                ListTag genomes = new ListTag();
-                CompoundTag genome = new CompoundTag();
-                genome.putString("species", PIG.toString());
-                genome.putInt("points", points);
-                genomes.add(genome);
-                tag.put("genomes", genomes);
-            });
-        }
-
-        /** The bank's material slots hold {@code stacks}, in order, as saved state. */
-        void materials(ItemStack... stacks) {
-            load(bankAt(), tag -> {
-                ListTag slots = new ListTag();
-                for (int slot = 0; slot < Genetics.MATERIAL_SLOTS; slot++)
-                    slots.add(
-                            slot < stacks.length && !stacks[slot].isEmpty()
-                                    ? stacks[slot].save(level.registryAccess())
-                                    : new CompoundTag());
-                tag.put("materials", slots);
-            });
-        }
+    /** The bank's material slots hold {@code stacks}, in order, as saved state. */
+    private static void materials(Site site, ItemStack... stacks) {
+        load(site, bankAt(site), tag -> {
+            ListTag slots = new ListTag();
+            for (int slot = 0; slot < Genetics.MATERIAL_SLOTS; slot++)
+                slots.add(
+                        slot < stacks.length && !stacks[slot].isEmpty()
+                                ? stacks[slot].save(site.level().registryAccess())
+                                : new CompoundTag());
+            tag.put("materials", slots);
+        });
     }
 
     private static ItemStack stairs() {
@@ -248,10 +226,6 @@ public final class GeneticConstructTests {
             new ItemStack(Items.PORKCHOP, 2),
             new ItemStack(ProcessingModule.BONE_PLATE.get(), 2)
         };
-    }
-
-    private static int stored(CompoundTag tag) {
-        return tag.getCompound("tank").getInt("stored");
     }
 
     private static int pigPoints(CompoundTag tag) {
@@ -306,11 +280,11 @@ public final class GeneticConstructTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aCompletePigGenomeProducesStairsConstructsAndStaysComplete(GameTestHelper h) {
-        Site site = Site.of(h, 0);
+        Site site = site(h, 0);
         ServerPlayer player = player(h);
-        site.pigGenome(Genetics.COMPLETE);
-        site.feedBank(2 * Biomass.BUCKET.units());
-        DnaBankMenu menu = site.bankMenu(player);
+        pigGenome(site, Genetics.COMPLETE);
+        feedBank(site, 2 * Biomass.BUCKET.units());
+        DnaBankMenu menu = bankMenu(site, player);
         int inventory = DnaBankMenu.CONSTRUCT_SLOT + 1;
         List<ItemStack> supplied = List.of(
                 new ItemStack(Items.COBBLESTONE_STAIRS, 4),
@@ -321,7 +295,7 @@ public final class GeneticConstructTests {
             menu.quickMoveStack(player, inventory + n);
         }
         h.assertValueEqual(
-                materials(site.bankSaved()),
+                materials(bankSaved(site)),
                 List.of("minecraft:cobblestone_stairs 4", "minecraft:porkchop 3", "infestusfrontier:bone_plate 2"),
                 "shift-clicked into the material slots, in the order given");
         h.assertValueEqual(menu.constructStop(), Optional.empty(), "the materials make a construct");
@@ -330,19 +304,19 @@ public final class GeneticConstructTests {
         h.assertValueEqual(menu.constructBiomass(), STAIRS_BIOMASS, "for 250 BU");
 
         h.assertTrue(menu.clickMenuButton(player, DnaBankMenu.PRODUCE_BUTTON), "the screen asks");
-        CompoundTag after = site.bankSaved();
+        CompoundTag after = bankSaved(site);
         h.assertValueEqual(construct(after), "infestusfrontier:stairs_construct 1", "one construct");
         h.assertValueEqual(materials(after), List.of("-", "minecraft:porkchop 1", "-"), "each material once");
         h.assertValueEqual(stored(after), 2000 - STAIRS_BIOMASS, "and its biomass once");
         h.assertValueEqual(pigPoints(after), Genetics.COMPLETE, "the genome stays complete");
         h.assertValueEqual(menu.constructStop(), Optional.of(Genetics.NO_CONSTRUCT), "a lone porkchop makes none");
         h.assertTrue(menu.clickMenuButton(player, DnaBankMenu.PRODUCE_BUTTON), "asked again");
-        h.assertValueEqual(site.bankSaved(), after, "a refused press changes nothing");
+        h.assertValueEqual(bankSaved(site), after, "a refused press changes nothing");
         h.assertTrue(done(h, player, "contact/genetic_construct"), "Written in Flesh is earned");
 
-        site.materials(stairsMaterials());
+        materials(site, stairsMaterials());
         menu.clickMenuButton(player, DnaBankMenu.PRODUCE_BUTTON);
-        CompoundTag second = site.bankSaved();
+        CompoundTag second = bankSaved(site);
         h.assertValueEqual(construct(second), "infestusfrontier:stairs_construct 2", "the genome makes another");
         h.assertValueEqual(stored(second), 2000 - 2 * STAIRS_BIOMASS, "paid again, once");
         h.assertValueEqual(pigPoints(second), Genetics.COMPLETE, "and is still complete");
@@ -352,7 +326,7 @@ public final class GeneticConstructTests {
         h.assertValueEqual(count(player, MiningModule.STAIRS_CONSTRUCT.get()), 2, "into the inventory");
         CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), taken);
         h.assertTrue(done(h, player, "acquired/stairs_construct"), "the guide's flag");
-        h.assertValueEqual(construct(site.bankSaved()), "-", "the slot is empty");
+        h.assertValueEqual(construct(bankSaved(site)), "-", "the slot is empty");
         h.assertValueEqual(site.loose(), 0, "nothing fell loose");
         site.release();
         h.succeed();
@@ -365,38 +339,42 @@ public final class GeneticConstructTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void productionRefusesAndTakesNothing(GameTestHelper h) {
-        Site site = Site.of(h, 1);
+        Site site = site(h, 1);
         ServerPlayer player = player(h);
-        site.feedBank(Biomass.BUCKET.units());
-        site.pigGenome(Genetics.COMPLETE - 10);
-        site.materials(stairsMaterials());
-        DnaBankMenu menu = site.bankMenu(player);
+        feedBank(site, Biomass.BUCKET.units());
+        pigGenome(site, Genetics.COMPLETE - 10);
+        materials(site, stairsMaterials());
+        DnaBankMenu menu = bankMenu(site, player);
         List<Refusal> seen = new ArrayList<>();
         Runnable press = () -> {
-            CompoundTag before = site.bankSaved();
+            CompoundTag before = bankSaved(site);
             seen.add(menu.constructStop().orElseThrow());
             menu.clickMenuButton(player, DnaBankMenu.PRODUCE_BUTTON);
-            h.assertValueEqual(site.bankSaved(), before, "refused, it changes nothing: " + seen);
+            h.assertValueEqual(bankSaved(site), before, "refused, it changes nothing: " + seen);
         };
         press.run();
 
-        site.pigGenome(Genetics.COMPLETE);
-        site.materials(
+        pigGenome(site, Genetics.COMPLETE);
+        materials(
+                site,
                 new ItemStack(Items.COBBLESTONE_STAIRS, 4),
                 new ItemStack(Items.PORKCHOP, 2),
                 new ItemStack(Items.STICK));
         press.run();
 
-        site.materials(stairsMaterials());
-        site.load(site.bankAt(), tag -> tag.getCompound("tank").putInt("stored", STAIRS_BIOMASS - 1));
+        materials(site, stairsMaterials());
+        load(site, bankAt(site), tag -> tag.getCompound("tank").putInt("stored", STAIRS_BIOMASS - 1));
         press.run();
 
-        site.feedBank(1);
-        site.load(site.bankAt(), tag -> tag.put("construct", wider().save(site.level.registryAccess())));
+        feedBank(site, 1);
+        load(
+                site,
+                bankAt(site),
+                tag -> tag.put("construct", wider().save(site.level().registryAccess())));
         press.run();
 
-        site.load(site.bankAt(), tag -> tag.put("construct", new CompoundTag()));
-        site.level.setBlock(site.bankAt().below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        load(site, bankAt(site), tag -> tag.put("construct", new CompoundTag()));
+        site.level().setBlock(bankAt(site).below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         press.run();
         h.assertValueEqual(
                 seen,
@@ -408,12 +386,12 @@ public final class GeneticConstructTests {
                         Genetics.UNROOTED),
                 "each reason, in turn");
 
-        site.level.setBlockAndUpdate(site.bankAt().below(), EcologyTests.mature());
-        site.materials();
+        site.level().setBlockAndUpdate(bankAt(site).below(), EcologyTests.mature());
+        materials(site);
         int stick = DnaBankMenu.CONSTRUCT_SLOT + 1;
         menu.getSlot(stick).set(new ItemStack(Items.STICK, 5));
         menu.quickMoveStack(player, stick);
-        h.assertValueEqual(materials(site.bankSaved()), List.of("-", "-", "-"), "a stick does not go in");
+        h.assertValueEqual(materials(bankSaved(site)), List.of("-", "-", "-"), "a stick does not go in");
         h.assertFalse(
                 menu.getSlot(DnaBankMenu.FIRST_MATERIAL_SLOT).mayPlace(new ItemStack(Items.STICK)), "not by hand");
         h.assertTrue(
@@ -436,79 +414,88 @@ public final class GeneticConstructTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void stairsMakesARootstockAndWiderSectionWidensIt(GameTestHelper h) {
-        Site site = Site.of(h, 2);
+        Site site = site(h, 2);
         ServerPlayer player = player(h);
-        Organs.placedBy(site.level, site.start, player);
-        site.load(site.start, tag -> {
-            tag.put("segments", new ItemStack(MiningModule.ROOT_SEGMENT.get(), 5).save(site.level.registryAccess()));
+        Organs.placedBy(site.level(), site.start(), player);
+        load(site, site.start(), tag -> {
+            tag.put(
+                    "segments",
+                    new ItemStack(MiningModule.ROOT_SEGMENT.get(), 5)
+                            .save(site.level().registryAccess()));
             ListTag output = tag.getList("output", Tag.TAG_COMPOUND);
-            output.set(0, new ItemStack(Items.COBBLESTONE, 7).save(site.level.registryAccess()));
+            output.set(0, new ItemStack(Items.COBBLESTONE, 7).save(site.level().registryAccess()));
             tag.putInt("cells", 9);
             tag.getCompound("tank").putInt("stored", STAIRS_COST - 100);
         });
-        site.level.setBlockAndUpdate(
-                site.start,
-                site.level.getBlockState(site.start).setValue(TunnelRootBlock.STEER, Stride.LEFT)); // steered left
-        CompoundTag before = site.headSaved();
+        site.level()
+                .setBlockAndUpdate(
+                        site.start(),
+                        site.level()
+                                .getBlockState(site.start())
+                                .setValue(TunnelRootBlock.STEER, Stride.LEFT)); // steered left
+        CompoundTag before = headSaved(site);
         Consumer<ItemStack> refused = construct -> {
-            CompoundTag held = site.headSaved();
-            site.use(player, site.start, construct);
+            CompoundTag held = headSaved(site);
+            use(site, player, site.start(), construct);
             h.assertValueEqual(player.getMainHandItem().getCount(), 1, "the construct is kept");
-            h.assertValueEqual(site.headSaved(), held, "nothing is paid");
+            h.assertValueEqual(headSaved(site), held, "nothing is paid");
         };
         refused.accept(wider()); // a plain head is no Rootstock
         refused.accept(stairs()); // 400 BU is short of 500
 
-        site.feedHead(STAIRS_COST + 400);
-        site.use(player, site.start, stairs());
+        feedHead(site, STAIRS_COST + 400);
+        use(site, player, site.start(), stairs());
         h.assertTrue(player.getMainHandItem().isEmpty(), "the construct is used");
-        CompoundTag rootstock = site.headSaved();
+        CompoundTag rootstock = headSaved(site);
         h.assertValueEqual(mutations(rootstock), List.of("stairs"), "a Rootstock");
         h.assertValueEqual(stored(rootstock), 400, "500 BU, once");
         for (String key : List.of("segments", "output", "cells", "ticks", "steward"))
             h.assertValueEqual(rootstock.get(key), before.get(key), key + " stays as it was");
         h.assertValueEqual(
-                site.level.getBlockState(site.start).getValue(TunnelRootBlock.STEER), Stride.LEFT, "steering stays");
-        h.assertValueEqual(site.head(), site.start, "it did not move");
-        h.assertValueEqual(site.headMenu(player).mutations(), List.of(RootMutation.STAIRS), "the screen names it");
+                site.level().getBlockState(site.start()).getValue(TunnelRootBlock.STEER),
+                Stride.LEFT,
+                "steering stays");
+        h.assertValueEqual(head(site), site.start(), "it did not move");
+        h.assertValueEqual(headMenu(site, player).mutations(), List.of(RootMutation.STAIRS), "the screen names it");
         h.assertTrue(done(h, player, "contact/rootstock"), "The Root Learns to Descend is earned");
 
         refused.accept(stairs());
         refused.accept(wider()); // 400 BU is short of 1000
-        site.feedHead(WIDER_COST + 50);
-        site.use(player, site.start, wider());
+        feedHead(site, WIDER_COST + 50);
+        use(site, player, site.start(), wider());
         h.assertTrue(player.getMainHandItem().isEmpty(), "the construct is used");
-        CompoundTag wide = site.headSaved();
+        CompoundTag wide = headSaved(site);
         h.assertValueEqual(mutations(wide), List.of("stairs", "wider_section"), "a widened Rootstock");
         h.assertValueEqual(stored(wide), 50, "1000 BU, once");
         for (String key : List.of("segments", "output", "cells", "steward"))
             h.assertValueEqual(wide.get(key), before.get(key), key + " stays as it was");
         h.assertValueEqual(
-                site.level.getBlockState(site.start).getValue(TunnelRootBlock.STEER), Stride.LEFT, "steering stays");
+                site.level().getBlockState(site.start()).getValue(TunnelRootBlock.STEER),
+                Stride.LEFT,
+                "steering stays");
         h.assertTrue(done(h, player, "contact/wider_section"), "Room to Breathe is earned");
         refused.accept(wider());
         refused.accept(stairs());
 
         ItemStack offStone = stairs();
         player.setItemInHand(InteractionHand.MAIN_HAND, offStone);
-        BlockPos stone = site.start.offset(-2, 0, 0);
+        BlockPos stone = site.start().offset(-2, 0, 0);
         offStone.useOn(new UseOnContext(
                 player,
                 InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(stone), Direction.UP, stone, false)));
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "stone takes nothing");
-        h.assertTrue(site.level.getBlockState(stone).is(Blocks.STONE), "and stays stone");
+        h.assertTrue(site.level().getBlockState(stone).is(Blocks.STONE), "and stays stone");
 
         h.assertValueEqual(
-                site.headMenu(player).mutations(),
+                headMenu(site, player).mutations(),
                 List.of(RootMutation.STAIRS, RootMutation.WIDER_SECTION),
                 "the screen names both");
         int organs = 0;
-        for (BlockPos cell : BlockPos.betweenClosed(
-                site.start.offset(-Site.REACH, -2, -Site.REACH), site.start.offset(Site.REACH, 4, Site.REACH)))
-            if (site.level.getBlockState(cell).is(MiningModule.FRACTURE_JAW.get())
-                    || site.level.getBlockState(cell).is(MiningModule.STRUCTURE_GROWER.get())
-                    || site.level.getBlockState(cell).getBlock() instanceof StairBlock) organs++;
+        for (BlockPos cell : BlockPos.betweenClosed(site.at(site.low()), site.at(site.high())))
+            if (site.level().getBlockState(cell).is(MiningModule.FRACTURE_JAW.get())
+                    || site.level().getBlockState(cell).is(MiningModule.STRUCTURE_GROWER.get())
+                    || site.level().getBlockState(cell).getBlock() instanceof StairBlock) organs++;
         h.assertValueEqual(organs, 0, "no jaw, grower or tread appeared");
         h.assertValueEqual(site.loose(), 0, "nothing fell loose");
         site.release();
@@ -522,43 +509,48 @@ public final class GeneticConstructTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = STEP_WAIT)
     public static void theMutationsMoveWithTheHeadAndAddNoStep(GameTestHelper h) {
-        Site site = Site.of(h, 3);
+        Site site = site(h, 3);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        site.load(site.start, tag -> {
+        load(site, site.start(), tag -> {
             ListTag installed = new ListTag();
             installed.add(StringTag.valueOf("stairs"));
             installed.add(StringTag.valueOf("wider_section"));
             tag.put("mutations", installed);
-            tag.put("segments", new ItemStack(MiningModule.ROOT_SEGMENT.get(), 3).save(site.level.registryAccess()));
+            tag.put(
+                    "segments",
+                    new ItemStack(MiningModule.ROOT_SEGMENT.get(), 3)
+                            .save(site.level().registryAccess()));
             tag.getCompound("tank").putInt("stored", Biomass.BUCKET.units());
             tag.putInt("ticks", Tunnelling.STEP_TICKS);
         });
         h.startSequence()
-                .thenWaitUntil(() -> h.assertValueEqual(site.head(), site.start.north(), "one step north"))
+                .thenWaitUntil(() -> h.assertValueEqual(head(site), site.start().north(), "one step north"))
                 .thenExecute(() -> {
-                    CompoundTag moved = site.headSaved();
+                    CompoundTag moved = headSaved(site);
                     h.assertValueEqual(mutations(moved), List.of("stairs", "wider_section"), "it moved with them");
                     h.assertTrue(
-                            site.level
-                                    .getBlockState(site.start.north().above(2))
+                            site.level()
+                                    .getBlockState(site.start().north().above(2))
                                     .is(Blocks.STONE),
                             "the roof over the step stays: 1x2");
                     for (BlockPos side : List.of(
-                            site.start.north().west(), site.start.north().east()))
-                        h.assertTrue(site.level.getBlockState(side).is(Blocks.STONE), "and the walls: " + side);
+                            site.start().north().west(), site.start().north().east()))
+                        h.assertTrue(site.level().getBlockState(side).is(Blocks.STONE), "and the walls: " + side);
                     h.assertTrue(
-                            site.level.getBlockState(site.start.north().below()).is(MiningModule.ROOT_CELL.get()),
+                            site.level()
+                                    .getBlockState(site.start().north().below())
+                                    .is(MiningModule.ROOT_CELL.get()),
                             "a level root cell, no descent");
                     h.assertValueEqual(moved.getCompound("segments").getInt("count"), 2, "one segment, as always");
                     h.assertValueEqual(
                             stored(moved), Biomass.BUCKET.units() - Tunnelling.STEP_BIOMASS_BU, "the same step cost");
 
-                    BlockPos at = site.head();
+                    BlockPos at = head(site);
                     List<ItemStack> drops = Block.getDrops(
-                            site.level.getBlockState(at),
-                            site.level,
+                            site.level().getBlockState(at),
+                            site.level(),
                             at,
-                            site.level.getBlockEntity(at),
+                            site.level().getBlockEntity(at),
                             player,
                             new ItemStack(InteractionModule.SURGICAL_BLADE.get()));
                     h.assertValueEqual(drops.size(), 1, "one item, nothing spilled: " + drops);
@@ -566,18 +558,18 @@ public final class GeneticConstructTests {
                     List<Component> tooltip = new ArrayList<>();
                     carried.getItem()
                             .appendHoverText(
-                                    carried, Item.TooltipContext.of(site.level), tooltip, TooltipFlag.Default.NORMAL);
+                                    carried, Item.TooltipContext.of(site.level()), tooltip, TooltipFlag.Default.NORMAL);
                     h.assertValueEqual(
                             tooltip.stream().map(GeneticConstructTests::spelled).toList(),
                             List.of(
                                     "gui.infestusfrontier.tunnel_root.mutation.stairs",
                                     "gui.infestusfrontier.tunnel_root.mutation.wider_section"),
                             "the tooltip names its mutations");
-                    site.level.removeBlockEntity(at);
-                    site.level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    BlockPos elsewhere = site.start.offset(-3, 0, 0);
-                    site.level.setBlockAndUpdate(elsewhere.below(), EcologyTests.mature());
-                    site.level.setBlock(elsewhere, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    site.level().removeBlockEntity(at);
+                    site.level().setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    BlockPos elsewhere = site.start().offset(-3, 0, 0);
+                    site.level().setBlockAndUpdate(elsewhere.below(), EcologyTests.mature());
+                    site.level().setBlock(elsewhere, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                     player.setItemInHand(InteractionHand.MAIN_HAND, carried);
                     carried.useOn(new UseOnContext(
                             player,
@@ -588,8 +580,8 @@ public final class GeneticConstructTests {
                                     elsewhere.below(),
                                     false)));
                     h.assertTrue(
-                            site.level.getBlockState(elsewhere).is(MiningModule.TUNNEL_ROOT.get()), "planted again");
-                    CompoundTag again = site.headSaved();
+                            site.level().getBlockState(elsewhere).is(MiningModule.TUNNEL_ROOT.get()), "planted again");
+                    CompoundTag again = headSaved(site);
                     for (String key : List.of("mutations", "segments", "tank", "cells"))
                         h.assertValueEqual(again.get(key), moved.get(key), key + " travels on the item");
                     h.assertValueEqual(site.loose(), 0, "nothing spilled");
@@ -610,55 +602,58 @@ public final class GeneticConstructTests {
             batch = "construct_unload",
             timeoutTicks = 1200)
     public static void constructsAndMutationsSurviveASaveToDiskAndAReload(GameTestHelper h) {
-        Site site = Site.of(h, 4);
+        Site site = site(h, 4);
         ServerPlayer player = player(h);
-        site.pigGenome(Genetics.COMPLETE);
-        site.feedBank(Biomass.BUCKET.units());
-        site.materials(stairsMaterials());
-        site.load(site.bankAt(), tag -> tag.put("construct", stairs().save(site.level.registryAccess())));
-        site.feedHead(Biomass.BUCKET.units());
-        site.use(player, site.start, stairs());
-        site.feedHead(Biomass.BUCKET.units());
-        site.use(player, site.start, wider());
+        pigGenome(site, Genetics.COMPLETE);
+        feedBank(site, Biomass.BUCKET.units());
+        materials(site, stairsMaterials());
+        load(
+                site,
+                bankAt(site),
+                tag -> tag.put("construct", stairs().save(site.level().registryAccess())));
+        feedHead(site, Biomass.BUCKET.units());
+        use(site, player, site.start(), stairs());
+        feedHead(site, Biomass.BUCKET.units());
+        use(site, player, site.start(), wider());
         CompoundTag[] saved = new CompoundTag[2];
         BlockEntity[] entities = new BlockEntity[2];
         h.startSequence()
                 .thenExecute(() -> {
-                    saved[0] = site.headSaved();
-                    saved[1] = site.bankSaved();
+                    saved[0] = headSaved(site);
+                    saved[1] = bankSaved(site);
                     h.assertValueEqual(mutations(saved[0]), List.of("stairs", "wider_section"), "both applied");
-                    entities[0] = site.level.getBlockEntity(site.start);
-                    entities[1] = site.level.getBlockEntity(site.bankAt());
-                    site.level.save(null, true, false);
-                    site.level.setChunkForced(site.chunk.x, site.chunk.z, false);
+                    entities[0] = site.level().getBlockEntity(site.start());
+                    entities[1] = site.level().getBlockEntity(bankAt(site));
+                    site.level().save(null, true, false);
+                    site.level().setChunkForced(site.chunk().x, site.chunk().z, false);
                 })
-                .thenWaitUntil(() -> h.assertFalse(site.level.hasChunkAt(site.start), "the chunk is gone"))
-                .thenExecute(() -> site.level.save(null, true, false))
+                .thenWaitUntil(() -> h.assertFalse(site.level().hasChunkAt(site.start()), "the chunk is gone"))
+                .thenExecute(() -> site.level().save(null, true, false))
                 .thenIdle(2 * Tunnelling.RETRY_TICKS)
-                .thenExecute(() -> TestChunks.force(site.level, site.chunk))
+                .thenExecute(() -> TestChunks.force(site.level(), site.chunk()))
                 .thenWaitUntil(() -> h.assertTrue(
-                        site.level.hasChunkAt(site.start)
-                                && site.level.getBlockEntity(site.start) != null
-                                && site.level.getBlockEntity(site.bankAt()) != null,
+                        site.level().hasChunkAt(site.start())
+                                && site.level().getBlockEntity(site.start()) != null
+                                && site.level().getBlockEntity(bankAt(site)) != null,
                         "the chunk, the head and the bank are back"))
                 .thenExecute(() -> {
                     h.assertTrue(
-                            site.level.getBlockEntity(site.start) != entities[0]
-                                    && site.level.getBlockEntity(site.bankAt()) != entities[1],
+                            site.level().getBlockEntity(site.start()) != entities[0]
+                                    && site.level().getBlockEntity(bankAt(site)) != entities[1],
                             "new block entities, read from the saved chunk");
-                    CompoundTag head = site.headSaved();
+                    CompoundTag head = headSaved(site);
                     for (String key : List.of("mutations", "segments", "output", "tank", "cells", "steward"))
                         h.assertValueEqual(head.get(key), saved[0].get(key), "the head keeps " + key);
-                    CompoundTag bank = site.bankSaved();
+                    CompoundTag bank = bankSaved(site);
                     for (String key : List.of("genomes", "materials", "construct", "tank"))
                         h.assertValueEqual(bank.get(key), saved[1].get(key), "the bank keeps " + key);
                     h.assertValueEqual(construct(bank), "infestusfrontier:stairs_construct 1", "its construct");
-                    site.bankMenu(player).clickMenuButton(player, DnaBankMenu.PRODUCE_BUTTON);
+                    bankMenu(site, player).clickMenuButton(player, DnaBankMenu.PRODUCE_BUTTON);
                     h.assertValueEqual(
-                            construct(site.bankSaved()), "infestusfrontier:stairs_construct 2", "and produces on");
-                    site.use(player, site.start, stairs());
+                            construct(bankSaved(site)), "infestusfrontier:stairs_construct 2", "and produces on");
+                    use(site, player, site.start(), stairs());
                     h.assertValueEqual(player.getMainHandItem().getCount(), 1, "a second Stairs is still refused");
-                    h.assertValueEqual(site.headSaved().get("tank"), saved[0].get("tank"), "for nothing");
+                    h.assertValueEqual(headSaved(site).get("tank"), saved[0].get("tank"), "for nothing");
                     site.release();
                 })
                 .thenSucceed();
@@ -670,38 +665,41 @@ public final class GeneticConstructTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aBrokenBankCarriesItsConstructsAndMaterials(GameTestHelper h) {
-        Site site = Site.of(h, 6);
+        Site site = site(h, 6);
         ServerPlayer player = player(h);
-        site.pigGenome(Genetics.COMPLETE);
-        site.feedBank(Biomass.BUCKET.units());
-        site.materials(stairsMaterials());
-        site.load(site.bankAt(), tag -> tag.put("construct", wider().save(site.level.registryAccess())));
-        CompoundTag held = site.bankSaved();
-        BlockPos at = site.bankAt();
+        pigGenome(site, Genetics.COMPLETE);
+        feedBank(site, Biomass.BUCKET.units());
+        materials(site, stairsMaterials());
+        load(
+                site,
+                bankAt(site),
+                tag -> tag.put("construct", wider().save(site.level().registryAccess())));
+        CompoundTag held = bankSaved(site);
+        BlockPos at = bankAt(site);
         List<ItemStack> drops = Block.getDrops(
-                site.level.getBlockState(at),
-                site.level,
+                site.level().getBlockState(at),
+                site.level(),
                 at,
-                site.level.getBlockEntity(at),
+                site.level().getBlockEntity(at),
                 player,
                 new ItemStack(InteractionModule.SURGICAL_BLADE.get()));
         h.assertValueEqual(drops.size(), 1, "one item, nothing spilled: " + drops);
         ItemStack carried = drops.get(0);
         h.assertTrue(carried.is(GeneticsModule.DNA_BANK_ITEM.get()), "the bank itself");
-        site.level.removeBlockEntity(at);
-        site.level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        BlockPos elsewhere = site.start.offset(-3, 0, 3);
-        site.level.setBlockAndUpdate(elsewhere.below(), EcologyTests.mature());
-        site.level.setBlock(elsewhere, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        site.level().removeBlockEntity(at);
+        site.level().setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        BlockPos elsewhere = site.start().offset(-3, 0, 3);
+        site.level().setBlockAndUpdate(elsewhere.below(), EcologyTests.mature());
+        site.level().setBlock(elsewhere, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         player.setItemInHand(InteractionHand.MAIN_HAND, carried);
         carried.useOn(new UseOnContext(
                 player,
                 InteractionHand.MAIN_HAND,
                 new BlockHitResult(
                         Vec3.atCenterOf(elsewhere.below()).add(0, 0.5, 0), Direction.UP, elsewhere.below(), false)));
-        h.assertTrue(site.level.getBlockState(elsewhere).is(GeneticsModule.DNA_BANK.get()), "placed again");
-        BlockEntity placed = site.level.getBlockEntity(elsewhere);
-        CompoundTag again = placed.saveWithFullMetadata(site.level.registryAccess());
+        h.assertTrue(site.level().getBlockState(elsewhere).is(GeneticsModule.DNA_BANK.get()), "placed again");
+        BlockEntity placed = site.level().getBlockEntity(elsewhere);
+        CompoundTag again = placed.saveWithFullMetadata(site.level().registryAccess());
         for (String key : List.of("genomes", "materials", "construct", "tank"))
             h.assertValueEqual(again.get(key), held.get(key), key + " travels on the item");
         DnaBankMenu menu = (DnaBankMenu) ((MenuProvider) placed).createMenu(0, player.getInventory(), player);
@@ -710,7 +708,7 @@ public final class GeneticConstructTests {
         menu.quickMoveStack(player, DnaBankMenu.CONSTRUCT_SLOT);
         menu.clickMenuButton(player, DnaBankMenu.PRODUCE_BUTTON);
         h.assertValueEqual(
-                construct(placed.saveWithFullMetadata(site.level.registryAccess())),
+                construct(placed.saveWithFullMetadata(site.level().registryAccess())),
                 "infestusfrontier:stairs_construct 1",
                 "emptied, it produces from the carried materials");
         h.assertValueEqual(site.loose(), 0, "nothing spilled");
@@ -724,18 +722,18 @@ public final class GeneticConstructTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void impossibleSavedMutationsAreKeptAndRefuseEveryConstruct(GameTestHelper h) {
-        Site site = Site.of(h, 5);
+        Site site = site(h, 5);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         for (String wrong : List.of("wider_section", "ore_sense")) {
-            site.load(site.start, tag -> {
+            load(site, site.start(), tag -> {
                 ListTag installed = new ListTag();
                 installed.add(StringTag.valueOf(wrong));
                 tag.put("mutations", installed);
                 tag.getCompound("tank").putInt("stored", Biomass.BUCKET.units());
             });
-            site.use(player, site.start, stairs());
+            use(site, player, site.start(), stairs());
             h.assertValueEqual(player.getMainHandItem().getCount(), 1, wrong + ": the construct is kept");
-            CompoundTag kept = site.headSaved();
+            CompoundTag kept = headSaved(site);
             h.assertValueEqual(mutations(kept), List.of(wrong), wrong + ": its bytes stay");
             h.assertValueEqual(stored(kept), Biomass.BUCKET.units(), wrong + ": nothing paid");
         }

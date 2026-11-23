@@ -3,6 +3,7 @@ package org.jd.infestusfrontier.testmod;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.stored;
 
 import com.klikli_dev.modonomicon.book.page.BookCraftingRecipePage;
 import com.klikli_dev.modonomicon.book.page.BookRecipePage;
@@ -23,7 +24,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
@@ -38,7 +38,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -88,95 +87,65 @@ public final class DnaBankTests {
     private static final BlockPos DEMO_BANK = new BlockPos(139, -60, -22);
 
     /** A bank's yard: the bank at {@code start} on Living Substrate, in the middle of a chunk the yard forces. */
-    private record Site(ServerLevel level, BlockPos start, ChunkPos chunk) {
-        private static final int REACH = 4;
+    private static Site site(GameTestHelper h, int slot) {
+        Site site =
+                Site.of(h, new BlockPos(300008, TOP, 300008), slot, new BlockPos(-4, -2, -4), new BlockPos(4, 3, 4));
+        site.level().setBlockAndUpdate(site.start().below(), EcologyTests.mature());
+        site.level()
+                .setBlockAndUpdate(site.start(), GeneticsModule.DNA_BANK.get().defaultBlockState());
+        return site;
+    }
 
-        static Site of(GameTestHelper h, int slot) {
-            BlockPos origin = h.absolutePos(BlockPos.ZERO);
-            BlockPos start =
-                    new BlockPos((origin.getX() & ~15) + 300008, TOP, (origin.getZ() & ~15) + 300008 + slot * 64);
-            Site site = new Site(h.getLevel(), start, new ChunkPos(start));
-            TestChunks.force(site.level, site.chunk);
-            site.clear();
-            site.level.setBlockAndUpdate(start.below(), EcologyTests.mature());
-            site.level.setBlockAndUpdate(start, GeneticsModule.DNA_BANK.get().defaultBlockState());
-            return site;
-        }
+    private static BlockEntity bank(Site site) {
+        return site.entity(BlockPos.ZERO);
+    }
 
-        void clear() {
-            for (BlockPos cell :
-                    BlockPos.betweenClosed(start.offset(-REACH, -2, -REACH), start.offset(REACH, 3, REACH))) {
-                level.removeBlockEntity(cell);
-                level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-            for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, yard())) item.discard();
-            for (Mob mob : level.getEntitiesOfClass(Mob.class, yard())) mob.discard();
-        }
+    private static CompoundTag saved(Site site) {
+        return site.saved(BlockPos.ZERO);
+    }
 
-        void release() {
-            clear();
-            level.setChunkForced(chunk.x, chunk.z, false);
-        }
+    /** Loads the bank's own saved state changed by {@code change}, as a load from disk does. */
+    private static void load(Site site, Consumer<CompoundTag> change) {
+        site.load(BlockPos.ZERO, change);
+    }
 
-        AABB yard() {
-            return AABB.encapsulatingFullBlocks(start.offset(-REACH, -2, -REACH), start.offset(REACH, 3, REACH));
-        }
+    private static void feed(Site site, int units) {
+        var handler = site.level().getCapability(BiomassCapabilities.BLOCK, site.start(), null);
+        if (handler == null || !(handler.insert(Biomass.of(units), false) instanceof Outcome.Done<?>))
+            throw new IllegalStateException("could not feed the bank");
+    }
 
-        int loose() {
-            return level.getEntitiesOfClass(ItemEntity.class, yard()).size();
-        }
+    private static IItemHandler intake(Site site) {
+        IItemHandler handler = site.level().getCapability(Capabilities.ItemHandler.BLOCK, site.start(), Direction.UP);
+        if (handler == null) throw new IllegalStateException("the bank has no item handler");
+        return handler;
+    }
 
-        BlockEntity bank() {
-            return level.getBlockEntity(start);
-        }
+    private static DnaBankMenu menu(Site site, Player player) {
+        return (DnaBankMenu) ((MenuProvider) bank(site)).createMenu(0, player.getInventory(), player);
+    }
 
-        CompoundTag saved() {
-            return bank().saveWithFullMetadata(level.registryAccess());
-        }
+    /** The player right-clicks the bank's top with what they hold, as the block answers it. */
+    private static void use(Site site, Player player) {
+        BlockPos start = site.start();
+        site.level()
+                .getBlockState(start)
+                .useItemOn(
+                        player.getMainHandItem(),
+                        site.level(),
+                        player,
+                        InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(start).add(0, 0.5, 0), Direction.UP, start, false));
+    }
 
-        /** Loads the bank's own saved state changed by {@code change}, as a load from disk does. */
-        void load(Consumer<CompoundTag> change) {
-            CompoundTag tag = saved();
-            change.accept(tag);
-            bank().loadWithComponents(tag, level.registryAccess());
-        }
-
-        void feed(int units) {
-            var handler = level.getCapability(BiomassCapabilities.BLOCK, start, null);
-            if (handler == null || !(handler.insert(Biomass.of(units), false) instanceof Outcome.Done<?>))
-                throw new IllegalStateException("could not feed the bank");
-        }
-
-        IItemHandler intake() {
-            IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, start, Direction.UP);
-            if (handler == null) throw new IllegalStateException("the bank has no item handler");
-            return handler;
-        }
-
-        DnaBankMenu menu(Player player) {
-            return (DnaBankMenu) ((MenuProvider) bank()).createMenu(0, player.getInventory(), player);
-        }
-
-        /** The player right-clicks the bank's top with what they hold, as the block answers it. */
-        void use(Player player) {
-            level.getBlockState(start)
-                    .useItemOn(
-                            player.getMainHandItem(),
-                            level,
-                            player,
-                            InteractionHand.MAIN_HAND,
-                            new BlockHitResult(Vec3.atCenterOf(start).add(0, 0.5, 0), Direction.UP, start, false));
-        }
-
-        /** A pig with no will of its own beside the bank. */
-        Mob pig() {
-            Mob pig = EntityType.PIG.create(level);
-            if (pig == null) throw new IllegalStateException("no pig");
-            pig.setNoAi(true);
-            pig.moveTo(Vec3.atBottomCenterOf(start.offset(2, 0, 0)));
-            level.addFreshEntity(pig);
-            return pig;
-        }
+    /** A pig with no will of its own beside the bank. */
+    private static Mob pig(Site site) {
+        Mob pig = EntityType.PIG.create(site.level());
+        if (pig == null) throw new IllegalStateException("no pig");
+        pig.setNoAi(true);
+        pig.moveTo(Vec3.atBottomCenterOf(site.start().offset(2, 0, 0)));
+        site.level().addFreshEntity(pig);
+        return pig;
     }
 
     private static ItemStack samples(int count) {
@@ -185,10 +154,6 @@ public final class DnaBankTests {
 
     private static String key(Refusal refusal) {
         return "infestusfrontier.refusal." + refusal.key();
-    }
-
-    private static int stored(CompoundTag tag) {
-        return tag.getCompound("tank").getInt("stored");
     }
 
     private static int sampleCount(CompoundTag tag) {
@@ -288,11 +253,11 @@ public final class DnaBankTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 1600)
     public static void pigSamplesGatheredFromAPigCompleteThePigGenome(GameTestHelper h) {
-        Site site = Site.of(h, 0);
+        Site site = site(h, 0);
         ServerPlayer player = player(h);
-        Organs.placedBy(site.level, site.start, player);
-        site.feed(2 * Biomass.BUCKET.units());
-        Mob pig = site.pig();
+        Organs.placedBy(site.level(), site.start(), player);
+        feed(site, 2 * Biomass.BUCKET.units());
+        Mob pig = pig(site);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(GeneticsModule.SAMPLING_NEEDLE.get()));
         for (int n = 0; n < SAMPLES_TO_COMPLETE; n++) sample(player, pig);
         ItemStack gathered = samples(0);
@@ -304,18 +269,18 @@ public final class DnaBankTests {
         h.assertFalse(done(h, player, "contact/pig_genome"), "not yet the genome");
         player.setItemInHand(InteractionHand.MAIN_HAND, gathered.copy());
         gathered.setCount(0);
-        site.use(player);
+        use(site, player);
         h.assertTrue(player.getMainHandItem().isEmpty(), "the bank took them all");
-        DnaBankMenu menu = site.menu(player);
+        DnaBankMenu menu = menu(site, player);
         List<Integer> seen = new ArrayList<>();
-        PendingCredits credits = PendingCredits.get(site.level);
+        PendingCredits credits = PendingCredits.get(site.level());
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(menu.extracting().isPresent(), "the first extraction starts"))
                 .thenExecute(() -> {
                     h.assertValueEqual(menu.extracting().get(), EntityType.PIG, "of a pig sample");
                     h.assertValueEqual(menu.seconds(), PIG_TICKS / 20, "five seconds");
-                    h.assertValueEqual(sampleCount(site.saved()), SAMPLES_TO_COMPLETE - 1, "one sample taken");
-                    h.assertValueEqual(stored(site.saved()), 2000 - PIG_BIOMASS, "and its biomass");
+                    h.assertValueEqual(sampleCount(saved(site)), SAMPLES_TO_COMPLETE - 1, "one sample taken");
+                    h.assertValueEqual(stored(saved(site)), 2000 - PIG_BIOMASS, "and its biomass");
                 })
                 .thenWaitUntil(() -> {
                     int points = menu.genomes() > 0 ? menu.points(0) : 0;
@@ -327,7 +292,7 @@ public final class DnaBankTests {
                     for (int n = 0; n <= SAMPLES_TO_COMPLETE; n++) steps.add(n * PIG_POINTS);
                     h.assertValueEqual(seen, steps, "the screen shows each sample's ten points, once");
                     h.assertValueEqual(menu.species(0), Optional.of(EntityType.PIG), "for the pig");
-                    CompoundTag tag = site.saved();
+                    CompoundTag tag = saved(site);
                     h.assertValueEqual(sampleCount(tag), 0, "every sample used once");
                     h.assertValueEqual(stored(tag), 2000 - SAMPLES_TO_COMPLETE * PIG_BIOMASS, "and paid once");
                     h.assertFalse(tag.contains("job"), "nothing under way");
@@ -336,16 +301,16 @@ public final class DnaBankTests {
                     h.assertTrue(done(h, player, "contact/pig_genome"), "the genome's milestone");
 
                     player.setItemInHand(InteractionHand.MAIN_HAND, samples(3));
-                    site.use(player);
+                    use(site, player);
                     h.assertValueEqual(player.getMainHandItem().getCount(), 3, "a complete genome takes no more");
-                    ItemStack left = site.intake().insertItem(0, samples(2), false);
+                    ItemStack left = intake(site).insertItem(0, samples(2), false);
                     h.assertValueEqual(left.getCount(), 2, "nor through a hopper");
-                    h.assertValueEqual(sampleCount(site.saved()), 0, "the slot stays empty");
+                    h.assertValueEqual(sampleCount(saved(site)), 0, "the slot stays empty");
                     h.assertValueEqual(site.loose(), 0, "nothing fell loose");
                 })
                 .thenIdle(2 * Genetics.RETRY_TICKS)
                 .thenExecute(() -> {
-                    h.assertValueEqual(pigPoints(site.saved()), Genetics.COMPLETE, "it stays complete");
+                    h.assertValueEqual(pigPoints(saved(site)), Genetics.COMPLETE, "it stays complete");
                     site.release();
                 })
                 .thenSucceed();
@@ -360,23 +325,23 @@ public final class DnaBankTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void theResearchMovesWithTheBank(GameTestHelper h) {
-        Site site = Site.of(h, 1);
-        site.feed(500);
-        site.load(tag -> {
+        Site site = site(h, 1);
+        feed(site, 500);
+        load(site, tag -> {
             ListTag genomes = new ListTag();
             genomes.add(genome(PIG.toString(), 70));
             genomes.add(genome("minecraft:cow", 30));
             tag.put("genomes", genomes);
-            tag.put("samples", samples(4).save(site.level.registryAccess()));
+            tag.put("samples", samples(4).save(site.level().registryAccess()));
             tag.put("job", job(PIG_POINTS, PIG_TICKS, 40));
         });
-        CompoundTag held = site.saved();
+        CompoundTag held = saved(site);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         List<ItemStack> drops = Block.getDrops(
-                site.level.getBlockState(site.start),
-                site.level,
-                site.start,
-                site.bank(),
+                site.level().getBlockState(site.start()),
+                site.level(),
+                site.start(),
+                bank(site),
                 player,
                 new ItemStack(InteractionModule.SURGICAL_BLADE.get()));
         h.assertValueEqual(drops.size(), 1, "one item, nothing spilled: " + drops);
@@ -384,32 +349,35 @@ public final class DnaBankTests {
         h.assertTrue(carried.is(GeneticsModule.DNA_BANK_ITEM.get()), "the bank itself");
         List<Component> tooltip = new ArrayList<>();
         carried.getItem()
-                .appendHoverText(carried, Item.TooltipContext.of(site.level), tooltip, TooltipFlag.Default.NORMAL);
+                .appendHoverText(carried, Item.TooltipContext.of(site.level()), tooltip, TooltipFlag.Default.NORMAL);
         h.assertValueEqual(
                 tooltip.stream().map(DnaBankTests::spelled).toList(),
                 List.of(
                         "gui.infestusfrontier.dna_bank.genome(entity.minecraft.pig, 70)",
                         "gui.infestusfrontier.dna_bank.genome(entity.minecraft.cow, 30)"),
                 "the tooltip lists its genomes");
-        site.level.removeBlockEntity(site.start);
-        site.level.setBlock(site.start, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        BlockPos elsewhere = site.start.offset(2, 0, 2);
-        site.level.setBlockAndUpdate(elsewhere.below(), EcologyTests.mature());
+        site.level().removeBlockEntity(site.start());
+        site.level().setBlock(site.start(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        BlockPos elsewhere = site.start().offset(2, 0, 2);
+        site.level().setBlockAndUpdate(elsewhere.below(), EcologyTests.mature());
         player.setItemInHand(InteractionHand.MAIN_HAND, carried);
         carried.useOn(new UseOnContext(
                 player,
                 InteractionHand.MAIN_HAND,
                 new BlockHitResult(
                         Vec3.atCenterOf(elsewhere.below()).add(0, 0.5, 0), Direction.UP, elsewhere.below(), false)));
-        h.assertTrue(site.level.getBlockState(elsewhere).is(GeneticsModule.DNA_BANK.get()), "placed again");
-        CompoundTag again = site.level.getBlockEntity(elsewhere).saveWithFullMetadata(site.level.registryAccess());
+        h.assertTrue(site.level().getBlockState(elsewhere).is(GeneticsModule.DNA_BANK.get()), "placed again");
+        CompoundTag again = site.level()
+                .getBlockEntity(elsewhere)
+                .saveWithFullMetadata(site.level().registryAccess());
         for (String key : List.of("genomes", "samples", "tank", "job"))
             h.assertValueEqual(again.get(key), held.get(key), key + " travels on the item");
         h.assertValueEqual(site.loose(), 0, "nothing spilled");
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(
-                        pigPoints(
-                                site.level.getBlockEntity(elsewhere).saveWithFullMetadata(site.level.registryAccess())),
+                        pigPoints(site.level()
+                                .getBlockEntity(elsewhere)
+                                .saveWithFullMetadata(site.level().registryAccess())),
                         70 + PIG_POINTS,
                         "the carried extraction finishes where it was placed"))
                 .thenExecute(site::release)
@@ -427,36 +395,36 @@ public final class DnaBankTests {
             batch = "dna_bank_unload",
             timeoutTicks = 1200)
     public static void theBankKeepsItsResearchAndExtractionThroughASaveToDiskAndAReload(GameTestHelper h) {
-        Site site = Site.of(h, 2);
+        Site site = site(h, 2);
         ServerPlayer player = player(h);
-        Organs.placedBy(site.level, site.start, player);
-        site.feed(PIG_BIOMASS);
-        site.load(tag -> {
+        Organs.placedBy(site.level(), site.start(), player);
+        feed(site, PIG_BIOMASS);
+        load(site, tag -> {
             ListTag genomes = new ListTag();
             genomes.add(genome(PIG.toString(), 40));
             tag.put("genomes", genomes);
-            tag.put("samples", samples(1).save(site.level.registryAccess()));
+            tag.put("samples", samples(1).save(site.level().registryAccess()));
         });
         List<CompoundTag> before = new ArrayList<>();
         List<BlockEntity> entity = new ArrayList<>();
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(
-                        site.saved().getCompound("job").getInt("elapsed") >= 20, "an extraction is under way"))
+                        saved(site).getCompound("job").getInt("elapsed") >= 20, "an extraction is under way"))
                 .thenExecute(() -> {
-                    before.add(site.saved());
-                    entity.add(site.bank());
-                    site.level.save(null, true, false);
-                    site.level.setChunkForced(site.chunk.x, site.chunk.z, false);
+                    before.add(saved(site));
+                    entity.add(bank(site));
+                    site.level().save(null, true, false);
+                    site.level().setChunkForced(site.chunk().x, site.chunk().z, false);
                 })
-                .thenWaitUntil(() -> h.assertFalse(site.level.hasChunkAt(site.start), "the chunk is gone"))
-                .thenExecute(() -> site.level.save(null, true, false))
+                .thenWaitUntil(() -> h.assertFalse(site.level().hasChunkAt(site.start()), "the chunk is gone"))
+                .thenExecute(() -> site.level().save(null, true, false))
                 .thenIdle(PIG_TICKS)
-                .thenExecute(() -> TestChunks.force(site.level, site.chunk))
+                .thenExecute(() -> TestChunks.force(site.level(), site.chunk()))
                 .thenWaitUntil(() -> h.assertTrue(
-                        site.level.hasChunkAt(site.start) && site.bank() != null, "the chunk and the bank are back"))
+                        site.level().hasChunkAt(site.start()) && bank(site) != null, "the chunk and the bank are back"))
                 .thenExecute(() -> {
-                    h.assertTrue(site.bank() != entity.get(0), "read from the saved chunk");
-                    CompoundTag back = site.saved();
+                    h.assertTrue(bank(site) != entity.get(0), "read from the saved chunk");
+                    CompoundTag back = saved(site);
                     for (String key : List.of("genomes", "samples", "tank", "steward"))
                         h.assertValueEqual(back.get(key), before.get(0).get(key), "keeps " + key);
                     int waited = back.getCompound("job").getInt("elapsed")
@@ -464,16 +432,16 @@ public final class DnaBankTests {
                     h.assertTrue(waited >= 0 && waited <= 5, "no extraction while gone: " + waited);
                     h.assertValueEqual(pigPoints(back), 40, "no points while gone");
                 })
-                .thenWaitUntil(() -> h.assertFalse(site.saved().contains("job"), "the extraction finishes"))
+                .thenWaitUntil(() -> h.assertFalse(saved(site).contains("job"), "the extraction finishes"))
                 .thenExecute(() -> {
-                    CompoundTag after = site.saved();
+                    CompoundTag after = saved(site);
                     h.assertValueEqual(pigPoints(after), 40 + PIG_POINTS, "ten points, once");
                     h.assertValueEqual(sampleCount(after), 0, "the one sample, used once");
                     h.assertValueEqual(stored(after), 0, "its biomass, paid once");
                 })
                 .thenIdle(2 * Genetics.RETRY_TICKS)
                 .thenExecute(() -> {
-                    h.assertValueEqual(pigPoints(site.saved()), 40 + PIG_POINTS, "and nothing more");
+                    h.assertValueEqual(pigPoints(saved(site)), 40 + PIG_POINTS, "and nothing more");
                     site.release();
                 })
                 .thenSucceed();
@@ -488,57 +456,61 @@ public final class DnaBankTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 400)
     public static void fullResearchInvalidSamplesAndMissingSuppliesLoseNothing(GameTestHelper h) {
-        Site site = Site.of(h, 3);
+        Site site = site(h, 3);
         ServerPlayer player = player(h);
-        site.feed(1000);
-        site.load(tag -> {
+        feed(site, 1000);
+        load(site, tag -> {
             ListTag genomes = new ListTag();
             for (int n = 0; n < Genetics.MAX_GENOMES; n++) genomes.add(genome("minecraft:species" + n, 20));
             tag.put("genomes", genomes);
         });
         player.setItemInHand(InteractionHand.MAIN_HAND, samples(5));
-        site.use(player);
+        use(site, player);
         h.assertValueEqual(player.getMainHandItem().getCount(), 5, "a full bank takes no pig sample by hand");
-        h.assertValueEqual(site.intake().insertItem(0, samples(5), false).getCount(), 5, "nor by hopper");
+        h.assertValueEqual(intake(site).insertItem(0, samples(5), false).getCount(), 5, "nor by hopper");
         h.assertValueEqual(
-                site.intake().insertItem(0, new ItemStack(Items.STICK), false).getCount(), 1, "nor a stick");
-        h.assertTrue(site.intake().extractItem(0, 1, false).isEmpty(), "the hopper takes nothing out");
-        site.load(tag -> {
+                intake(site).insertItem(0, new ItemStack(Items.STICK), false).getCount(), 1, "nor a stick");
+        h.assertTrue(intake(site).extractItem(0, 1, false).isEmpty(), "the hopper takes nothing out");
+        load(site, tag -> {
             tag.put("genomes", new ListTag());
-            tag.put("samples", new ItemStack(Items.STICK, 3).save(site.level.registryAccess()));
+            tag.put("samples", new ItemStack(Items.STICK, 3).save(site.level().registryAccess()));
         });
-        DnaBankMenu menu = site.menu(player);
+        DnaBankMenu menu = menu(site, player);
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(
                         menu.stopKey(), Optional.of(key(Genetics.UNKNOWN_SAMPLE)), "an unknown sample stops it"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(sampleCount(site.saved()), 3, "and stays");
-                    h.assertValueEqual(stored(site.saved()), 1000, "nothing paid");
+                    h.assertValueEqual(sampleCount(saved(site)), 3, "and stays");
+                    h.assertValueEqual(stored(saved(site)), 1000, "nothing paid");
                     ItemStack taken = menu.quickMoveStack(player, 0);
                     h.assertValueEqual(taken.getCount(), 3, "the player takes it out");
                     h.assertValueEqual(player.getInventory().countItem(Items.STICK), 3, "into the inventory");
-                    site.load(tag -> {
+                    load(site, tag -> {
                         tag.getCompound("tank").putInt("stored", PIG_BIOMASS - 1);
-                        tag.put("samples", samples(2).save(site.level.registryAccess()));
+                        tag.put("samples", samples(2).save(site.level().registryAccess()));
                     });
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(
                         menu.stopKey(), Optional.of(key(Genetics.NO_BIOMASS)), "too little biomass stops it"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(sampleCount(site.saved()), 2, "the samples stay");
-                    h.assertValueEqual(stored(site.saved()), PIG_BIOMASS - 1, "and the biomass");
-                    site.load(tag ->
-                            tag.put("samples", samples(Genetics.MAX_SAMPLES).save(site.level.registryAccess())));
+                    h.assertValueEqual(sampleCount(saved(site)), 2, "the samples stay");
+                    h.assertValueEqual(stored(saved(site)), PIG_BIOMASS - 1, "and the biomass");
+                    load(
+                            site,
+                            tag -> tag.put(
+                                    "samples",
+                                    samples(Genetics.MAX_SAMPLES)
+                                            .save(site.level().registryAccess())));
                     player.setItemInHand(InteractionHand.MAIN_HAND, samples(4));
-                    site.use(player);
+                    use(site, player);
                     h.assertValueEqual(player.getMainHandItem().getCount(), 4, "a full slot takes none");
-                    h.assertValueEqual(sampleCount(site.saved()), Genetics.MAX_SAMPLES, "and holds its limit");
-                    site.feed(1);
+                    h.assertValueEqual(sampleCount(saved(site)), Genetics.MAX_SAMPLES, "and holds its limit");
+                    feed(site, 1);
                 })
-                .thenWaitUntil(() -> h.assertTrue(site.saved().contains("job"), "with biomass it starts"))
+                .thenWaitUntil(() -> h.assertTrue(saved(site).contains("job"), "with biomass it starts"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(sampleCount(site.saved()), Genetics.MAX_SAMPLES - 1, "one sample");
-                    h.assertValueEqual(stored(site.saved()), 0, "and its biomass");
+                    h.assertValueEqual(sampleCount(saved(site)), Genetics.MAX_SAMPLES - 1, "one sample");
+                    h.assertValueEqual(stored(saved(site)), 0, "and its biomass");
                     h.assertValueEqual(site.loose(), 0, "nothing fell loose");
                     site.release();
                 })
@@ -554,20 +526,20 @@ public final class DnaBankTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 1600)
     public static void anExtractionPausesWithoutItsFoundationAndResumes(GameTestHelper h) {
         int loaded = 50;
-        Site site = Site.of(h, 4);
-        site.load(tag -> tag.put("job", job(PIG_POINTS, PIG_TICKS, loaded)));
+        Site site = site(h, 4);
+        load(site, tag -> tag.put("job", job(PIG_POINTS, PIG_TICKS, loaded)));
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        DnaBankMenu menu = site.menu(player);
+        DnaBankMenu menu = menu(site, player);
         List<Integer> paused = new ArrayList<>();
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(
-                        site.saved().getCompound("job").getInt("elapsed") > loaded, "the extraction is under way"))
-                .thenExecute(() ->
-                        site.level.setBlock(site.start.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS))
+                        saved(site).getCompound("job").getInt("elapsed") > loaded, "the extraction is under way"))
+                .thenExecute(() -> site.level()
+                        .setBlock(site.start().below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS))
                 .thenWaitUntil(() -> h.assertValueEqual(
                         menu.stopKey(), Optional.of(key(Genetics.UNROOTED)), "it names the missing substrate"))
                 .thenExecute(() -> {
-                    CompoundTag job = site.saved().getCompound("job");
+                    CompoundTag job = saved(site).getCompound("job");
                     h.assertValueEqual(job.getInt("ticks"), PIG_TICKS, "the extraction is kept");
                     paused.add(job.getInt("elapsed"));
                     h.assertTrue(paused.get(0) < PIG_TICKS, "it paused before the end: " + paused.get(0));
@@ -575,22 +547,22 @@ public final class DnaBankTests {
                 .thenIdle(PIG_TICKS)
                 .thenExecute(() -> {
                     h.assertValueEqual(
-                            site.saved().getCompound("job").getInt("elapsed"), paused.get(0), "paused where it was");
-                    h.assertValueEqual(pigPoints(site.saved()), 0, "nothing added");
+                            saved(site).getCompound("job").getInt("elapsed"), paused.get(0), "paused where it was");
+                    h.assertValueEqual(pigPoints(saved(site)), 0, "nothing added");
                     h.assertValueEqual(menu.stopKey(), Optional.of(key(Genetics.UNROOTED)), "still named");
-                    site.level.setBlockAndUpdate(site.start.below(), EcologyTests.mature());
+                    site.level().setBlockAndUpdate(site.start().below(), EcologyTests.mature());
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(menu.stopKey(), Optional.empty(), "the stop clears"))
                 .thenExecute(() -> {
-                    CompoundTag tag = site.saved();
+                    CompoundTag tag = saved(site);
                     h.assertTrue(tag.contains("job"), "the same extraction goes on");
                     int elapsed = tag.getCompound("job").getInt("elapsed");
                     h.assertTrue(
                             elapsed > paused.get(0) && elapsed < PIG_TICKS,
                             "it goes on from where it was: " + paused.get(0) + " -> " + elapsed);
                 })
-                .thenWaitUntil(() -> h.assertValueEqual(pigPoints(site.saved()), PIG_POINTS, "it goes on and adds"))
-                .thenExecute(() -> h.assertFalse(site.saved().contains("job"), "the extraction ends"))
+                .thenWaitUntil(() -> h.assertValueEqual(pigPoints(saved(site)), PIG_POINTS, "it goes on and adds"))
+                .thenExecute(() -> h.assertFalse(saved(site).contains("job"), "the extraction ends"))
                 .thenExecute(site::release)
                 .thenSucceed();
     }
@@ -598,23 +570,23 @@ public final class DnaBankTests {
     /** Impossible saved research is kept as it was; the bank then extracts nothing and takes no sample. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 200)
     public static void unreadableResearchKeepsItsBytesAndTheBankDoesNothing(GameTestHelper h) {
-        Site site = Site.of(h, 5);
-        site.feed(1000);
-        site.load(tag -> {
+        Site site = site(h, 5);
+        feed(site, 1000);
+        load(site, tag -> {
             ListTag genomes = new ListTag();
             genomes.add(genome(PIG.toString(), Genetics.COMPLETE + 1));
             tag.put("genomes", genomes);
-            tag.put("samples", samples(2).save(site.level.registryAccess()));
+            tag.put("samples", samples(2).save(site.level().registryAccess()));
         });
         h.startSequence()
                 .thenIdle(2 * Genetics.RETRY_TICKS + PIG_TICKS)
                 .thenExecute(() -> {
-                    CompoundTag tag = site.saved();
+                    CompoundTag tag = saved(site);
                     h.assertValueEqual(pigPoints(tag), Genetics.COMPLETE + 1, "its bytes stay");
                     h.assertValueEqual(sampleCount(tag), 2, "no sample taken");
                     h.assertFalse(tag.contains("job"), "nothing extracted");
                     h.assertValueEqual(
-                            site.intake().insertItem(0, samples(1), false).getCount(), 1, "it takes none");
+                            intake(site).insertItem(0, samples(1), false).getCount(), 1, "it takes none");
                     site.release();
                 })
                 .thenSucceed();

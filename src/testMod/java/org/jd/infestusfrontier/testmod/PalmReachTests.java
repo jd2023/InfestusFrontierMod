@@ -55,7 +55,6 @@ import org.jd.infestusfrontier.logistics.api.LogisticsCapabilities;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.processing.ShapingPalmMenu;
 import org.jd.infestusfrontier.storage.api.ItemStore;
-import org.jd.infestusfrontier.testmod.ShapingPalmTests.MenuPlayer;
 
 /**
  * The Shaping Palm's reach through its Mouth. The Palm gets Reach from a Contractile

@@ -2,11 +2,10 @@ package org.jd.infestusfrontier.testmod;
 
 import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
 import static org.jd.infestusfrontier.testmod.BatchOrgans.menu;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.reload;
 
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,8 +18,6 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -30,7 +27,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -1043,26 +1039,6 @@ public final class MineralWorkshopTests {
                                                 like.dirtyMb()))
                                 .build(),
                         DataComponentPatch.EMPTY);
-    }
-
-    /** Saves the organ to bytes, reads them into a fresh block entity of the same kind and puts that in its place. */
-    static void reload(GameTestHelper h, BlockPos at) {
-        var registries = h.getLevel().registryAccess();
-        BlockEntity live = h.getBlockEntity(at);
-        try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            NbtIo.writeCompressed(live.saveWithoutMetadata(registries), bytes);
-            CompoundTag read =
-                    NbtIo.readCompressed(new ByteArrayInputStream(bytes.toByteArray()), NbtAccounter.unlimitedHeap());
-            BlockPos absolute = h.absolutePos(at);
-            BlockEntity fresh =
-                    ((EntityBlock) h.getBlockState(at).getBlock()).newBlockEntity(absolute, h.getBlockState(at));
-            fresh.loadWithComponents(read, registries);
-            h.getLevel().removeBlockEntity(absolute);
-            h.getLevel().setBlockEntity(fresh);
-        } catch (IOException e) {
-            h.fail("could not save and read the organ: " + e.getMessage());
-        }
     }
 
     static IItemHandler ports(GameTestHelper h, BlockPos at) {

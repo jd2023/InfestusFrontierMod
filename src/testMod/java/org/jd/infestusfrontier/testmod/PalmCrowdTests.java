@@ -27,7 +27,6 @@ import org.jd.infestusfrontier.logistics.MouthMode;
 import org.jd.infestusfrontier.logistics.api.ItemAccess;
 import org.jd.infestusfrontier.logistics.api.LogisticsCapabilities;
 import org.jd.infestusfrontier.processing.ShapingPalmMenu;
-import org.jd.infestusfrontier.testmod.ShapingPalmTests.MenuPlayer;
 
 /**
  * A Reach-only Palm (no item handler, so no automatic delivery) on a settled network of {@link #ENDPOINTS} far Mouths:

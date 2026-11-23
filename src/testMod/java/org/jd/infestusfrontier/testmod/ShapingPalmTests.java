@@ -1,13 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
-import com.mojang.authlib.GameProfile;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.reload;
+
 import java.util.List;
-import java.util.OptionalInt;
-import java.util.UUID;
-import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -16,15 +11,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.StringTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.stats.Stat;
-import net.minecraft.stats.Stats;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -40,10 +28,8 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jd.infestusfrontier.core.mineral.Metal;
@@ -146,24 +132,6 @@ public final class ShapingPalmTests {
     static void close(GameTestHelper h, MenuPlayer player) {
         player.closeContainer();
         h.assertTrue(player.containerMenu == player.inventoryMenu, "the screen closed");
-    }
-
-    static void reload(GameTestHelper h, BlockPos at) {
-        var registries = h.getLevel().registryAccess();
-        try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            NbtIo.writeCompressed(h.getBlockEntity(at).saveWithFullMetadata(registries), bytes);
-            CompoundTag read =
-                    NbtIo.readCompressed(new ByteArrayInputStream(bytes.toByteArray()), NbtAccounter.unlimitedHeap());
-            BlockPos absolute = h.absolutePos(at);
-            BlockEntity fresh =
-                    ((EntityBlock) h.getBlockState(at).getBlock()).newBlockEntity(absolute, h.getBlockState(at));
-            fresh.loadWithComponents(read, registries);
-            h.getLevel().removeBlockEntity(absolute);
-            h.getLevel().setBlockEntity(fresh);
-        } catch (IOException e) {
-            h.fail("could not save and read the Palm: " + e.getMessage());
-        }
     }
 
     static List<ItemEntity> loose(GameTestHelper h, BlockPos at) {
@@ -763,45 +731,5 @@ public final class ShapingPalmTests {
         for (var holder : BuiltInRegistries.BLOCK.getTagOrEmpty(tag))
             if (holder.value() == ProcessingModule.SHAPING_PALM.get()) return true;
         return false;
-    }
-
-    /** A server player outside the player list that opens menus without a client, as in the stem tests. */
-    static final class MenuPlayer extends FakePlayer {
-        private final java.util.Map<Stat<?>, Integer> awarded = new java.util.HashMap<>();
-
-        MenuPlayer(ServerLevel level, String name) {
-            super(level, new GameProfile(UUID.nameUUIDFromBytes(name.getBytes()), name));
-        }
-
-        /** A fake player drops statistics; this one keeps what the crafting slot awards. */
-        @Override
-        public void awardStat(Stat<?> stat, int amount) {
-            awarded.merge(stat, amount, Integer::sum);
-        }
-
-        /** The last message the player was shown above the hotbar, or null. */
-        private Component said;
-
-        @Override
-        public void displayClientMessage(Component message, boolean overlay) {
-            said = message;
-        }
-
-        /** The translation key of the last message shown, or an empty string; the message is then forgotten. */
-        String saidKey() {
-            Component message = said;
-            said = null;
-            return message != null && message.getContents() instanceof TranslatableContents t ? t.getKey() : "";
-        }
-
-        int crafted(Item item) {
-            return awarded.getOrDefault(Stats.ITEM_CRAFTED.get(item), 0);
-        }
-
-        @Override
-        public OptionalInt openMenu(MenuProvider provider, Consumer<RegistryFriendlyByteBuf> extra) {
-            containerMenu = provider.createMenu(1, getInventory(), this);
-            return OptionalInt.of(1);
-        }
     }
 }

@@ -1,14 +1,10 @@
 package org.jd.infestusfrontier.testmod;
 
-import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
-import java.util.UUID;
-import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -43,7 +39,6 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -274,7 +269,7 @@ public final class CapsuleStemTests {
         Player hand = EcologyTests.holding(h, GameType.SURVIVAL, Items.DIRT, 40);
         EcologyTests.useHeld(h, hand, pod, facing(h, pod));
         h.assertValueEqual(hand.getMainHandItem().getCount(), 40, "a hand with items opens the pod, nothing goes in");
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(pod);
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
         player.openMenu((MenuProvider) h.getBlockEntity(pod), at);
@@ -800,7 +795,7 @@ public final class CapsuleStemTests {
         plant(h, FORKING);
         growAll(h);
         store(h, ROOT).insert(stack(Items.COBBLESTONE, 200), false);
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(ROOT);
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
         player.openMenu((MenuProvider) h.getBlockEntity(ROOT), at);
@@ -834,7 +829,7 @@ public final class CapsuleStemTests {
         h.assertTrue(store.insert(stack(Items.WATER_BUCKET, 9), false).isEmpty(), "nine buckets go in");
         h.assertTrue(store.insert(stack(Items.BONE, 100), false).isEmpty(), "a hundred bones");
         h.assertTrue(store.insert(stack(Items.APPLE, 3), false).isEmpty(), "three apples");
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(ROOT);
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
         player.openMenu((MenuProvider) h.getBlockEntity(ROOT), at);
@@ -915,7 +910,7 @@ public final class CapsuleStemTests {
         };
         ItemStore store = store(h, ROOT);
         for (Item kind : kinds) h.assertTrue(store.insert(stack(kind, 1), false).isEmpty(), "a pod for " + kind);
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(ROOT);
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
         player.openMenu((MenuProvider) h.getBlockEntity(ROOT), at);
@@ -948,7 +943,7 @@ public final class CapsuleStemTests {
         worn.setDamageValue(10);
         h.assertTrue(store.insert(new ItemStack(Items.IRON_PICKAXE), false).isEmpty(), "a new pick goes in");
         h.assertTrue(store.insert(worn, false).isEmpty(), "and a worn one");
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(ROOT);
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
         player.openMenu((MenuProvider) h.getBlockEntity(ROOT), at);
@@ -970,7 +965,7 @@ public final class CapsuleStemTests {
         growAll(h);
         ItemStore store = store(h, ROOT);
         store.insert(stack(Items.BONE, 10), false);
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(ROOT);
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
         player.openMenu((MenuProvider) h.getBlockEntity(ROOT), at);
@@ -995,11 +990,11 @@ public final class CapsuleStemTests {
         growAll(h);
         store(h, ROOT).insert(stack(Items.BONE, 200), false);
         BlockPos top = ROOT.above(2);
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(ROOT.above());
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
         player.openMenu((MenuProvider) h.getBlockEntity(ROOT.above()), at);
-        MenuPlayer other = new MenuPlayer(h.getLevel());
+        MenuPlayer other = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos front = h.absolutePos(top);
         other.moveTo(front.getX() + 0.5, front.getY(), front.getZ() - 1.5);
         other.openMenu((MenuProvider) h.getBlockEntity(top), front);
@@ -1030,11 +1025,11 @@ public final class CapsuleStemTests {
         growAll(h);
         ItemStore store = store(h, ROOT);
         store.insert(stack(Items.BONE, 100), false);
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(ROOT);
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
         player.openMenu((MenuProvider) h.getBlockEntity(ROOT), at);
-        MenuPlayer other = new MenuPlayer(h.getLevel());
+        MenuPlayer other = new MenuPlayer(h.getLevel(), "capsule_tests");
         other.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 2.5);
         other.openMenu((MenuProvider) h.getBlockEntity(ROOT), at);
         AbstractContainerMenu second = other.containerMenu;
@@ -1058,7 +1053,7 @@ public final class CapsuleStemTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void theClientRefusesAnotherKindOverAnEntryAndHoldsClicksWhileScrolling(GameTestHelper h) {
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         RegistryFriendlyByteBuf extra =
                 new RegistryFriendlyByteBuf(Unpooled.buffer(), h.getLevel().registryAccess());
         ItemCapsuleMenu menu;
@@ -1115,7 +1110,7 @@ public final class CapsuleStemTests {
         ItemStack bundle = new ItemStack(Items.BUNDLE);
         bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(stack(Items.DIAMOND, 32))));
         h.assertTrue(store(h, pod).insert(bundle, false).isEmpty(), "the bundle went in");
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(pod);
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
         player.openMenu((MenuProvider) h.getBlockEntity(pod), at);
@@ -1452,24 +1447,11 @@ public final class CapsuleStemTests {
 
     /** Opens the Mouth's screen and presses {@code button} {@code times} times. */
     private static void press(GameTestHelper h, BlockPos mouth, int button, int times) {
-        MenuPlayer player = new MenuPlayer(h.getLevel());
+        MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(mouth);
         player.moveTo(at.getX() + 0.5, at.getY() + 1, at.getZ() - 1.5);
         player.openMenu(h.getLevel().getCapability(LogisticsCapabilities.MOUTH_SCREEN, at, null), at);
         for (int i = 0; i < times; i++) player.containerMenu.clickMenuButton(player, button);
         player.closeContainer();
-    }
-
-    /** A server player outside the player list that opens menus without a client, as in the Mouth tests. */
-    private static final class MenuPlayer extends FakePlayer {
-        MenuPlayer(ServerLevel level) {
-            super(level, new GameProfile(UUID.fromString("7a1d2c3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d"), "capsule_tests"));
-        }
-
-        @Override
-        public OptionalInt openMenu(MenuProvider provider, Consumer<RegistryFriendlyByteBuf> extra) {
-            containerMenu = provider.createMenu(1, getInventory(), this);
-            return OptionalInt.of(1);
-        }
     }
 }

@@ -3,6 +3,8 @@ package org.jd.infestusfrontier.testmod;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
 import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.stored;
+import static org.jd.infestusfrontier.testmod.TestBlockEntities.tick;
 
 import com.klikli_dev.modonomicon.book.page.BookCraftingRecipePage;
 import com.klikli_dev.modonomicon.data.BookDataManager;
@@ -37,8 +39,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -83,202 +83,129 @@ public final class FractureJawTests {
     private static final int WAIT = 4 * Fracturing.RETRY_TICKS + 2 * Collecting.SWEEP_TICKS;
     /** Ticks that let an Item Vein network discover itself. */
     private static final int SETTLE = 20;
-
     /**
      * A rig's yard around {@code start}, the jaw's place, in the middle of a chunk the yard forces for itself. The jaw
      * faces north with the block to cut at z - 1 and its bed at z + 1; the cilia stand east of the bed on an Output
      * Mouth, facing it; two Item Veins run east to an Intake Mouth under a chest. A Vascular Junction east of the jaw,
      * fed by a Biomass Bladder east of it, can supply the jaw and the cilia.
      */
-    private record Site(ServerLevel level, BlockPos start, ChunkPos chunk) {
-        private static final int REACH = 6;
+    private static Site site(GameTestHelper h, int slot) {
+        return Site.of(h, new BlockPos(224008, TOP, 270408), slot, new BlockPos(-6, -3, -6), new BlockPos(6, 4, 6));
+    }
 
-        static Site of(GameTestHelper h, int slot) {
-            BlockPos origin = h.absolutePos(BlockPos.ZERO);
-            BlockPos start =
-                    new BlockPos((origin.getX() & ~15) + 224008, TOP, (origin.getZ() & ~15) + 270408 + slot * 64);
-            Site site = new Site(h.getLevel(), start, new ChunkPos(start));
-            TestChunks.force(site.level, site.chunk);
-            site.clear();
-            return site;
-        }
+    private static final BlockPos JAW = BlockPos.ZERO;
+    private static final BlockPos FRONT = new BlockPos(0, 0, -1);
+    private static final BlockPos BED = new BlockPos(0, 0, 1);
+    private static final BlockPos CILIA = new BlockPos(1, 0, 1);
+    private static final BlockPos MOUTH = new BlockPos(1, -1, 1);
+    private static final BlockPos INTAKE = new BlockPos(4, -1, 1);
+    private static final BlockPos CHEST = new BlockPos(4, 0, 1);
+    private static final BlockPos JUNCTION = new BlockPos(1, 0, 0);
+    private static final BlockPos BLADDER = new BlockPos(2, 0, 0);
 
-        BlockPos at(int dx, int dy, int dz) {
-            return start.offset(dx, dy, dz);
-        }
+    /** The jaw, its bed and stone around the block to cut, all on stone with substrate under the organs. */
+    private static void jaw(Site site) {
+        for (BlockPos cell : BlockPos.betweenClosed(site.at(-2, -2, -3), site.at(5, -2, 3)))
+            site.level().setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        for (BlockPos cell : BlockPos.betweenClosed(site.at(-1, -1, -2), site.at(1, 0, -2)))
+            site.level().setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        site.set(-1, 0, -1, Blocks.STONE);
+        site.set(1, 0, -1, Blocks.STONE);
+        site.set(0, -1, -1, Blocks.STONE);
+        site.set(0, 1, -1, Blocks.STONE);
+        site.set(0, -1, 0, EcologyTests.mature());
+        site.set(0, -1, 1, EcologyTests.mature());
+        site.set(
+                0,
+                0,
+                0,
+                MiningModule.FRACTURE_JAW
+                        .get()
+                        .defaultBlockState()
+                        .setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH));
+        site.set(0, 0, 1, MiningModule.WORK_BED.get());
+    }
 
-        BlockState state(int dx, int dy, int dz) {
-            return level.getBlockState(at(dx, dy, dz));
-        }
+    /** The cilia on their Mouth, set to {@code mode}, the veins and the chest's Intake Mouth. */
+    private static void cilia(Site site, MouthMode mode) {
+        mouth(site, MOUTH, mode);
+        site.set(
+                1,
+                0,
+                1,
+                MiningModule.COLLECTION_CILIA
+                        .get()
+                        .defaultBlockState()
+                        .setValue(HorizontalDirectionalBlock.FACING, Direction.WEST));
+        site.set(2, -1, 1, LogisticsModule.ITEM_VEIN.get());
+        site.set(3, -1, 1, LogisticsModule.ITEM_VEIN.get());
+        mouth(site, INTAKE, MouthMode.INTAKE);
+        site.set(4, 0, 1, Blocks.CHEST);
+    }
 
-        void set(int dx, int dy, int dz, BlockState state) {
-            level.setBlockAndUpdate(at(dx, dy, dz), state);
-        }
+    private static void mouth(Site site, BlockPos offset, MouthMode mode) {
+        site.level()
+                .setBlockAndUpdate(
+                        site.at(offset),
+                        LogisticsModule.MOUTH.get().defaultBlockState().setValue(MouthBlock.MODE, mode));
+    }
 
-        void set(int dx, int dy, int dz, Block block) {
-            set(dx, dy, dz, block.defaultBlockState());
-        }
+    /** The junction east of the jaw, taking from the bladder east of it and giving to the jaw and the cilia. */
+    private static void junction(Site site) {
+        site.set(1, -1, 0, EcologyTests.mature());
+        site.set(2, -1, 0, EcologyTests.mature());
+        site.set(
+                1,
+                0,
+                0,
+                LogisticsModule.VASCULAR_JUNCTION
+                        .get()
+                        .defaultBlockState()
+                        .setValue(VascularJunctionBlock.PORT.get(Direction.EAST), Port.INTAKE)
+                        .setValue(VascularJunctionBlock.PORT.get(Direction.WEST), Port.OUTLET)
+                        .setValue(VascularJunctionBlock.PORT.get(Direction.SOUTH), Port.OUTLET));
+        site.set(2, 0, 0, StorageModule.BIOMASS_BLADDER.get());
+    }
 
-        void clear() {
-            for (BlockPos cell : BlockPos.betweenClosed(at(-REACH, -3, -REACH), at(REACH, 4, REACH))) {
-                level.removeBlockEntity(cell);
-                level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-            for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, yard())) item.discard();
-        }
+    private static void steward(Site site, Player player) {
+        Organs.placedBy(site.level(), site.at(JAW), player);
+        Organs.placedBy(site.level(), site.at(CILIA), player);
+    }
 
-        void release() {
-            clear();
-            level.setChunkForced(chunk.x, chunk.z, false);
-        }
+    /** The jaw's wait is over. */
+    private static void due(Site site) {
+        site.load(JAW, tag -> tag.putInt("ticks", Fracturing.CUT_TICKS));
+    }
 
-        AABB yard() {
-            return AABB.encapsulatingFullBlocks(at(-REACH, -3, -REACH), at(REACH, 4, REACH));
-        }
+    /** The bed holds {@code stacks} from its first slot. */
+    private static void bed(Site site, ItemStack... stacks) {
+        site.load(BED, tag -> {
+            ListTag slots = new ListTag();
+            for (int slot = 0; slot < Fracturing.BED_SLOTS; slot++)
+                slots.add(slot < stacks.length ? stacks[slot].save(site.level().registryAccess()) : new CompoundTag());
+            tag.put("slots", slots);
+        });
+    }
 
-        int loose() {
-            return level.getEntitiesOfClass(ItemEntity.class, yard()).size();
-        }
+    private static WorkOrganMenu menu(Site site, BlockPos offset, Player player) {
+        return (WorkOrganMenu) ((MenuProvider) site.entity(offset)).createMenu(0, player.getInventory(), player);
+    }
 
-        static final BlockPos JAW = BlockPos.ZERO;
-        static final BlockPos FRONT = new BlockPos(0, 0, -1);
-        static final BlockPos BED = new BlockPos(0, 0, 1);
-        static final BlockPos CILIA = new BlockPos(1, 0, 1);
-        static final BlockPos MOUTH = new BlockPos(1, -1, 1);
-        static final BlockPos INTAKE = new BlockPos(4, -1, 1);
-        static final BlockPos CHEST = new BlockPos(4, 0, 1);
-        static final BlockPos JUNCTION = new BlockPos(1, 0, 0);
-        static final BlockPos BLADDER = new BlockPos(2, 0, 0);
+    private static Optional<String> stop(Site site, BlockPos offset, Player player) {
+        return menu(site, offset, player).stopKey();
+    }
 
-        BlockPos at(BlockPos offset) {
-            return start.offset(offset);
-        }
+    private static ChestBlockEntity chest(Site site) {
+        return (ChestBlockEntity) site.entity(CHEST);
+    }
 
-        /** The jaw, its bed and stone around the block to cut, all on stone with substrate under the organs. */
-        void jaw() {
-            for (BlockPos cell : BlockPos.betweenClosed(at(-2, -2, -3), at(5, -2, 3)))
-                level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-            for (BlockPos cell : BlockPos.betweenClosed(at(-1, -1, -2), at(1, 0, -2)))
-                level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-            set(-1, 0, -1, Blocks.STONE);
-            set(1, 0, -1, Blocks.STONE);
-            set(0, -1, -1, Blocks.STONE);
-            set(0, 1, -1, Blocks.STONE);
-            set(0, -1, 0, EcologyTests.mature());
-            set(0, -1, 1, EcologyTests.mature());
-            set(
-                    0,
-                    0,
-                    0,
-                    MiningModule.FRACTURE_JAW
-                            .get()
-                            .defaultBlockState()
-                            .setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH));
-            set(0, 0, 1, MiningModule.WORK_BED.get());
-        }
-
-        /** The cilia on their Mouth, set to {@code mode}, the veins and the chest's Intake Mouth. */
-        void cilia(MouthMode mode) {
-            mouth(MOUTH, mode);
-            set(
-                    1,
-                    0,
-                    1,
-                    MiningModule.COLLECTION_CILIA
-                            .get()
-                            .defaultBlockState()
-                            .setValue(HorizontalDirectionalBlock.FACING, Direction.WEST));
-            set(2, -1, 1, LogisticsModule.ITEM_VEIN.get());
-            set(3, -1, 1, LogisticsModule.ITEM_VEIN.get());
-            mouth(INTAKE, MouthMode.INTAKE);
-            set(4, 0, 1, Blocks.CHEST);
-        }
-
-        void mouth(BlockPos offset, MouthMode mode) {
-            level.setBlockAndUpdate(
-                    at(offset), LogisticsModule.MOUTH.get().defaultBlockState().setValue(MouthBlock.MODE, mode));
-        }
-
-        /** The junction east of the jaw, taking from the bladder east of it and giving to the jaw and the cilia. */
-        void junction() {
-            set(1, -1, 0, EcologyTests.mature());
-            set(2, -1, 0, EcologyTests.mature());
-            set(
-                    1,
-                    0,
-                    0,
-                    LogisticsModule.VASCULAR_JUNCTION
-                            .get()
-                            .defaultBlockState()
-                            .setValue(VascularJunctionBlock.PORT.get(Direction.EAST), Port.INTAKE)
-                            .setValue(VascularJunctionBlock.PORT.get(Direction.WEST), Port.OUTLET)
-                            .setValue(VascularJunctionBlock.PORT.get(Direction.SOUTH), Port.OUTLET));
-            set(2, 0, 0, StorageModule.BIOMASS_BLADDER.get());
-        }
-
-        void steward(Player player) {
-            Organs.placedBy(level, at(JAW), player);
-            Organs.placedBy(level, at(CILIA), player);
-        }
-
-        BlockEntity entity(BlockPos offset) {
-            return level.getBlockEntity(at(offset));
-        }
-
-        CompoundTag saved(BlockPos offset) {
-            return entity(offset).saveWithFullMetadata(level.registryAccess());
-        }
-
-        /** Loads the organ's own saved state changed by {@code change}, as a load from disk does. */
-        void load(BlockPos offset, Consumer<CompoundTag> change) {
-            CompoundTag tag = saved(offset);
-            change.accept(tag);
-            entity(offset).loadWithComponents(tag, level.registryAccess());
-        }
-
-        void feed(BlockPos offset, int units) {
-            var handler = level.getCapability(BiomassCapabilities.BLOCK, at(offset), null);
-            if (handler == null
-                    || !(handler.insert(Biomass.of(units), false)
-                            instanceof org.jd.infestusfrontier.core.foundation.Outcome.Done<?>))
-                throw new IllegalStateException("could not feed " + offset);
-        }
-
-        /** The jaw's wait is over. */
-        void due() {
-            load(JAW, tag -> tag.putInt("ticks", Fracturing.CUT_TICKS));
-        }
-
-        /** The bed holds {@code stacks} from its first slot. */
-        void bed(ItemStack... stacks) {
-            load(BED, tag -> {
-                ListTag slots = new ListTag();
-                for (int slot = 0; slot < Fracturing.BED_SLOTS; slot++)
-                    slots.add(slot < stacks.length ? stacks[slot].save(level.registryAccess()) : new CompoundTag());
-                tag.put("slots", slots);
-            });
-        }
-
-        WorkOrganMenu menu(BlockPos offset, Player player) {
-            return (WorkOrganMenu) ((MenuProvider) entity(offset)).createMenu(0, player.getInventory(), player);
-        }
-
-        Optional<String> stop(BlockPos offset, Player player) {
-            return menu(offset, player).stopKey();
-        }
-
-        ChestBlockEntity chest() {
-            return (ChestBlockEntity) entity(CHEST);
-        }
-
-        /** How many {@code item} the bed and the chest hold together. */
-        int held(Item item) {
-            return slots(saved(BED)).stream()
-                            .filter(line -> line.startsWith(itemId(item) + " "))
-                            .mapToInt(line -> Integer.parseInt(line.substring(line.indexOf(' ') + 1)))
-                            .sum()
-                    + chest().countItem(item);
-        }
+    /** How many {@code item} the bed and the chest hold together. */
+    private static int held(Site site, Item item) {
+        return slots(site.saved(BED)).stream()
+                        .filter(line -> line.startsWith(itemId(item) + " "))
+                        .mapToInt(line -> Integer.parseInt(line.substring(line.indexOf(' ') + 1)))
+                        .sum()
+                + chest(site).countItem(item);
     }
 
     private static String itemId(Item item) {
@@ -287,10 +214,6 @@ public final class FractureJawTests {
 
     private static String key(Refusal stop) {
         return "infestusfrontier.refusal." + stop.key();
-    }
-
-    private static int stored(CompoundTag tag) {
-        return tag.getCompound("tank").getInt("stored");
     }
 
     /** The bed's stacks as {@code item count} lines, empty slots left out. */
@@ -311,20 +234,20 @@ public final class FractureJawTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 2 * WAIT)
     public static void aJawCutsTheBlockInFrontOnceIntoItsBedAndStaysWhereItIs(GameTestHelper h) {
-        Site site = Site.of(h, 0);
-        site.jaw();
+        Site site = site(h, 0);
+        jaw(site);
         site.set(0, 0, -1, Blocks.COAL_ORE);
         ServerPlayer steward = player(h);
-        site.steward(steward);
-        site.feed(Site.JAW, 1000);
-        site.due();
+        steward(site, steward);
+        site.feed(JAW, 1000);
+        due(site);
         PendingCredits credits = PendingCredits.get(h.getLevel());
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(site.state(0, 0, -1).isAir(), "the ore is cut"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(slots(site.saved(Site.BED)), List.of("minecraft:coal 1"), "one coal, once");
-                    h.assertValueEqual(site.saved(Site.BED).getInt("received"), 1, "the bed's history");
-                    CompoundTag jaw = site.saved(Site.JAW);
+                    h.assertValueEqual(slots(site.saved(BED)), List.of("minecraft:coal 1"), "one coal, once");
+                    h.assertValueEqual(site.saved(BED).getInt("received"), 1, "the bed's history");
+                    CompoundTag jaw = site.saved(JAW);
                     h.assertValueEqual(jaw.getInt("cuts"), 1, "one cut in the jaw's history");
                     h.assertValueEqual(stored(jaw), 1000 - Fracturing.CUT_BIOMASS_BU, "one cut paid");
                     BlockState stands = site.state(0, 0, 0);
@@ -332,17 +255,17 @@ public final class FractureJawTests {
                     h.assertValueEqual(
                             stands.getValue(HorizontalDirectionalBlock.FACING), Direction.NORTH, "nor turned");
                     for (BlockPos stays : List.of(site.at(0, 0, -2), site.at(-1, 0, -1), site.at(1, 0, -1)))
-                        h.assertTrue(site.level.getBlockState(stays).is(Blocks.STONE), "nothing else is cut");
+                        h.assertTrue(site.level().getBlockState(stays).is(Blocks.STONE), "nothing else is cut");
                     h.assertValueEqual(site.loose(), 0, "nothing fell loose");
                     h.assertTrue(
                             credits.holdsAutomatic(steward.getUUID(), id("fracture_jaw")), "the steward is credited");
-                    site.due();
+                    due(site);
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(
-                        site.stop(Site.JAW, steward), Optional.of(key(Fracturing.NOTHING)), "nothing left in front"))
+                        stop(site, JAW, steward), Optional.of(key(Fracturing.NOTHING)), "nothing left in front"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.saved(Site.JAW).getInt("cuts"), 1, "no other cut");
-                    h.assertValueEqual(stored(site.saved(Site.JAW)), 1000 - Fracturing.CUT_BIOMASS_BU, "no pay");
+                    h.assertValueEqual(site.saved(JAW).getInt("cuts"), 1, "no other cut");
+                    h.assertValueEqual(stored(site.saved(JAW)), 1000 - Fracturing.CUT_BIOMASS_BU, "no pay");
                     h.assertTrue(site.state(0, 0, -2).is(Blocks.STONE), "it does not reach further");
                     site.release();
                 })
@@ -359,9 +282,9 @@ public final class FractureJawTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 6 * WAIT)
     public static void theJawLeavesWhatItMayNotCutAndNamesWhy(GameTestHelper h) {
-        Site site = Site.of(h, 1);
-        site.jaw();
-        site.feed(Site.JAW, 1000);
+        Site site = site(h, 1);
+        jaw(site);
+        site.feed(JAW, 1000);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         List<Leave> leaves = List.of(
                 new Leave(
@@ -375,8 +298,8 @@ public final class FractureJawTests {
                         s -> s.set(0, 0, -1, Blocks.DIAMOND_ORE),
                         s -> s.set(0, 0, -1, Blocks.AIR)),
                 new Leave("a chest", Fracturing.UNSUPPORTED, s -> s.set(0, 0, -1, Blocks.CHEST), s -> {
-                    s.level.removeBlockEntity(s.at(0, 0, -1));
-                    s.level.setBlock(s.at(0, 0, -1), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    s.level().removeBlockEntity(s.at(0, 0, -1));
+                    s.level().setBlock(s.at(0, 0, -1), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }),
                 new Leave(
                         "water alone: nothing to cut",
@@ -393,13 +316,13 @@ public final class FractureJawTests {
         for (Leave leave : leaves)
             sequence = sequence.thenExecute(() -> {
                         leave.place().accept(site);
-                        site.due();
+                        due(site);
                     })
-                    .thenWaitUntil(() -> h.assertValueEqual(
-                            site.stop(Site.JAW, player), Optional.of(key(leave.reason())), leave.what()))
+                    .thenWaitUntil(() ->
+                            h.assertValueEqual(stop(site, JAW, player), Optional.of(key(leave.reason())), leave.what()))
                     .thenExecute(() -> {
-                        h.assertValueEqual(slots(site.saved(Site.BED)), List.of(), leave.what() + ": nothing cut");
-                        h.assertValueEqual(stored(site.saved(Site.JAW)), 1000, leave.what() + ": nothing paid");
+                        h.assertValueEqual(slots(site.saved(BED)), List.of(), leave.what() + ": nothing cut");
+                        h.assertValueEqual(stored(site.saved(JAW)), 1000, leave.what() + ": nothing paid");
                         h.assertValueEqual(site.loose(), 0, leave.what() + ": nothing loose");
                         leave.clear().accept(site);
                     });
@@ -407,10 +330,10 @@ public final class FractureJawTests {
                     h.assertTrue(site.state(0, 1, -1).is(Blocks.TORCH), "the torch still stands");
                     h.assertTrue(site.state(0, 0, -1).is(Blocks.STONE), "and the stone under it");
                     site.set(0, 1, -1, Blocks.AIR);
-                    site.due();
+                    due(site);
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(
-                        slots(site.saved(Site.BED)), List.of("minecraft:cobblestone 1"), "the torch gone, it cuts"))
+                        slots(site.saved(BED)), List.of("minecraft:cobblestone 1"), "the torch gone, it cuts"))
                 .thenExecute(() -> {
                     h.assertValueEqual(site.loose(), 0, "nothing loose");
                     site.release();
@@ -425,26 +348,26 @@ public final class FractureJawTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 100)
     public static void miningOrgansDieWithTheirGroundAndDropNothing(GameTestHelper h) {
-        Site site = Site.of(h, 9);
-        site.jaw();
-        site.cilia(MouthMode.OUTPUT);
-        site.feed(Site.JAW, 1000);
+        Site site = site(h, 9);
+        jaw(site);
+        cilia(site, MouthMode.OUTPUT);
+        site.feed(JAW, 1000);
         BlockPos marker = new BlockPos(-3, -1, 0);
         BlockPos grower = marker.above();
         site.set(-3, -2, 0, Blocks.STONE);
         site.set(-3, -1, 0, MiningModule.SURVEYED_TISSUE.get());
         site.set(-3, 0, 0, MiningModule.STRUCTURE_GROWER.get());
         ServerPlayer miner = TestDrops.miner(h, new ItemStack(Items.DIAMOND_PICKAXE));
-        for (BlockPos ground : List.of(Site.JAW.below(), Site.BED.below(), Site.MOUTH, marker))
+        for (BlockPos ground : List.of(JAW.below(), BED.below(), MOUTH, marker))
             h.assertTrue(miner.gameMode.destroyBlock(site.at(ground)), "a player digs out " + ground);
         h.startSequence()
                 .thenWaitUntil(() -> {
-                    for (BlockPos organ : List.of(Site.JAW, Site.BED, Site.CILIA, grower))
+                    for (BlockPos organ : List.of(JAW, BED, CILIA, grower))
                         h.assertTrue(
-                                site.level.getBlockState(site.at(organ)).isAir(), "the organ at " + organ + " died");
+                                site.level().getBlockState(site.at(organ)).isAir(), "the organ at " + organ + " died");
                 })
                 .thenExecute(() -> {
-                    for (ItemEntity item : site.level.getEntitiesOfClass(ItemEntity.class, site.yard()))
+                    for (ItemEntity item : site.level().getEntitiesOfClass(ItemEntity.class, site.yard()))
                         h.assertFalse(
                                 item.getItem().is(MiningModule.FRACTURE_JAW_ITEM.get())
                                         || item.getItem().is(MiningModule.WORK_BED_ITEM.get())
@@ -462,32 +385,31 @@ public final class FractureJawTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 3 * WAIT)
     public static void aFullBedStopsTheJawUntilSomethingIsTakenOut(GameTestHelper h) {
-        Site site = Site.of(h, 2);
-        site.jaw();
+        Site site = site(h, 2);
+        jaw(site);
         site.set(0, 0, -1, Blocks.STONE);
-        site.feed(Site.JAW, 1000);
+        site.feed(JAW, 1000);
         ItemStack[] full = new ItemStack[Fracturing.BED_SLOTS];
         for (int slot = 0; slot < full.length; slot++) full[slot] = new ItemStack(Items.DIRT, 64);
-        site.bed(full);
-        site.due();
+        bed(site, full);
+        due(site);
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(
-                        site.stop(Site.JAW, player), Optional.of(key(Fracturing.BED_FULL)), "the bed is full"))
+                        stop(site, JAW, player), Optional.of(key(Fracturing.BED_FULL)), "the bed is full"))
                 .thenExecute(() -> {
                     h.assertTrue(site.state(0, 0, -1).is(Blocks.STONE), "the stone stays");
-                    h.assertValueEqual(stored(site.saved(Site.JAW)), 1000, "nothing paid");
+                    h.assertValueEqual(stored(site.saved(JAW)), 1000, "nothing paid");
                     h.assertValueEqual(site.loose(), 0, "nothing loose");
                     WorkBedMenu menu = (WorkBedMenu)
-                            ((MenuProvider) site.entity(Site.BED)).createMenu(0, player.getInventory(), player);
+                            ((MenuProvider) site.entity(BED)).createMenu(0, player.getInventory(), player);
                     h.assertValueEqual(menu.held(), 9 * 64, "the screen shows what it holds");
                     menu.quickMoveStack(player, 0);
                     h.assertTrue(player.getInventory().countItem(Items.DIRT) == 64, "one stack taken by hand");
                 })
                 .thenWaitUntil(() -> h.assertTrue(site.state(0, 0, -1).isAir(), "emptied, the jaw cuts"))
                 .thenExecute(() -> {
-                    h.assertTrue(
-                            slots(site.saved(Site.BED)).contains("minecraft:cobblestone 1"), "into the freed slot");
+                    h.assertTrue(slots(site.saved(BED)).contains("minecraft:cobblestone 1"), "into the freed slot");
                     h.assertValueEqual(site.loose(), 0, "nothing loose");
                     site.release();
                 })
@@ -504,40 +426,38 @@ public final class FractureJawTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 8 * WAIT)
     public static void veinBiomassRunsTheChainFromTheFaceToTheChest(GameTestHelper h) {
-        Site site = Site.of(h, 3);
-        site.jaw();
-        site.cilia(MouthMode.OUTPUT);
-        site.junction();
+        Site site = site(h, 3);
+        jaw(site);
+        cilia(site, MouthMode.OUTPUT);
+        junction(site);
         site.set(0, 0, -1, Blocks.STONE);
-        site.bed(new ItemStack(Items.COBBLESTONE, 4));
+        bed(site, new ItemStack(Items.COBBLESTONE, 4));
         ServerPlayer steward = player(h);
-        site.steward(steward);
-        site.due();
+        steward(site, steward);
+        due(site);
         PendingCredits credits = PendingCredits.get(h.getLevel());
         h.startSequence()
                 .thenIdle(SETTLE)
                 .thenWaitUntil(() -> {
                     h.assertValueEqual(
-                            site.stop(Site.JAW, steward), Optional.of(key(Fracturing.NO_BIOMASS)), "jaw unsupplied");
+                            stop(site, JAW, steward), Optional.of(key(Fracturing.NO_BIOMASS)), "jaw unsupplied");
                     h.assertValueEqual(
-                            site.stop(Site.CILIA, steward),
-                            Optional.of(key(Collecting.NO_BIOMASS)),
-                            "cilia unsupplied");
+                            stop(site, CILIA, steward), Optional.of(key(Collecting.NO_BIOMASS)), "cilia unsupplied");
                 })
                 .thenExecute(() -> {
                     h.assertTrue(site.state(0, 0, -1).is(Blocks.STONE), "nothing is cut");
-                    h.assertValueEqual(slots(site.saved(Site.BED)), List.of("minecraft:cobblestone 4"), "nor sent");
-                    h.assertValueEqual(site.chest().countItem(Items.COBBLESTONE), 0, "the chest is empty");
-                    site.feed(Site.BLADDER, 2000);
+                    h.assertValueEqual(slots(site.saved(BED)), List.of("minecraft:cobblestone 4"), "nor sent");
+                    h.assertValueEqual(chest(site).countItem(Items.COBBLESTONE), 0, "the chest is empty");
+                    site.feed(BLADDER, 2000);
                 })
                 .thenWaitUntil(() -> {
                     h.assertTrue(site.state(0, 0, -1).isAir(), "supplied, the jaw cuts");
-                    h.assertValueEqual(site.chest().countItem(Items.COBBLESTONE), 5, "and all of it reaches the chest");
+                    h.assertValueEqual(chest(site).countItem(Items.COBBLESTONE), 5, "and all of it reaches the chest");
                 })
                 .thenExecute(() -> {
-                    h.assertValueEqual(slots(site.saved(Site.BED)), List.of(), "the bed is empty");
-                    h.assertValueEqual(site.saved(Site.CILIA).getInt("sent"), 5, "the cilia's history");
-                    h.assertTrue(stored(site.saved(Site.CILIA)) > 0, "the vein filled the cilia");
+                    h.assertValueEqual(slots(site.saved(BED)), List.of(), "the bed is empty");
+                    h.assertValueEqual(site.saved(CILIA).getInt("sent"), 5, "the cilia's history");
+                    h.assertTrue(stored(site.saved(CILIA)) > 0, "the vein filled the cilia");
                     h.assertValueEqual(site.loose(), 0, "nothing loose");
                     h.assertTrue(
                             credits.holdsAutomatic(steward.getUUID(), id("collection_cilia")),
@@ -556,53 +476,51 @@ public final class FractureJawTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 8 * WAIT)
     public static void aClosedMouthOrFullStorageKeepsTheCutInTheBed(GameTestHelper h) {
-        Site site = Site.of(h, 4);
-        site.jaw();
-        site.cilia(MouthMode.CLOSED);
-        site.feed(Site.CILIA, 1000);
-        site.bed(new ItemStack(Items.COBBLESTONE, 10), new ItemStack(Items.COAL, 3));
+        Site site = site(h, 4);
+        jaw(site);
+        cilia(site, MouthMode.CLOSED);
+        site.feed(CILIA, 1000);
+        bed(site, new ItemStack(Items.COBBLESTONE, 10), new ItemStack(Items.COAL, 3));
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         h.startSequence()
                 .thenIdle(SETTLE)
                 .thenExecute(() -> {
-                    for (int slot = 0; slot < 27; slot++) site.chest().setItem(slot, new ItemStack(Items.DIRT, 64));
+                    for (int slot = 0; slot < 27; slot++) chest(site).setItem(slot, new ItemStack(Items.DIRT, 64));
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(
-                        site.stop(Site.CILIA, player), Optional.of(key(ItemAccess.NOT_GIVING)), "the Mouth is closed"))
+                        stop(site, CILIA, player), Optional.of(key(ItemAccess.NOT_GIVING)), "the Mouth is closed"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.held(Items.COBBLESTONE), 10, "all ten still in the bed");
+                    h.assertValueEqual(held(site, Items.COBBLESTONE), 10, "all ten still in the bed");
                     h.assertFalse(drawing(site), "a refused sweep shows no work");
-                    site.mouth(Site.MOUTH, MouthMode.OUTPUT);
+                    mouth(site, MOUTH, MouthMode.OUTPUT);
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(
-                        site.stop(Site.CILIA, player), Optional.of(key(Collecting.STORAGE_FULL)), "the chest is full"))
+                        stop(site, CILIA, player), Optional.of(key(Collecting.STORAGE_FULL)), "the chest is full"))
                 .thenExecute(() -> {
                     h.assertValueEqual(
-                            slots(site.saved(Site.BED)),
+                            slots(site.saved(BED)),
                             List.of("minecraft:cobblestone 10", "minecraft:coal 3"),
                             "the bed keeps it all");
-                    h.assertValueEqual(stored(site.saved(Site.CILIA)), 1000, "a sweep that moved nothing is free");
+                    h.assertValueEqual(stored(site.saved(CILIA)), 1000, "a sweep that moved nothing is free");
                     h.assertFalse(drawing(site), "and shows no work");
                     h.assertValueEqual(site.loose(), 0, "nothing loose");
-                    site.chest().setItem(0, ItemStack.EMPTY);
-                    site.chest().setItem(1, ItemStack.EMPTY);
+                    chest(site).setItem(0, ItemStack.EMPTY);
+                    chest(site).setItem(1, ItemStack.EMPTY);
                 })
-                .thenWaitUntil(() -> h.assertValueEqual(slots(site.saved(Site.BED)), List.of(), "room: all sent"))
+                .thenWaitUntil(() -> h.assertValueEqual(slots(site.saved(BED)), List.of(), "room: all sent"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.chest().countItem(Items.COBBLESTONE), 10, "ten cobblestone, once");
-                    h.assertValueEqual(site.chest().countItem(Items.COAL), 3, "three coal, once");
-                    h.assertValueEqual(site.saved(Site.CILIA).getInt("sent"), 13, "sent counts what left");
-                    h.assertValueEqual(stored(site.saved(Site.CILIA)), 1000 - Collecting.SWEEP_BIOMASS_BU, "one paid");
+                    h.assertValueEqual(chest(site).countItem(Items.COBBLESTONE), 10, "ten cobblestone, once");
+                    h.assertValueEqual(chest(site).countItem(Items.COAL), 3, "three coal, once");
+                    h.assertValueEqual(site.saved(CILIA).getInt("sent"), 13, "sent counts what left");
+                    h.assertValueEqual(stored(site.saved(CILIA)), 1000 - Collecting.SWEEP_BIOMASS_BU, "one paid");
                     h.assertValueEqual(site.loose(), 0, "nothing loose");
                     h.assertTrue(drawing(site), "the sweep that moved them shows work");
                 })
                 .thenWaitUntil(() -> h.assertFalse(drawing(site), "the next sweep finds the bed empty and stops"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.saved(Site.CILIA).getInt("sent"), 13, "it sent nothing more");
+                    h.assertValueEqual(site.saved(CILIA).getInt("sent"), 13, "it sent nothing more");
                     h.assertValueEqual(
-                            stored(site.saved(Site.CILIA)),
-                            1000 - Collecting.SWEEP_BIOMASS_BU,
-                            "and paid nothing more");
+                            stored(site.saved(CILIA)), 1000 - Collecting.SWEEP_BIOMASS_BU, "and paid nothing more");
                     site.release();
                 })
                 .thenSucceed();
@@ -626,18 +544,18 @@ public final class FractureJawTests {
             batch = "cutting_unload",
             timeoutTicks = 1200)
     public static void theOrgansKeepTheirStateThroughASaveToDiskAndAReload(GameTestHelper h) {
-        Site site = Site.of(h, 5);
-        site.jaw();
-        site.cilia(MouthMode.CLOSED);
+        Site site = site(h, 5);
+        jaw(site);
+        cilia(site, MouthMode.CLOSED);
         ServerPlayer steward = player(h);
-        site.steward(steward);
-        site.feed(Site.JAW, 700);
-        site.feed(Site.CILIA, 500);
-        site.load(Site.JAW, tag -> tag.putInt("cuts", 3));
-        site.load(Site.CILIA, tag -> tag.putInt("sent", 9));
-        site.bed(new ItemStack(Items.COBBLESTONE, 5));
-        site.load(Site.BED, tag -> tag.putInt("received", 7));
-        List<BlockPos> organs = List.of(Site.JAW, Site.BED, Site.CILIA);
+        steward(site, steward);
+        site.feed(JAW, 700);
+        site.feed(CILIA, 500);
+        site.load(JAW, tag -> tag.putInt("cuts", 3));
+        site.load(CILIA, tag -> tag.putInt("sent", 9));
+        bed(site, new ItemStack(Items.COBBLESTONE, 5));
+        site.load(BED, tag -> tag.putInt("received", 7));
+        List<BlockPos> organs = List.of(JAW, BED, CILIA);
         List<BlockEntity> before = new ArrayList<>();
         List<CompoundTag> saved = new ArrayList<>();
         h.startSequence()
@@ -647,15 +565,15 @@ public final class FractureJawTests {
                         before.add(site.entity(organ));
                         saved.add(site.saved(organ));
                     }
-                    site.level.save(null, true, false);
-                    site.level.setChunkForced(site.chunk.x, site.chunk.z, false);
+                    site.level().save(null, true, false);
+                    site.level().setChunkForced(site.chunk().x, site.chunk().z, false);
                 })
-                .thenWaitUntil(() -> h.assertFalse(site.level.hasChunkAt(site.start), "the chunk is gone"))
-                .thenExecute(() -> site.level.save(null, true, false))
+                .thenWaitUntil(() -> h.assertFalse(site.level().hasChunkAt(site.start()), "the chunk is gone"))
+                .thenExecute(() -> site.level().save(null, true, false))
                 .thenIdle(2 * Fracturing.RETRY_TICKS)
-                .thenExecute(() -> TestChunks.force(site.level, site.chunk))
+                .thenExecute(() -> TestChunks.force(site.level(), site.chunk()))
                 .thenWaitUntil(() -> h.assertTrue(
-                        site.level.hasChunkAt(site.start) && site.entity(Site.CILIA) != null,
+                        site.level().hasChunkAt(site.start()) && site.entity(CILIA) != null,
                         "the chunk and the organs are back"))
                 .thenExecute(() -> {
                     for (int n = 0; n < organs.size(); n++) {
@@ -666,19 +584,18 @@ public final class FractureJawTests {
                             if (saved.get(n).contains(key))
                                 h.assertValueEqual(back.get(key), saved.get(n).get(key), organ + " keeps " + key);
                     }
-                    int waited =
-                            site.saved(Site.JAW).getInt("ticks") - saved.get(0).getInt("ticks");
+                    int waited = site.saved(JAW).getInt("ticks") - saved.get(0).getInt("ticks");
                     h.assertTrue(waited >= 0 && waited <= 5, "the jaw did not wait while gone: " + waited);
                     site.set(0, 0, -1, Blocks.STONE);
-                    site.due();
-                    site.mouth(Site.MOUTH, MouthMode.OUTPUT);
+                    due(site);
+                    mouth(site, MOUTH, MouthMode.OUTPUT);
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(
-                        site.chest().countItem(Items.COBBLESTONE), 6, "it carries on: five held and one cut"))
+                        chest(site).countItem(Items.COBBLESTONE), 6, "it carries on: five held and one cut"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(site.saved(Site.JAW).getInt("cuts"), 4, "from where it was");
-                    h.assertValueEqual(site.saved(Site.CILIA).getInt("sent"), 15, "and the cilia too");
-                    h.assertValueEqual(site.saved(Site.BED).getInt("received"), 8, "and the bed");
+                    h.assertValueEqual(site.saved(JAW).getInt("cuts"), 4, "from where it was");
+                    h.assertValueEqual(site.saved(CILIA).getInt("sent"), 15, "and the cilia too");
+                    h.assertValueEqual(site.saved(BED).getInt("received"), 8, "and the bed");
                     site.release();
                 })
                 .thenSucceed();
@@ -690,26 +607,26 @@ public final class FractureJawTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void brokenOrgansComeOutWholeWithTheirContentsAndHistory(GameTestHelper h) {
-        Site site = Site.of(h, 6);
-        site.jaw();
-        site.cilia(MouthMode.OUTPUT);
-        site.feed(Site.JAW, 300);
-        site.feed(Site.CILIA, 200);
-        site.load(Site.JAW, tag -> tag.putInt("cuts", 12));
-        site.load(Site.CILIA, tag -> tag.putInt("sent", 40));
-        site.bed(new ItemStack(Items.RAW_IRON, 3), new ItemStack(Items.COBBLESTONE, 30));
-        site.load(Site.BED, tag -> tag.putInt("received", 33));
+        Site site = site(h, 6);
+        jaw(site);
+        cilia(site, MouthMode.OUTPUT);
+        site.feed(JAW, 300);
+        site.feed(CILIA, 200);
+        site.load(JAW, tag -> tag.putInt("cuts", 12));
+        site.load(CILIA, tag -> tag.putInt("sent", 40));
+        bed(site, new ItemStack(Items.RAW_IRON, 3), new ItemStack(Items.COBBLESTONE, 30));
+        site.load(BED, tag -> tag.putInt("received", 33));
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         record Organ(BlockPos offset, Item item, List<String> keys) {}
         for (Organ organ : List.of(
-                new Organ(Site.JAW, MiningModule.FRACTURE_JAW_ITEM.get(), List.of("tank", "cuts")),
-                new Organ(Site.BED, MiningModule.WORK_BED_ITEM.get(), List.of("slots", "received")),
-                new Organ(Site.CILIA, MiningModule.COLLECTION_CILIA_ITEM.get(), List.of("tank", "sent")))) {
+                new Organ(JAW, MiningModule.FRACTURE_JAW_ITEM.get(), List.of("tank", "cuts")),
+                new Organ(BED, MiningModule.WORK_BED_ITEM.get(), List.of("slots", "received")),
+                new Organ(CILIA, MiningModule.COLLECTION_CILIA_ITEM.get(), List.of("tank", "sent")))) {
             CompoundTag held = site.saved(organ.offset());
             BlockPos at = site.at(organ.offset());
             List<ItemStack> drops = Block.getDrops(
-                    site.level.getBlockState(at),
-                    site.level,
+                    site.level().getBlockState(at),
+                    site.level(),
                     at,
                     site.entity(organ.offset()),
                     player,
@@ -717,15 +634,15 @@ public final class FractureJawTests {
             h.assertValueEqual(drops.size(), 1, organ.item() + ": one item, nothing spilled: " + drops);
             ItemStack carried = drops.get(0);
             h.assertTrue(carried.is(organ.item()), "the organ itself");
-            site.level.removeBlockEntity(at);
-            site.level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            site.level().removeBlockEntity(at);
+            site.level().setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             BlockPos ground = at.below();
             player.setItemInHand(InteractionHand.MAIN_HAND, carried);
             carried.useOn(new UseOnContext(
                     player,
                     InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atCenterOf(ground).add(0, 0.5, 0), Direction.UP, ground, false)));
-            h.assertTrue(site.level.getBlockState(at).getBlock().asItem() == organ.item(), "placed again");
+            h.assertTrue(site.level().getBlockState(at).getBlock().asItem() == organ.item(), "placed again");
             CompoundTag again = site.saved(organ.offset());
             for (String key : organ.keys())
                 h.assertValueEqual(again.get(key), held.get(key), organ.item() + ": " + key + " travels on the item");
@@ -738,25 +655,24 @@ public final class FractureJawTests {
     /** Impossible saved numbers are kept as they were; the jaw then cuts nothing and the cilia send nothing. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 3 * WAIT)
     public static void unreadableOrgansKeepTheirSavedBytesAndDoNothing(GameTestHelper h) {
-        Site site = Site.of(h, 7);
-        site.jaw();
-        site.cilia(MouthMode.OUTPUT);
+        Site site = site(h, 7);
+        jaw(site);
+        cilia(site, MouthMode.OUTPUT);
         site.set(0, 0, -1, Blocks.STONE);
-        site.feed(Site.JAW, 1000);
-        site.feed(Site.CILIA, 1000);
-        site.bed(new ItemStack(Items.COBBLESTONE, 2));
-        site.load(Site.JAW, tag -> tag.putInt("ticks", Fracturing.CUT_TICKS + 1));
-        site.load(Site.CILIA, tag -> tag.putInt("sent", -1));
+        site.feed(JAW, 1000);
+        site.feed(CILIA, 1000);
+        bed(site, new ItemStack(Items.COBBLESTONE, 2));
+        site.load(JAW, tag -> tag.putInt("ticks", Fracturing.CUT_TICKS + 1));
+        site.load(CILIA, tag -> tag.putInt("sent", -1));
         h.startSequence()
                 .thenIdle(SETTLE + 2 * WAIT)
                 .thenExecute(() -> {
                     h.assertTrue(site.state(0, 0, -1).is(Blocks.STONE), "the jaw cuts nothing");
+                    h.assertValueEqual(site.saved(JAW).getInt("ticks"), Fracturing.CUT_TICKS + 1, "its bytes stay");
                     h.assertValueEqual(
-                            site.saved(Site.JAW).getInt("ticks"), Fracturing.CUT_TICKS + 1, "its bytes stay");
-                    h.assertValueEqual(
-                            slots(site.saved(Site.BED)), List.of("minecraft:cobblestone 2"), "the cilia send nothing");
-                    h.assertValueEqual(site.saved(Site.CILIA).getInt("sent"), -1, "their bytes stay");
-                    h.assertValueEqual(site.chest().countItem(Items.COBBLESTONE), 0, "the chest gets nothing");
+                            slots(site.saved(BED)), List.of("minecraft:cobblestone 2"), "the cilia send nothing");
+                    h.assertValueEqual(site.saved(CILIA).getInt("sent"), -1, "their bytes stay");
+                    h.assertValueEqual(chest(site).countItem(Items.COBBLESTONE), 0, "the chest gets nothing");
                     site.release();
                 })
                 .thenSucceed();
@@ -829,13 +745,6 @@ public final class FractureJawTests {
                 .thenSucceed();
     }
 
-    /** Runs the server's ticker of the block entity of {@code type} at {@code pos} once. */
-    private static <T extends BlockEntity> void tick(ServerLevel level, BlockPos pos, BlockEntityType<T> type) {
-        T entity = type.getBlockEntity(level, pos);
-        BlockEntityTicker<T> ticker = level.getBlockState(pos).getTicker(level, type);
-        if (entity != null && ticker != null) ticker.tick(level, pos, level.getBlockState(pos), entity);
-    }
-
     // ---- limits ----
 
     /**
@@ -849,7 +758,7 @@ public final class FractureJawTests {
             batch = "jaw_cut_limit",
             timeoutTicks = 100)
     public static void theJawsOfADimensionShareTheirCutsEachTick(GameTestHelper h) {
-        Site site = Site.of(h, 8);
+        Site site = site(h, 8);
         int jaws = Fracturing.CUTS_PER_TICK + 1;
         BlockState jaw = MiningModule.FRACTURE_JAW
                 .get()
@@ -870,7 +779,7 @@ public final class FractureJawTests {
                     for (int n = 0; n < jaws; n++) {
                         BlockPos at = new BlockPos(n - jaws / 2, 0, 0);
                         site.load(at, tag -> tag.putInt("ticks", Fracturing.CUT_TICKS));
-                        tick(site.level, site.at(at), site.entity(at).getType());
+                        tick(site.level(), site.at(at), site.entity(at).getType());
                     }
                     int cut = 0;
                     for (int n = 0; n < jaws; n++)

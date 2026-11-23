@@ -1728,7 +1728,7 @@ public final class TreeInfectionTests {
             var directory = Files.createTempDirectory("infestus-legacy-trees-");
             Path saved = directory.resolve(EcologyModule.TREE_INFECTIONS + ".dat");
             try {
-                NbtIo.writeCompressed(file, saved);
+                TestBlockEntities.write(file, saved);
                 var registries = h.getLevel().registryAccess();
                 var factory = new SavedData.Factory<>(
                         () -> EcologyModule.restoreTreeInfections(new CompoundTag(), registries),
