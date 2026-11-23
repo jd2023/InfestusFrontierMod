@@ -16,7 +16,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * animation id is ever assigned to a stack, so the item carries only the components its organ gives it.
  */
 public class OrganItem extends BlockItem implements GeoItem {
-    private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
+    private AnimatableInstanceCache animatableCache;
     private final List<RawAnimation> rest;
 
     /** Each rest animation loops in its own controller, so they may move different bones. */
@@ -37,6 +37,9 @@ public class OrganItem extends BlockItem implements GeoItem {
 
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
+        // Created on first use, not in the constructor, so 'this' does not escape before a subclass is initialized.
+        // GeckoLib reads the cache only on the client thread.
+        if (animatableCache == null) animatableCache = GeckoLibUtil.createInstanceCache(this);
         return animatableCache;
     }
 }

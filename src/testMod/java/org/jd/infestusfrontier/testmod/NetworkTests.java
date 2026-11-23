@@ -44,7 +44,7 @@ import org.jd.infestusfrontier.storage.api.BiomassFluids;
 
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
-@EventBusSubscriber(modid = "infestusfrontier_tests", bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = "infestusfrontier_tests")
 public final class NetworkTests {
     private NetworkTests() {}
 

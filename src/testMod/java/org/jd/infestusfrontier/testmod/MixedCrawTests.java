@@ -963,8 +963,7 @@ public final class MixedCrawTests {
                     store.insert(stack(Items.COAL, 20), false);
                     store.insert(named(Items.STICK, 9, "Rod"), false);
                     store.insert(worn(2), false);
-                    before[0] = ((CapsuleStock)
-                            level.getBlockEntity(east).collectComponents().get(StorageModule.CAPSULE_STOCK.get()));
+                    before[0] = level.getBlockEntity(east).collectComponents().get(StorageModule.CAPSULE_STOCK.get());
                     h.assertTrue(before[0] != null && before[0].kind() == PodKind.CRAW, "the Craw holds stock");
                     level.setChunkForced(far.x, far.z, false);
                     level.setChunkForced(near.x, near.z, false); // the kept chunk's ring holds the root's chunk

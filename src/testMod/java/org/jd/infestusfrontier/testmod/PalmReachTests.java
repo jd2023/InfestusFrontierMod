@@ -750,11 +750,10 @@ public final class PalmReachTests {
     }
 
     private static int heldIn(ServerLevel level, BlockPos at, int cell) {
-        return ((org.jd.infestusfrontier.processing.api.PalmContents) level.getBlockEntity(at)
-                        .collectComponents()
-                        .getOrDefault(
-                                ProcessingModule.PALM_CONTENTS.get(),
-                                org.jd.infestusfrontier.processing.api.PalmContents.EMPTY))
+        return level.getBlockEntity(at)
+                .collectComponents()
+                .getOrDefault(
+                        ProcessingModule.PALM_CONTENTS.get(), org.jd.infestusfrontier.processing.api.PalmContents.EMPTY)
                 .cell(cell)
                 .getCount();
     }

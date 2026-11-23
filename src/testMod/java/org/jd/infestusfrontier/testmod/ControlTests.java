@@ -27,7 +27,7 @@ import org.jd.infestusfrontier.storage.api.BiomassFluids;
 /** The Sensor Polyp: it reads biomass, fluid and items into power, out of every side but its eye. */
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
-@EventBusSubscriber(modid = "infestusfrontier_tests", bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = "infestusfrontier_tests")
 public final class ControlTests {
     private static final BlockPos GROUND = new BlockPos(2, 1, 2);
     private static final BlockPos TARGET = GROUND.above();

@@ -88,7 +88,6 @@ final class CaptureClient {
      * Runs before every scenario's own commands, so nothing carries over from the scenario before: not the inventory,
      * not the night, not an item lying on the ground that the player would pick up.
      */
-    /** Every scenario starts from the same state, whatever the one before it changed. */
     private static final List<String> RESET = List.of(
             "execute in minecraft:overworld run tp @s 0 -60 0",
             "tick unfreeze",

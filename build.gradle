@@ -204,7 +204,11 @@ tasks.named('jar', Jar) {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
 }
-tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    // Deprecation is the one excluded lint category; ENGINEERING.md says why.
+    options.compilerArgs += ['-Xlint:all,-deprecation', '-Werror']
+}
 
 // Formatting is part of the gate: `check` fails on unformatted code. Fix with ./gradlew spotlessApply
 spotless {

@@ -56,7 +56,7 @@ import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
  */
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
-@EventBusSubscriber(modid = "infestusfrontier_tests", bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = "infestusfrontier_tests")
 public final class MouthTests {
     private static final int Y = 1;
     /** When a freshly placed output Mouth sends its first transfer. */

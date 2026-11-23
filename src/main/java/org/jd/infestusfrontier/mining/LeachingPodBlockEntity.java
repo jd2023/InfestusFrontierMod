@@ -79,7 +79,7 @@ final class LeachingPodBlockEntity extends BlockEntity implements Stewarded {
     static void serverTick(Level level, BlockPos pos, BlockState state, LeachingPodBlockEntity pod) {
         if (pod.unreadable.isPresent() || !(level instanceof ServerLevel server)) return;
         if (pod.progress.finished()) {
-            pod.spend(server, pos, state);
+            spend(server, pos, state);
             return;
         }
         if (!pod.progress.due()) {

@@ -57,10 +57,8 @@ public final class ReservoirCellRecipe extends ShapelessRecipe {
     }
 
     static final class Serializer implements RecipeSerializer<ReservoirCellRecipe> {
-        @SuppressWarnings("unchecked")
-        private static final MapCodec<ReservoirCellRecipe> CODEC = ((MapCodec<ShapelessRecipe>)
-                        RecipeSerializer.SHAPELESS_RECIPE.codec())
-                .xmap(ReservoirCellRecipe::new, recipe -> recipe);
+        private static final MapCodec<ReservoirCellRecipe> CODEC =
+                RecipeSerializer.SHAPELESS_RECIPE.codec().xmap(ReservoirCellRecipe::new, recipe -> recipe);
 
         private static final StreamCodec<RegistryFriendlyByteBuf, ReservoirCellRecipe> STREAM_CODEC =
                 RecipeSerializer.SHAPELESS_RECIPE.streamCodec().map(ReservoirCellRecipe::new, recipe -> recipe);

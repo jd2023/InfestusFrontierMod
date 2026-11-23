@@ -111,8 +111,7 @@ final class Reservoir {
         long capacity = (long) layer.length * ReservoirCellBlockEntity.CAPACITY_BU;
         if (stored == 0) return 0;
         if (stored >= capacity) return ReservoirCellBlock.FILL_STEPS;
-        return (int)
-                Math.clamp(stored * ReservoirCellBlock.FILL_STEPS / capacity, 1, ReservoirCellBlock.FILL_STEPS - 1);
+        return Math.clamp(stored * ReservoirCellBlock.FILL_STEPS / capacity, 1, ReservoirCellBlock.FILL_STEPS - 1);
     }
 
     private static void show(ReservoirCellBlockEntity cell, Box body, int fill) {

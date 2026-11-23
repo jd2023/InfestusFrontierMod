@@ -1,7 +1,8 @@
 package org.jd.infestusfrontier.foundation.render;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
@@ -41,15 +42,18 @@ public final class LivingArmor {
     /** The set {@code id} reads its growths from {@code assets/<ns>/armor/<path>.json}. */
     @SafeVarargs
     public static void register(IEventBus modBus, ResourceLocation id, Supplier<? extends Item>... pieces) {
+        // copied element by element: the lambdas below must not capture the generic varargs array itself
+        List<Supplier<? extends Item>> suppliers = new ArrayList<>(pieces.length);
+        for (Supplier<? extends Item> piece : pieces) suppliers.add(piece);
         modBus.addListener((RegisterClientExtensionsEvent event) -> {
-            Item[] items = Arrays.stream(pieces).map(Supplier::get).toArray(Item[]::new);
+            Item[] items = suppliers.stream().map(Supplier::get).toArray(Item[]::new);
             for (Item item : items) SETS.put(item, id);
             event.registerItem(UNDYED_IS_WHITE, items);
         });
         // the icons' layer0 is the dyeable part, tinted as vanilla tints leather; layer1 keeps its colours
         modBus.addListener((RegisterColorHandlersEvent.Item event) -> event.register(
                 (stack, tint) -> tint == 0 ? FastColor.ARGB32.opaque(DyedItemColor.getOrDefault(stack, WHITE)) : -1,
-                Arrays.stream(pieces).map(Supplier::get).toArray(Item[]::new)));
+                suppliers.stream().map(Supplier::get).toArray(Item[]::new)));
         if (shared) return;
         shared = true;
         modBus.addListener((RegisterClientReloadListenersEvent event) ->

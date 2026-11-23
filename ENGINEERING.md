@@ -14,7 +14,7 @@ How to develop and repair this project. Read [AGENTS.md](AGENTS.md) first. [docs
 
 ## Code
 
-- Run the configured formatter. The build fails on unformatted code and on any compiler warning.
+- Run the configured formatter. The build fails on unformatted code and on any compiler warning. Deprecation warnings are the one excluded lint category, and only in the mod project: the mod must call deprecated vanilla methods. `core` and `ui` compile with every lint.
 - Keep classes and methods focused and names concrete. Comment only the contract the code cannot express.
 - Use records for values. Return an explicit result type for success or refusal; do not signal refusal with null, a boolean or an exception.
 - Public APIs return Optional or an empty collection, never null.
