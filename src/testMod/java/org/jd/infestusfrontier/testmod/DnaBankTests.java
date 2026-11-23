@@ -547,29 +547,50 @@ public final class DnaBankTests {
 
     /**
      * Without its foundation an extraction pauses where it is and names the reason; with the substrate back it goes on
-     * from there. No points are added while it waits.
+     * from there. No points are added while it waits. The far chunk the yard forces starts ticking when its entities
+     * have loaded, which a busy server can delay by many ticks, so the foundation goes only once the extraction is seen
+     * to advance.
      */
-    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 400)
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 1600)
     public static void anExtractionPausesWithoutItsFoundationAndResumes(GameTestHelper h) {
+        int loaded = 50;
         Site site = Site.of(h, 4);
-        site.load(tag -> tag.put("job", job(PIG_POINTS, PIG_TICKS, 50)));
+        site.load(tag -> tag.put("job", job(PIG_POINTS, PIG_TICKS, loaded)));
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         DnaBankMenu menu = site.menu(player);
         List<Integer> paused = new ArrayList<>();
         h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(
+                        site.saved().getCompound("job").getInt("elapsed") > loaded, "the extraction is under way"))
                 .thenExecute(() ->
                         site.level.setBlock(site.start.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS))
                 .thenWaitUntil(() -> h.assertValueEqual(
                         menu.stopKey(), Optional.of(key(Genetics.UNROOTED)), "it names the missing substrate"))
-                .thenExecute(() -> paused.add(site.saved().getCompound("job").getInt("elapsed")))
+                .thenExecute(() -> {
+                    CompoundTag job = site.saved().getCompound("job");
+                    h.assertValueEqual(job.getInt("ticks"), PIG_TICKS, "the extraction is kept");
+                    paused.add(job.getInt("elapsed"));
+                    h.assertTrue(paused.get(0) < PIG_TICKS, "it paused before the end: " + paused.get(0));
+                })
                 .thenIdle(PIG_TICKS)
                 .thenExecute(() -> {
                     h.assertValueEqual(
                             site.saved().getCompound("job").getInt("elapsed"), paused.get(0), "paused where it was");
                     h.assertValueEqual(pigPoints(site.saved()), 0, "nothing added");
+                    h.assertValueEqual(menu.stopKey(), Optional.of(key(Genetics.UNROOTED)), "still named");
                     site.level.setBlockAndUpdate(site.start.below(), EcologyTests.mature());
                 })
+                .thenWaitUntil(() -> h.assertValueEqual(menu.stopKey(), Optional.empty(), "the stop clears"))
+                .thenExecute(() -> {
+                    CompoundTag tag = site.saved();
+                    h.assertTrue(tag.contains("job"), "the same extraction goes on");
+                    int elapsed = tag.getCompound("job").getInt("elapsed");
+                    h.assertTrue(
+                            elapsed > paused.get(0) && elapsed < PIG_TICKS,
+                            "it goes on from where it was: " + paused.get(0) + " -> " + elapsed);
+                })
                 .thenWaitUntil(() -> h.assertValueEqual(pigPoints(site.saved()), PIG_POINTS, "it goes on and adds"))
+                .thenExecute(() -> h.assertFalse(site.saved().contains("job"), "the extraction ends"))
                 .thenExecute(site::release)
                 .thenSucceed();
     }
