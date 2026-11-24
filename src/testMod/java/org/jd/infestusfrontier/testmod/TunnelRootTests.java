@@ -1,8 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.id;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.player;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.stored;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.tick;
 
@@ -96,7 +96,7 @@ public final class TunnelRootTests {
         for (BlockPos cell :
                 BlockPos.betweenClosed(site.at(-REACH + 1, -1, -REACH + 1), site.at(REACH - 1, 2, REACH - 1)))
             site.level().setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-        site.set(0, -1, 0, EcologyTests.mature());
+        site.set(0, -1, 0, TestSubstrate.mature());
         site.set(0, 1, 0, Blocks.AIR);
         site.level()
                 .setBlockAndUpdate(
@@ -311,7 +311,7 @@ public final class TunnelRootTests {
     public static void aStepComesEveryTwentySeconds(GameTestHelper h) {
         Site site = site(h, 1);
         plant(site, Direction.EAST);
-        supply(site, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
+        supply(site, TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0));
         long planted = h.getLevel().getGameTime();
         long[] stepped = new long[1];
         h.startSequence()
@@ -337,7 +337,7 @@ public final class TunnelRootTests {
     private static void cutsAPairOnce(GameTestHelper h, int slot, Consumer<Site> place, List<String> drops) {
         Site site = site(h, slot);
         plant(site, Direction.NORTH);
-        supply(site, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
+        supply(site, TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0));
         place.accept(site);
         due(site);
         h.startSequence()
@@ -402,7 +402,7 @@ public final class TunnelRootTests {
             GameTestHelper h, int slot, Refusal stop, Consumer<Site> spoil, Consumer<Site> fix, List<String> drops) {
         Site site = site(h, slot);
         plant(site, Direction.NORTH);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         supply(site, player);
         spoil.accept(site);
         due(site);
@@ -441,7 +441,7 @@ public final class TunnelRootTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 3 * STEP_WAIT)
     public static void noSegmentStopsUntilSegmentsAreLoaded(GameTestHelper h) {
-        Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         stopsThenResumes(
                 h,
                 2,
@@ -453,7 +453,7 @@ public final class TunnelRootTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 3 * STEP_WAIT)
     public static void noBiomassStopsUntilABucketIsLoaded(GameTestHelper h) {
-        Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         stopsThenResumes(
                 h,
                 3,
@@ -468,7 +468,7 @@ public final class TunnelRootTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 3 * STEP_WAIT)
     public static void aFullOutputStopsUntilTheDropsAreTakenOut(GameTestHelper h) {
-        Player taker = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player taker = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         stopsThenResumes(
                 h,
                 4,
@@ -536,7 +536,7 @@ public final class TunnelRootTests {
             GameTestHelper h, int slot, Consumer<Site> spoil, List<String> drops, Consumer<Site> after) {
         Site site = site(h, slot);
         plant(site, Direction.NORTH);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         supply(site, player);
         spoil.accept(site);
         due(site);
@@ -601,7 +601,7 @@ public final class TunnelRootTests {
     public static void aHeadThatStepsOverAHoleDiesAndLeavesNothing(GameTestHelper h) {
         Site site = site(h, 23);
         plant(site, Direction.NORTH);
-        supply(site, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
+        supply(site, TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0));
         site.set(0, -1, -1, Blocks.AIR);
         site.set(0, -2, -1, Blocks.AIR);
         due(site);
@@ -628,7 +628,7 @@ public final class TunnelRootTests {
     public static void aHeadWhoseGroundIsBrokenDiesWithoutDrops(GameTestHelper h) {
         Site site = site(h, 24);
         plant(site, Direction.NORTH);
-        supply(site, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0));
+        supply(site, TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0));
         load(site, tag -> {
             ListTag output = tag.getList("output", Tag.TAG_COMPOUND);
             CompoundTag coal = new CompoundTag();
@@ -659,7 +659,7 @@ public final class TunnelRootTests {
                 10,
                 Tunnelling.UNROOTED,
                 site -> site.set(0, -1, 0, Blocks.STONE),
-                site -> site.set(0, -1, 0, EcologyTests.mature()),
+                site -> site.set(0, -1, 0, TestSubstrate.mature()),
                 TWO_STONE);
     }
 
@@ -722,7 +722,7 @@ public final class TunnelRootTests {
                 head,
                 MiningModule.TUNNEL_ROOT.get().defaultBlockState().setValue(TunnelRootBlock.FACING, Direction.EAST),
                 quiet);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         for (ItemStack supply : List.of(
                 new ItemStack(MiningModule.ROOT_SEGMENT.get(), 4), new ItemStack(StorageModule.BIOMASS_BUCKET.get()))) {
             player.setItemInHand(InteractionHand.MAIN_HAND, supply);
@@ -771,7 +771,7 @@ public final class TunnelRootTests {
     public static void aRootStopsAtSixtyFourCells(GameTestHelper h) {
         Site site = site(h, 11);
         plant(site, Direction.NORTH);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         supply(site, player);
         load(site, tag -> tag.putInt("cells", Tunnelling.MAX_CELLS - 1));
         due(site);
@@ -799,7 +799,7 @@ public final class TunnelRootTests {
     public static void theHeadHoldsSixteenSegmentsAndTwoBucketsAndNoMore(GameTestHelper h) {
         Site site = site(h, 12);
         plant(site, Direction.NORTH);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         feed(site, player, new ItemStack(MiningModule.ROOT_SEGMENT.get(), 20));
         h.assertValueEqual(player.getMainHandItem().getCount(), 4, "sixteen go in, four stay in the hand");
         feed(site, player, new ItemStack(MiningModule.ROOT_SEGMENT.get(), 4));
@@ -823,7 +823,7 @@ public final class TunnelRootTests {
     public static void theScreenSteersAndNothingButAHandFeedsTheHead(GameTestHelper h) {
         Site site = site(h, 13);
         plant(site, Direction.NORTH);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         TunnelRootMenu menu = menu(site, player);
         h.assertTrue(menu.clickMenuButton(player, TunnelRootMenu.RIGHT_BUTTON), "right");
         h.assertValueEqual(menu(site, player).steer(), Steer.RIGHT, "steered right");
@@ -933,7 +933,7 @@ public final class TunnelRootTests {
     public static void anUnreadableHeadKeepsItsSavedBytesAndDoesNothing(GameTestHelper h) {
         Site site = site(h, 15);
         plant(site, Direction.NORTH);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         supply(site, player);
         load(site, tag -> {
             tag.putInt("cells", Tunnelling.MAX_CELLS + 1);
@@ -967,7 +967,7 @@ public final class TunnelRootTests {
     public static void aBrokenHeadComesOutWholeAndKeepsItsRoot(GameTestHelper h) {
         Site site = site(h, 16);
         plant(site, Direction.NORTH);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         supply(site, player);
         load(site, tag -> tag.putInt("cells", 5));
         menu(site, player).clickMenuButton(player, TunnelRootMenu.LEFT_BUTTON);
@@ -985,7 +985,7 @@ public final class TunnelRootTests {
         site.set(0, 0, 0, Blocks.AIR);
         site.set(2, 0, 0, Blocks.AIR);
         site.set(2, 1, 0, Blocks.AIR);
-        site.set(2, -1, 0, EcologyTests.mature());
+        site.set(2, -1, 0, TestSubstrate.mature());
         player.setYRot(-90F); // facing east
         player.setItemInHand(InteractionHand.MAIN_HAND, carried);
         carried.useOn(new UseOnContext(
@@ -1008,9 +1008,9 @@ public final class TunnelRootTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aBudGrowsAHeadFacingAwayFromTheGrower(GameTestHelper h) {
         Site site = site(h, 17);
-        site.set(0, -1, 0, EcologyTests.mature());
+        site.set(0, -1, 0, TestSubstrate.mature());
         site.level().setBlockAndUpdate(site.start(), OrganModule.ORGAN_BUD.get().defaultBlockState());
-        Player grower = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player grower = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         grower.setYRot(-90F); // facing east
         // the pickaxe first: only this growth takes one, so the bud's choice is fixed before the bones
         for (ItemStack material : List.of(
@@ -1044,7 +1044,7 @@ public final class TunnelRootTests {
     /** The segment recipe makes four from starter materials; the guide teaches growing, segments and recovery. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void segmentsAreCraftedAndTheGuideTeachesTheRoot(GameTestHelper h) {
-        ItemStack segments = M1RouteTests.craft(
+        ItemStack segments = TestCrafting.craft(
                 h,
                 List.of(
                         new ItemStack(ProcessingModule.BONE_PLATE.get()),
@@ -1075,7 +1075,7 @@ public final class TunnelRootTests {
     public static void theDemoExhibitShowsATunnelWithATurnAndEveryStop(GameTestHelper h) {
         DemoExhibit yard = new DemoExhibit(new BlockPos(66, -62, -62), new BlockPos(118, -50, -50), 62);
         yard.force(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         h.startSequence()
                 .thenIdle(DemoExhibit.ENTITIES_LOAD_TICKS)
                 .thenExecute(() -> yard.build(h))

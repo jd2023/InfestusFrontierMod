@@ -41,13 +41,13 @@ public final class FuelPapillaTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void theGraftGrowsAPapillaOnlyFromExposedMatureSubstrate(GameTestHelper h) {
-        h.setBlock(PAPILLA, EcologyTests.mature());
-        h.setBlock(PAPILLA.east(), EcologyTests.mature());
+        h.setBlock(PAPILLA, TestSubstrate.mature());
+        h.setBlock(PAPILLA.east(), TestSubstrate.mature());
         h.setBlock(PAPILLA.east().above(), net.minecraft.world.level.block.Blocks.STONE);
-        Player grower = EcologyTests.holding(h, GameType.SURVIVAL, EquipmentModule.FUEL_PAPILLA_ITEM.get(), 2);
-        EcologyTests.use(h, grower, PAPILLA.east(), Direction.NORTH);
+        Player grower = TestPlayers.holding(h, GameType.SURVIVAL, EquipmentModule.FUEL_PAPILLA_ITEM.get(), 2);
+        TestPlayers.use(h, grower, PAPILLA.east(), Direction.NORTH);
         h.assertValueEqual(grower.getMainHandItem().getCount(), 2, "a covered cell grows nothing");
-        EcologyTests.use(h, grower, PAPILLA, Direction.UP);
+        TestPlayers.use(h, grower, PAPILLA, Direction.UP);
         h.assertBlockPresent(EquipmentModule.FUEL_PAPILLA.get(), PAPILLA);
         h.assertValueEqual(grower.getMainHandItem().getCount(), 1, "one graft spent");
         h.succeed();
@@ -62,7 +62,8 @@ public final class FuelPapillaTests {
             int hood = reserve(wearer, EquipmentSlot.HEAD);
             int thorax = reserve(wearer, EquipmentSlot.CHEST);
             int delivered = hood + thorax;
-            int left = ProcessingTests.handler(h, PAPILLA).tank().stored().units();
+            int left =
+                    TestCapabilities.biomassHandler(h, PAPILLA).tank().stored().units();
             h.assertTrue(delivered >= 50 && delivered <= 60, "five or six seconds of 10 BU: " + delivered);
             h.assertValueEqual(delivered % 10, 0, "whole batches of 10");
             h.assertValueEqual(250 - left, delivered / 10 * 12, "each batch of 10 cost 12");
@@ -76,7 +77,7 @@ public final class FuelPapillaTests {
     public static void theScreenChoosesThePiecesAndTheLimit(GameTestHelper h) {
         h.setBlock(PAPILLA, EquipmentModule.FUEL_PAPILLA.get());
         fill(h, 250);
-        Player setter = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player setter = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         AbstractContainerMenu menu =
                 ((MenuProvider) h.getBlockEntity(PAPILLA)).createMenu(1, setter.getInventory(), setter);
         menu.clickMenuButton(setter, 0); // the head is skipped
@@ -94,7 +95,7 @@ public final class FuelPapillaTests {
     public static void onePadServesOneLivingWearerAndNoSpectator(GameTestHelper h) {
         h.setBlock(PAPILLA, EquipmentModule.FUEL_PAPILLA.get());
         fill(h, 250);
-        Player spectator = EcologyTests.holding(h, GameType.SPECTATOR, Items.AIR, 0);
+        Player spectator = TestPlayers.holding(h, GameType.SPECTATOR, Items.AIR, 0);
         spectator.setItemSlot(EquipmentSlot.HEAD, new ItemStack(EquipmentModule.AWAKENED_HOOD.get()));
         spectator.setPos(Vec3.atBottomCenterOf(h.absolutePos(PAPILLA.above())));
         h.getLevel().addFreshEntity(spectator);
@@ -118,24 +119,27 @@ public final class FuelPapillaTests {
                 .fill(BiomassFluids.of(Biomass.of(250)), IFluidHandler.FluidAction.EXECUTE);
         h.runAfterDelay(20, () -> {
             h.assertValueEqual(
-                    ProcessingTests.handler(h, PAPILLA).tank().stored().units(), 250, "the packet arrived");
+                    TestCapabilities.biomassHandler(h, PAPILLA).tank().stored().units(), 250, "the packet arrived");
             h.succeed();
         });
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aCarriedTankTooBigIsKeptAsUnreadableBytes(GameTestHelper h) {
-        h.setBlock(PAPILLA, EcologyTests.mature());
+        h.setBlock(PAPILLA, TestSubstrate.mature());
         ItemStack graft = new ItemStack(EquipmentModule.FUEL_PAPILLA_ITEM.get());
         graft.set(
                 StorageModule.TANK.get(),
                 ((Outcome.Done<BiomassTank>) BiomassTank.empty(Biomass.of(1000)).fill(Biomass.of(800))).value());
-        Player grower = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player grower = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         grower.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, graft);
-        EcologyTests.use(h, grower, PAPILLA, Direction.UP);
+        TestPlayers.use(h, grower, PAPILLA, Direction.UP);
         h.assertBlockPresent(EquipmentModule.FUEL_PAPILLA.get(), PAPILLA);
         h.assertFalse(
-                ProcessingTests.handler(h, PAPILLA).insert(Biomass.of(10), true).isDone(), "it refuses biomass");
+                TestCapabilities.biomassHandler(h, PAPILLA)
+                        .insert(Biomass.of(10), true)
+                        .isDone(),
+                "it refuses biomass");
         CompoundTag saved =
                 h.getBlockEntity(PAPILLA).saveWithoutMetadata(h.getLevel().registryAccess());
         h.assertValueEqual(saved.getCompound("tank").getInt("stored"), 800, "the carried 800 BU are kept, not dropped");
@@ -159,7 +163,7 @@ public final class FuelPapillaTests {
     public static void theSettingsAndTheBufferSurviveASaveAndReload(GameTestHelper h) {
         h.setBlock(PAPILLA, EquipmentModule.FUEL_PAPILLA.get());
         fill(h, 120);
-        Player setter = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player setter = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         AbstractContainerMenu menu =
                 ((MenuProvider) h.getBlockEntity(PAPILLA)).createMenu(1, setter.getInventory(), setter);
         menu.clickMenuButton(setter, 2); // legs skipped
@@ -178,7 +182,7 @@ public final class FuelPapillaTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void anOrganStandsOnAPapilla(GameTestHelper h) {
         h.setBlock(PAPILLA, EquipmentModule.FUEL_PAPILLA.get());
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, ProcessingModule.BONE_LOOM_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, ProcessingModule.BONE_LOOM_ITEM.get(), 1);
         h.placeAt(builder, builder.getMainHandItem(), PAPILLA, Direction.UP);
         h.assertBlockPresent(ProcessingModule.BONE_LOOM.get(), PAPILLA.above());
         h.succeed();
@@ -186,7 +190,7 @@ public final class FuelPapillaTests {
 
     private static void fill(GameTestHelper h, int units) {
         h.assertTrue(
-                ProcessingTests.handler(h, PAPILLA)
+                TestCapabilities.biomassHandler(h, PAPILLA)
                         .insert(Biomass.of(units), false)
                         .isDone(),
                 "filled " + units);
@@ -194,7 +198,7 @@ public final class FuelPapillaTests {
 
     /** A survival player standing on the pad in an awakened hood and thorax, with leather boots. */
     private static Player wearer(GameTestHelper h) {
-        Player wearer = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player wearer = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         wearer.setItemSlot(EquipmentSlot.HEAD, new ItemStack(EquipmentModule.AWAKENED_HOOD.get()));
         wearer.setItemSlot(EquipmentSlot.CHEST, new ItemStack(EquipmentModule.AWAKENED_THORAX.get()));
         wearer.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));

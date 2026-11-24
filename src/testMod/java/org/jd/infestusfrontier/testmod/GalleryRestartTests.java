@@ -49,7 +49,7 @@ public final class GalleryRestartTests {
      * Before the restart: the mine starts; once each face has built a step and neither is finished, the counts are
      * written down and the test passes with the mine still at work in its forced chunks.
      */
-    @GameTest(templateNamespace = NAMESPACE, template = "empty", timeoutTicks = 40 * GalleryTests.BLOCK_TICKS)
+    @GameTest(templateNamespace = NAMESPACE, template = "empty", timeoutTicks = 40 * GalleryRig.BLOCK_TICKS)
     public static void beforeTheRestartTheGalleriesAreLeftMidJob(GameTestHelper h) {
         if (!"before".equals(System.getProperty(PHASE))) {
             h.succeed();
@@ -88,7 +88,7 @@ public final class GalleryRestartTests {
      * After the restart: what was counted before is still there, not reset, and the job was not done; then both faces
      * finish, each block cut once and in storage once, with nothing loose and the beds empty.
      */
-    @GameTest(templateNamespace = NAMESPACE, template = "empty", timeoutTicks = 80 * GalleryTests.BLOCK_TICKS)
+    @GameTest(templateNamespace = NAMESPACE, template = "empty", timeoutTicks = 80 * GalleryRig.BLOCK_TICKS)
     public static void afterTheRestartTheGalleriesFinishWithNothingLostOrRepeated(GameTestHelper h) {
         if (!"after".equals(System.getProperty(PHASE))) {
             h.succeed();

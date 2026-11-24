@@ -58,6 +58,13 @@ final class TestDrops {
                 .forEach(ItemEntity::discard);
     }
 
+    /** Fails when any item lies inside the test's bounds. */
+    static void assertNoItems(GameTestHelper h) {
+        List<ItemEntity> drops =
+                h.getLevel().getEntitiesOfClass(ItemEntity.class, h.getBounds().inflate(1));
+        h.assertTrue(drops.isEmpty(), "infection spawned " + drops);
+    }
+
     private static Map<Item, Integer> sorted() {
         return new TreeMap<>((a, b) -> BuiltInRegistries.ITEM.getKey(a).compareTo(BuiltInRegistries.ITEM.getKey(b)));
     }

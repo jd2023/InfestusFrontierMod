@@ -38,7 +38,7 @@ public final class FilterValveTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 300)
     public static void aJunctionDrainsABladderThroughTheValveDownToItsReserve(GameTestHelper h) {
-        for (int x = 1; x <= 4; x++) h.setBlock(new BlockPos(x, Y, 2), EcologyTests.mature());
+        for (int x = 1; x <= 4; x++) h.setBlock(new BlockPos(x, Y, 2), TestSubstrate.mature());
         h.setBlock(SOURCE, StorageModule.BIOMASS_BLADDER.get());
         h.setBlock(SINK, StorageModule.BIOMASS_BLADDER.get());
         fill(h, SOURCE, 3000);
@@ -59,20 +59,20 @@ public final class FilterValveTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aStickStepsTheReserveAndWraps(GameTestHelper h) {
-        h.setBlock(VALVE.below(), EcologyTests.mature());
+        h.setBlock(VALVE.below(), TestSubstrate.mature());
         valve(h, 0);
-        Player setter = EcologyTests.holding(h, GameType.SURVIVAL, Items.STICK, 1);
-        EcologyTests.use(h, setter, VALVE, Direction.UP);
+        Player setter = TestPlayers.holding(h, GameType.SURVIVAL, Items.STICK, 1);
+        TestPlayers.use(h, setter, VALVE, Direction.UP);
         h.assertValueEqual(h.getBlockState(VALVE).getValue(FilterValveBlock.RESERVE), 1, "one step up");
-        for (int click = 0; click < 7; click++) EcologyTests.use(h, setter, VALVE, Direction.UP);
+        for (int click = 0; click < 7; click++) TestPlayers.use(h, setter, VALVE, Direction.UP);
         h.assertValueEqual(h.getBlockState(VALVE).getValue(FilterValveBlock.RESERVE), 0, "back to none");
         h.succeed();
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void fillingGoesThroughAndTheStoreSideOffersNothing(GameTestHelper h) {
-        h.setBlock(SOURCE.below(), EcologyTests.mature());
-        h.setBlock(VALVE.below(), EcologyTests.mature());
+        h.setBlock(SOURCE.below(), TestSubstrate.mature());
+        h.setBlock(VALVE.below(), TestSubstrate.mature());
         h.setBlock(SOURCE, StorageModule.BIOMASS_BLADDER.get());
         valve(h, 7);
         IFluidHandler through =
@@ -120,7 +120,7 @@ public final class FilterValveTests {
         Direction[] faces = {Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.NORTH};
         BlockPos[] ring = {a, b, c, d};
         for (int i = 0; i < 4; i++) {
-            h.setBlock(ring[i].below(), EcologyTests.mature());
+            h.setBlock(ring[i].below(), TestSubstrate.mature());
             h.setBlock(
                     ring[i],
                     LogisticsModule.FILTER_VALVE
@@ -145,8 +145,8 @@ public final class FilterValveTests {
         BlockState crossing = LogisticsModule.SEPTUM_CROSSING.get().defaultBlockState();
         for (int i = 0; i < 4; i++) {
             BlockPos between = valves[i].relative(faces[i]);
-            h.setBlock(valves[i].below(), EcologyTests.mature());
-            h.setBlock(between.below(), EcologyTests.mature());
+            h.setBlock(valves[i].below(), TestSubstrate.mature());
+            h.setBlock(between.below(), TestSubstrate.mature());
             h.setBlock(
                     valves[i],
                     LogisticsModule.FILTER_VALVE
@@ -167,17 +167,17 @@ public final class FilterValveTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aBucketDrainsThroughTheValveAndStopsAtTheReserve(GameTestHelper h) {
-        h.setBlock(SOURCE.below(), EcologyTests.mature());
-        h.setBlock(VALVE.below(), EcologyTests.mature());
+        h.setBlock(SOURCE.below(), TestSubstrate.mature());
+        h.setBlock(VALVE.below(), TestSubstrate.mature());
         h.setBlock(SOURCE, StorageModule.BIOMASS_BLADDER.get());
         fill(h, SOURCE, 2500);
         valve(h, 3); // 1000 mB
-        Player drawer = EcologyTests.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
-        EcologyTests.use(h, drawer, VALVE, Direction.EAST);
+        Player drawer = TestPlayers.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
+        TestPlayers.use(h, drawer, VALVE, Direction.EAST);
         h.assertTrue(drawer.getMainHandItem().is(StorageModule.BIOMASS_BUCKET.get()), "the first bucket filled");
         h.assertValueEqual(stored(h, SOURCE), 1500, "from the store");
-        Player second = EcologyTests.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
-        EcologyTests.use(h, second, VALVE, Direction.EAST);
+        Player second = TestPlayers.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
+        TestPlayers.use(h, second, VALVE, Direction.EAST);
         h.assertTrue(second.getMainHandItem().is(Items.BUCKET), "a second would cross the reserve, so it stays empty");
         h.assertValueEqual(stored(h, SOURCE), 1500, "the store keeps more than its reserve");
         h.succeed();
@@ -200,6 +200,6 @@ public final class FilterValveTests {
     }
 
     private static int stored(GameTestHelper h, BlockPos tank) {
-        return LogisticsTests.biomassIn(h, tank);
+        return TestCapabilities.biomassIn(h, tank);
     }
 }

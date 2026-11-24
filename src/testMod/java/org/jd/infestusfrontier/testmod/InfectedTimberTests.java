@@ -1,5 +1,10 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.assertStemStation;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.craftStem;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.stemParts;
+import static org.jd.infestusfrontier.testmod.TestCrafting.craft;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -54,7 +59,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jd.infestusfrontier.ecology.EcologyModule;
 import org.jd.infestusfrontier.ecology.InfectedLogBlock;
-import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.StorageModule;
 
 /** Infected Logs, Blighted Leaves and the Infected Planks old worlds keep. */
@@ -204,47 +208,6 @@ public final class InfectedTimberTests {
     /** The recipe of the Capsule Stem: an Infected Log, a chest, two Membrane Sheets and a Spore Culture. */
     private static final ResourceLocation STEM_RECIPE =
             ResourceLocation.fromNamespaceAndPath("infestusfrontier", "capsule_stem");
-
-    /** The five stem parts with {@code log} as the timber, in a 3x3 grid in the given order, then empty cells. */
-    static List<ItemStack> stemParts(ItemStack log) {
-        return List.of(
-                log,
-                new ItemStack(Items.CHEST),
-                new ItemStack(ProcessingModule.MEMBRANE_SHEET.get()),
-                new ItemStack(ProcessingModule.MEMBRANE_SHEET.get()),
-                new ItemStack(EcologyModule.SPORE_CULTURE.get()));
-    }
-
-    /** The result of {@code parts} laid in the first cells of a 3x3 grid; empty when no recipe matches. */
-    static ItemStack craftStem(GameTestHelper h, List<ItemStack> parts) {
-        List<ItemStack> cells = new ArrayList<>(parts);
-        while (cells.size() < 9) cells.add(ItemStack.EMPTY);
-        return craft(h, 3, 3, cells);
-    }
-
-    /**
-     * A demo Capsule Stem station: a crafting table beside a chest holding the parts, an oak log to be refused and, when
-     * {@code withLog}, an Infected Log, so a player crafts a stem there; without it the player cuts the log from an
-     * infected tree first. The chest's oak log, put in the log's place, makes nothing.
-     */
-    static void assertStemStation(GameTestHelper h, DemoExhibit yard, BlockPos table, BlockPos chest, boolean withLog) {
-        ServerLevel level = h.getLevel();
-        h.assertTrue(level.getBlockState(yard.at(table)).is(Blocks.CRAFTING_TABLE), "a crafting table at " + table);
-        ChestBlockEntity parts = (ChestBlockEntity) level.getBlockEntity(yard.at(chest));
-        h.assertTrue(parts != null, "a chest of stem parts at " + chest);
-        h.assertTrue(
-                (parts.countItem(EcologyModule.INFECTED_LOG_ITEM.get()) >= 1) == withLog
-                        && parts.countItem(Items.CHEST) >= 1
-                        && parts.countItem(ProcessingModule.MEMBRANE_SHEET.get()) >= 2
-                        && parts.countItem(EcologyModule.SPORE_CULTURE.get()) >= 1
-                        && parts.countItem(Items.OAK_LOG) >= 1,
-                "a chest, two sheets and a culture to craft with, an oak log to be refused, a log only if offered");
-        h.assertTrue(
-                craftStem(h, stemParts(new ItemStack(EcologyModule.INFECTED_LOG_ITEM.get())))
-                        .is(StorageModule.CAPSULE_STEM_ITEM.get()),
-                "the chest's parts craft a stem");
-        h.assertTrue(craftStem(h, stemParts(new ItemStack(Items.OAK_LOG))).isEmpty(), "its oak log does not");
-    }
 
     /**
      * The Capsule Stem takes the one Infected Log of any infected tree with a chest, two Membrane Sheets and a Spore
@@ -884,15 +847,5 @@ public final class InfectedTimberTests {
 
     private static ItemStack pick(GameTestHelper h, BlockState state) {
         return state.getBlock().getCloneItemStack(h.getLevel(), h.absolutePos(AT), state);
-    }
-
-    /** The crafting result of {@code width} by {@code height} cells, empty when no recipe matches. */
-    private static ItemStack craft(GameTestHelper h, int width, int height, List<ItemStack> cells) {
-        CraftingInput input = CraftingInput.of(width, height, cells);
-        return h.getLevel()
-                .getRecipeManager()
-                .getRecipeFor(RecipeType.CRAFTING, input, h.getLevel())
-                .map(holder -> holder.value().assemble(input, h.getLevel().registryAccess()))
-                .orElse(ItemStack.EMPTY);
     }
 }

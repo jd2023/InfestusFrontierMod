@@ -1,8 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.id;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.player;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.stored;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.tick;
 
@@ -111,8 +111,8 @@ public final class FractureJawTests {
         site.set(1, 0, -1, Blocks.STONE);
         site.set(0, -1, -1, Blocks.STONE);
         site.set(0, 1, -1, Blocks.STONE);
-        site.set(0, -1, 0, EcologyTests.mature());
-        site.set(0, -1, 1, EcologyTests.mature());
+        site.set(0, -1, 0, TestSubstrate.mature());
+        site.set(0, -1, 1, TestSubstrate.mature());
         site.set(
                 0,
                 0,
@@ -150,8 +150,8 @@ public final class FractureJawTests {
 
     /** The junction east of the jaw, taking from the bladder east of it and giving to the jaw and the cilia. */
     private static void junction(Site site) {
-        site.set(1, -1, 0, EcologyTests.mature());
-        site.set(2, -1, 0, EcologyTests.mature());
+        site.set(1, -1, 0, TestSubstrate.mature());
+        site.set(2, -1, 0, TestSubstrate.mature());
         site.set(
                 1,
                 0,
@@ -283,7 +283,7 @@ public final class FractureJawTests {
         Site site = site(h, 1);
         jaw(site);
         site.feed(JAW, 1000);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         List<Leave> leaves = List.of(
                 new Leave(
                         "obsidian",
@@ -391,7 +391,7 @@ public final class FractureJawTests {
         for (int slot = 0; slot < full.length; slot++) full[slot] = new ItemStack(Items.DIRT, 64);
         bed(site, full);
         due(site);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(
                         stop(site, JAW, player), Optional.of(key(Fracturing.BED_FULL)), "the bed is full"))
@@ -479,7 +479,7 @@ public final class FractureJawTests {
         cilia(site, MouthMode.CLOSED);
         site.feed(CILIA, 1000);
         bed(site, new ItemStack(Items.COBBLESTONE, 10), new ItemStack(Items.COAL, 3));
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         h.startSequence()
                 .thenIdle(SETTLE)
                 .thenExecute(() -> {
@@ -614,7 +614,7 @@ public final class FractureJawTests {
         site.load(CILIA, tag -> tag.putInt("sent", 40));
         bed(site, new ItemStack(Items.RAW_IRON, 3), new ItemStack(Items.COBBLESTONE, 30));
         site.load(BED, tag -> tag.putInt("received", 33));
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         record Organ(BlockPos offset, Item item, List<String> keys) {}
         for (Organ organ : List.of(
                 new Organ(JAW, MiningModule.FRACTURE_JAW_ITEM.get(), List.of("tank", "cuts")),
@@ -711,7 +711,7 @@ public final class FractureJawTests {
         CompoundTag due = entity.saveWithFullMetadata(level.registryAccess());
         due.putInt("ticks", Fracturing.CUT_TICKS);
         entity.loadWithComponents(due, level.registryAccess());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         WorkOrganMenu menu = (WorkOrganMenu) ((MenuProvider) entity).createMenu(0, player.getInventory(), player);
         ground.test(h, () -> {
             h.assertTrue(level.getBlockEntity(jaw) == entity, "the jaw's chunk stays");
@@ -754,8 +754,8 @@ public final class FractureJawTests {
                 .setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH);
         for (int n = 0; n < jaws; n++) {
             int dx = n - jaws / 2;
-            site.set(dx, -1, 0, EcologyTests.mature());
-            site.set(dx, -1, 1, EcologyTests.mature());
+            site.set(dx, -1, 0, TestSubstrate.mature());
+            site.set(dx, -1, 1, TestSubstrate.mature());
             site.set(dx, -1, -1, Blocks.STONE);
             site.set(dx, 0, -1, Blocks.STONE);
             site.set(dx, 0, 0, jaw);
@@ -794,7 +794,7 @@ public final class FractureJawTests {
         ItemStack bud = new ItemStack(OrganModule.ORGAN_BUD_ITEM.get());
         ItemStack plate = new ItemStack(ProcessingModule.BONE_PLATE.get());
         ItemStack sheet = new ItemStack(ProcessingModule.MEMBRANE_SHEET.get());
-        M1RouteTests.craft(
+        TestCrafting.craft(
                 h,
                 List.of(
                         bud.copy(),
@@ -803,11 +803,11 @@ public final class FractureJawTests {
                         plate.copy(),
                         new ItemStack(Items.FLINT)),
                 MiningModule.FRACTURE_JAW_ITEM.get());
-        M1RouteTests.craft(
+        TestCrafting.craft(
                 h,
                 List.of(bud.copy(), new ItemStack(Items.CHEST), sheet.copy(), sheet.copy()),
                 MiningModule.WORK_BED_ITEM.get());
-        M1RouteTests.craft(
+        TestCrafting.craft(
                 h,
                 List.of(bud.copy(), new ItemStack(Items.STRING), new ItemStack(Items.STRING), sheet.copy()),
                 MiningModule.COLLECTION_CILIA_ITEM.get());
@@ -834,7 +834,7 @@ public final class FractureJawTests {
                 shown,
                 List.of(id("fracture_jaw"), id("work_bed"), id("collection_cilia")),
                 "the guide renders all three recipes from recipe data");
-        var lang = StarterAdvancementTests.lang();
+        var lang = TestAdvancements.lang();
         for (Refusal stop : Fracturing.STOPS) {
             String label = "gui.infestusfrontier.fracture_jaw.stop."
                     + stop.key().substring(stop.key().indexOf('.') + 1).toLowerCase(Locale.ROOT);
@@ -856,7 +856,7 @@ public final class FractureJawTests {
     public static void theDemoExhibitCutsAChuteOfGravelIntoTheChest(GameTestHelper h) {
         DemoExhibit yard = new DemoExhibit(new BlockPos(122, -62, -62), new BlockPos(150, -50, -50), 63);
         yard.force(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         BlockPos jaw = yard.at(new BlockPos(126, -60, -56));
         BlockPos chest = yard.at(new BlockPos(132, -60, -55));
         h.startSequence()

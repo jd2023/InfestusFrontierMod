@@ -1,11 +1,13 @@
 package org.jd.infestusfrontier.testmod;
 
 import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.holder;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.id;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.lang;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.player;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.mojang.authlib.GameProfile;
-import io.netty.channel.embedded.EmbeddedChannel;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -14,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import net.minecraft.SharedConstants;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementNode;
@@ -29,19 +30,12 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jd.infestusfrontier.core.foundation.Biomass;
@@ -105,37 +99,6 @@ public final class StarterAdvancementTests {
     private static final int LOOM_TICKS = 400;
     private static final int FURNACE_TICKS = 320;
     private static final String RAW_IRON_RECIPE = "minecraft:iron_ingot_from_smelting_raw_iron";
-
-    static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath("infestusfrontier", path);
-    }
-
-    static AdvancementHolder holder(GameTestHelper h, String path) {
-        AdvancementHolder holder = h.getLevel().getServer().getAdvancements().get(id(path));
-        h.assertTrue(holder != null, "advancement " + path + " loaded");
-        return holder;
-    }
-
-    static boolean done(GameTestHelper h, ServerPlayer player, String path) {
-        return player.getAdvancements().getOrStartProgress(holder(h, path)).isDone();
-    }
-
-    /**
-     * A player the server does not list. Placing a player in the GameTest server makes the guide build its books,
-     * and from then on every advancement an unplaced player earns tries to send them a packet; so the tests use
-     * unplaced players, whose batches leave a credit, and the real client capture covers the online player.
-     */
-    static ServerPlayer player(GameTestHelper h) {
-        GameProfile profile = new GameProfile(UUID.randomUUID(), "starter-tester");
-        ServerPlayer player =
-                new ServerPlayer(h.getLevel().getServer(), h.getLevel(), profile, ClientInformation.createDefault());
-        // A recipe an advancement unlocks is sent to the player: give the unplaced player a wire that goes nowhere.
-        Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        new ServerGamePacketListenerImpl(
-                h.getLevel().getServer(), connection, player, CommonListenerCookie.createInitial(profile, false));
-        return player;
-    }
 
     /** Puts {@code item} in the inventory and runs the trigger a pickup runs: the menu listener is a client's. */
     private static void obtain(ServerPlayer player, Item item) {
@@ -459,19 +422,6 @@ public final class StarterAdvancementTests {
     /** The player puts one {@code item} into the organ by hand, as a right-click does. */
     private static void feed(GameTestHelper h, ServerPlayer player, BlockPos organ, Item item) {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
-        EcologyTests.use(h, player, organ, Direction.UP);
-    }
-
-    /** The shipped English text, read from the mod's own files; the server's resource manager holds data only. */
-    static JsonObject lang() {
-        Path file = ModList.get()
-                .getModFileById("infestusfrontier")
-                .getFile()
-                .findResource("assets", "infestusfrontier", "lang", "en_us.json");
-        try (var in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            return JsonParser.parseReader(in).getAsJsonObject();
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
+        TestPlayers.use(h, player, organ, Direction.UP);
     }
 }

@@ -1,7 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.GalleryRig.BLOCK_TICKS;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.player;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,15 +56,12 @@ import org.jd.infestusfrontier.testmod.GalleryRig.Face;
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
 public final class GalleryTests {
-    /** Ticks one block of a gallery may take: a jaw's cut, a sweep and the grower's look, with a margin. */
-    static final int BLOCK_TICKS = Fracturing.CUT_TICKS + Collecting.SWEEP_TICKS + Surveying.GROW_TICKS;
-
     private static String key(Refusal stop) {
         return "infestusfrontier.refusal." + stop.key();
     }
 
     private static Player hand(GameTestHelper h) {
-        return EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        return TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
     }
 
     // ---- two faces on one line ----
@@ -154,7 +152,7 @@ public final class GalleryTests {
                     root.getValue(RootCellBlock.BEND), step.bend(), face + " step " + step.number() + " bend");
             for (Offset cell : step.passage())
                 h.assertTrue(
-                        RootstockTests.open(rig.level, rig.at(GalleryRig.plan(face, cell))),
+                        Rootstocks.open(rig.level, rig.at(GalleryRig.plan(face, cell))),
                         face + " step " + step.number() + ": clear at " + cell);
         }
     }
@@ -327,8 +325,7 @@ public final class GalleryTests {
                                     "a root cell at " + root);
                             for (int up = 1; up <= Surveying.WIDE_HEADROOM; up++)
                                 h.assertTrue(
-                                        RootstockTests.open(
-                                                rig.level, rig.at(GalleryRig.plan(Face.WEST, root.above(up)))),
+                                        Rootstocks.open(rig.level, rig.at(GalleryRig.plan(Face.WEST, root.above(up)))),
                                         "clear " + up + " over " + root);
                         }
                     }
@@ -538,7 +535,7 @@ public final class GalleryTests {
                         h.assertValueEqual(root.getValue(RootCellBlock.BEND), step.bend(), "bend at " + step.number());
                         for (Offset cell : step.passage())
                             h.assertTrue(
-                                    RootstockTests.open(rig.level, rig.at(GalleryRig.plan(Face.NORTH, cell))),
+                                    Rootstocks.open(rig.level, rig.at(GalleryRig.plan(Face.NORTH, cell))),
                                     "clear over cell " + step.number());
                     }
                     BlockPos first = rig.at(
@@ -650,12 +647,12 @@ public final class GalleryTests {
     public static void theGuideTeachesGalleriesFromImplementedBehaviour(GameTestHelper h) {
         var advancements = h.getLevel().getServer().getAdvancements();
         for (String path : List.of("contact/mining_gallery", "contact/shared_faces", "contact/wide_gallery"))
-            h.assertTrue(advancements.get(StarterAdvancementTests.id(path)) != null, path + " exists");
+            h.assertTrue(advancements.get(TestAdvancements.id(path)) != null, path + " exists");
         var entry = com.klikli_dev.modonomicon.data.BookDataManager.get()
-                .getBook(StarterAdvancementTests.id("the_waking_genome"))
-                .getCategory(StarterAdvancementTests.id("circulation"))
+                .getBook(TestAdvancements.id("the_waking_genome"))
+                .getCategory(TestAdvancements.id("circulation"))
                 .getEntries()
-                .get(StarterAdvancementTests.id("circulation/mining_galleries"));
+                .get(TestAdvancements.id("circulation/mining_galleries"));
         h.assertTrue(entry != null, "the guide entry loaded");
         List<net.minecraft.resources.ResourceLocation> shown = new ArrayList<>();
         entry.getPages().stream()
@@ -663,10 +660,8 @@ public final class GalleryTests {
                 .map(page -> (com.klikli_dev.modonomicon.book.page.BookRecipePage<?>) page)
                 .forEach(page -> shown.add(page.getRecipeId1()));
         h.assertValueEqual(
-                shown,
-                List.of(StarterAdvancementTests.id("construct/wider_section")),
-                "the construct comes from recipe data");
-        var lang = StarterAdvancementTests.lang();
+                shown, List.of(TestAdvancements.id("construct/wider_section")), "the construct comes from recipe data");
+        var lang = TestAdvancements.lang();
         for (String page :
                 List.of("use", "junction_text", "face_text", "share_text", "pause_text", "wide_text", "limits_text"))
             h.assertTrue(
@@ -729,15 +724,14 @@ public final class GalleryTests {
                     h.assertValueEqual(stone[0] + ore[0], 2 * 12 + 3 * 3, "two wide steps and three narrow ones");
                 })
                 .thenWaitUntil(() -> {
-                    List<TunnelRootMenu.Face> faces = RootstockTests.menu(h, level, mine.at(DEMO_HEAD), player)
+                    List<TunnelRootMenu.Face> faces = Rootstocks.menu(h, level, mine.at(DEMO_HEAD), player)
                             .faces();
                     h.assertValueEqual(faces.size(), 2, "the landing opens two faces");
                     h.assertTrue(faces.stream().allMatch(f -> f.stop().isEmpty()), "both at work: " + faces);
                     h.assertTrue(faces.get(0).wide() && !faces.get(1).wide(), "a wide face and a narrow one");
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(
-                        RootstockTests.menu(h, level, mine.at(DEMO_HEAD), player)
-                                .stopKey(),
+                        Rootstocks.menu(h, level, mine.at(DEMO_HEAD), player).stopKey(),
                         Optional.of(key(Rootstocking.FINISHED)),
                         "both galleries finish"))
                 .thenWaitUntil(() -> {
@@ -754,7 +748,7 @@ public final class GalleryTests {
                                     "a wide root at " + root);
                             for (int up = 1; up <= Surveying.WIDE_HEADROOM; up++)
                                 h.assertTrue(
-                                        RootstockTests.open(
+                                        Rootstocks.open(
                                                 level, mine.at(cell(DEMO_WIDE, Direction.WEST, root.above(up)))),
                                         "clear over " + root);
                         }

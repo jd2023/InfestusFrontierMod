@@ -1,5 +1,7 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.TestCrafting.craft;
+
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -7,11 +9,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -30,7 +29,7 @@ public final class M1RouteTests {
         BlockPos grass = new BlockPos(4, 1, 1);
         h.setBlock(stone, Blocks.STONE);
         h.setBlock(grass, Blocks.GRASS_BLOCK);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 1);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 1);
         ItemStack cultures = ItemStack.EMPTY;
         for (int i = 0; i < 3; i++) {
             ItemStack made = craft(
@@ -45,29 +44,19 @@ public final class M1RouteTests {
         }
         h.assertValueEqual(cultures.getCount(), 3, "cultures crafted");
         player.setItemInHand(InteractionHand.MAIN_HAND, cultures);
-        EcologyTests.use(h, player, stone, Direction.UP);
-        EcologyTests.use(h, player, grass, Direction.UP);
-        EcologyTests.assertStage(h, stone, SubstrateStage.BASIC);
-        EcologyTests.assertStage(h, grass, SubstrateStage.BASIC);
+        TestPlayers.use(h, player, stone, Direction.UP);
+        TestPlayers.use(h, player, grass, Direction.UP);
+        TestSubstrate.assertStage(h, stone, SubstrateStage.BASIC);
+        TestSubstrate.assertStage(h, grass, SubstrateStage.BASIC);
         h.assertValueEqual(cultures.getCount(), 1, "cultures left after the route");
         for (BlockPos cell : new BlockPos[] {stone, grass}) {
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BONE_MEAL, 1));
-            EcologyTests.use(h, player, cell, Direction.UP);
+            TestPlayers.use(h, player, cell, Direction.UP);
         }
         h.runAfterDelay(2 * LivingSubstrateBlock.GROWTH_DELAY_TICKS + 2, () -> {
-            EcologyTests.assertStage(h, stone, SubstrateStage.MATURE);
-            EcologyTests.assertStage(h, grass, SubstrateStage.MATURE);
+            TestSubstrate.assertStage(h, stone, SubstrateStage.MATURE);
+            TestSubstrate.assertStage(h, grass, SubstrateStage.MATURE);
             h.succeed();
         });
-    }
-
-    /** The result of the crafting recipe that {@code inputs} match, assembled as a crafting table would. */
-    static ItemStack craft(GameTestHelper h, List<ItemStack> inputs, Item result) {
-        CraftingInput input = CraftingInput.of(inputs.size(), 1, inputs);
-        var recipe = h.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, h.getLevel());
-        h.assertTrue(recipe.isPresent(), "recipe present for " + result);
-        ItemStack out = recipe.get().value().assemble(input, h.getLevel().registryAccess());
-        h.assertTrue(out.is(result), "result is " + result);
-        return out;
     }
 }

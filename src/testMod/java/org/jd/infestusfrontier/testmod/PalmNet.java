@@ -1,6 +1,6 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.stack;
+import static org.jd.infestusfrontier.testmod.TestStacks.stack;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
@@ -63,6 +63,10 @@ final class PalmNet {
                 h.getBlockEntity(at).collectComponents().getOrDefault(ProcessingModule.PALM_REACH.get(), false)
                         == Boolean.TRUE,
                 "the fiber gave the Palm Reach");
+    }
+
+    static void mouth(GameTestHelper h, BlockPos cell, MouthMode mode) {
+        mouth(h, cell, mode, null);
     }
 
     static void mouth(GameTestHelper h, BlockPos cell, MouthMode mode, String settings) {

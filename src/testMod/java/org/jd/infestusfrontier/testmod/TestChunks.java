@@ -1,7 +1,11 @@
 package org.jd.infestusfrontier.testmod;
 
+import java.util.List;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
+import net.neoforged.neoforge.common.world.chunk.TicketController;
 
 /**
  * Forcing chunks for tests that unload part of a build. The GameTest server runs ticks without waiting, so a far chunk
@@ -16,8 +20,17 @@ import net.minecraft.world.level.ChunkPos;
 final class TestChunks {
     /** The ring a forced chunk needs loaded around it before it ticks. */
     private static final int RING = 2;
+    /** Forces the M3 route's chunks to tick, which random ticks need when no player is near. */
+    static final TicketController M3_ROUTE = new TicketController(
+            ResourceLocation.fromNamespaceAndPath("infestusfrontier_tests", "m3_route"),
+            (level, tickets) -> List.copyOf(tickets.getBlockTickets().keySet()).forEach(tickets::removeAllTickets));
 
     private TestChunks() {}
+
+    /** Called from the test mod's constructor. */
+    static void registerTickets(RegisterTicketControllersEvent event) {
+        event.register(M3_ROUTE);
+    }
 
     /** Forces {@code chunk} and loads it and its ring now. */
     static void force(ServerLevel level, ChunkPos chunk) {

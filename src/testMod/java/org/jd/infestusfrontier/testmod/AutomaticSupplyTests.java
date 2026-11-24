@@ -1,9 +1,9 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.holder;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.holder;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.id;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.player;
 
 import com.mojang.serialization.JsonOps;
 import java.util.List;
@@ -74,7 +74,7 @@ public final class AutomaticSupplyTests {
         for (int dx = -1; dx <= 1; dx++)
             for (int dz = -1; dz <= 1; dz++)
                 h.setBlock(CENTER.offset(dx, 0, dz), CultivationModule.CULTIVATION_TISSUE.get());
-        h.setBlock(CENTER, EcologyTests.mature());
+        h.setBlock(CENTER, TestSubstrate.mature());
     }
 
     /** Puts an organ on the plot and makes {@code steward} its placer, as setPlacedBy does after a placement. */
@@ -85,12 +85,12 @@ public final class AutomaticSupplyTests {
     }
 
     private static void fuel(GameTestHelper h, BlockPos organ) {
-        Player bucket = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, bucket, organ, Direction.UP);
+        Player bucket = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, bucket, organ, Direction.UP);
     }
 
     private static void sacOnGround(GameTestHelper h, Player steward) {
-        h.setBlock(SAC_GROUND, EcologyTests.mature());
+        h.setBlock(SAC_GROUND, TestSubstrate.mature());
         place(h, SAC, ProcessingModule.DIGESTIVE_SAC.get().defaultBlockState(), steward);
     }
 
@@ -119,13 +119,13 @@ public final class AutomaticSupplyTests {
     /** The player puts one seed into the planter at {@code organ} by hand, as a right-click does. */
     private static void giveSeeds(GameTestHelper h, Player player, BlockPos organ) {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT_SEEDS, 4));
-        EcologyTests.use(h, player, organ, Direction.UP);
+        TestPlayers.use(h, player, organ, Direction.UP);
     }
 
     private static void setOutput(GameTestHelper h, int slot, ItemStack stack) {
         MenuProvider provider = (MenuProvider) h.getBlockEntity(ORGAN);
         AbstractContainerMenu menu = provider.createMenu(
-                1, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0).getInventory(), null);
+                1, TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0).getInventory(), null);
         menu.getSlot(slot).set(stack);
     }
 
@@ -136,8 +136,8 @@ public final class AutomaticSupplyTests {
             timeoutTicks = 200)
     public static void theProboscisCreditsTheStewardWhoLoadedItAndNobodyElse(GameTestHelper h) {
         ServerPlayer steward = player(h);
-        Player bystander = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        Player opener = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player bystander = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player opener = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         PendingCredits credits = PendingCredits.get(h.getLevel());
         bedsAround(h);
         place(h, ORGAN, CultivationModule.PLANTING_PROBOSCIS.get().defaultBlockState(), null);
@@ -176,7 +176,7 @@ public final class AutomaticSupplyTests {
     public static void aProboscisThatCannotPlantEarnsNothing(GameTestHelper h) {
         ServerPlayer steward = player(h);
         PendingCredits credits = PendingCredits.get(h.getLevel());
-        h.setBlock(CENTER, EcologyTests.mature());
+        h.setBlock(CENTER, TestSubstrate.mature());
         place(h, ORGAN, CultivationModule.PLANTING_PROBOSCIS.get().defaultBlockState(), steward);
         giveSeeds(h, steward, ORGAN); // a plot with no bed and no biomass: nothing can happen
         h.runAtTickTime(60, () -> {
@@ -269,7 +269,7 @@ public final class AutomaticSupplyTests {
         PendingCredits credits = PendingCredits.get(h.getLevel());
         BlockPos otherCenter = CENTER.east(4);
         bedsAround(h);
-        h.setBlock(otherCenter, EcologyTests.mature());
+        h.setBlock(otherCenter, TestSubstrate.mature());
         h.setBlock(otherCenter.north(), CultivationModule.CULTIVATION_TISSUE.get());
         place(h, ORGAN, CultivationModule.HARVEST_COROLLA.get().defaultBlockState(), first);
         place(h, otherCenter.above(), CultivationModule.PLANTING_PROBOSCIS.get().defaultBlockState(), second);
@@ -374,7 +374,7 @@ public final class AutomaticSupplyTests {
         MenuProvider provider = (MenuProvider) h.getBlockEntity(SAC);
         provider.createMenu(
                         1,
-                        EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0).getInventory(),
+                        TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0).getInventory(),
                         null)
                 .getSlot(0)
                 .set(new ItemStack(Items.WHEAT, 2));
@@ -397,7 +397,7 @@ public final class AutomaticSupplyTests {
         PendingCredits credits = PendingCredits.get(h.getLevel());
         sacOnGround(h, null);
         hand.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 1));
-        EcologyTests.use(h, hand, SAC, Direction.UP);
+        TestPlayers.use(h, hand, SAC, Direction.UP);
         h.runAtTickTime(WHEAT_TICKS + 30, () -> {
             h.assertTrue(credits.holds(hand.getUUID(), id("digestive_sac")), "the feeder's batch");
             h.assertFalse(credits.holdsAutomatic(hand.getUUID(), id("digestive_sac")), "but not an automatic one");

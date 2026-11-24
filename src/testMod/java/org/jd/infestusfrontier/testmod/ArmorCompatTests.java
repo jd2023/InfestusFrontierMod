@@ -81,9 +81,9 @@ public final class ArmorCompatTests {
         h.assertTrue(dyed.has(DataComponents.DYED_COLOR), "blue dye colours the thorax");
         BlockPos cauldron = new BlockPos(2, 1, 2);
         h.setBlock(cauldron, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         player.setItemInHand(InteractionHand.MAIN_HAND, dyed);
-        EcologyTests.use(h, player, cauldron, Direction.UP);
+        TestPlayers.use(h, player, cauldron, Direction.UP);
         h.assertFalse(player.getMainHandItem().has(DataComponents.DYED_COLOR), "the cauldron washes the dye off");
         h.assertValueEqual(
                 h.getBlockState(cauldron).getValue(LayeredCauldronBlock.LEVEL), 2, "and spends a level of water");

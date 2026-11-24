@@ -1,5 +1,7 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.NestRig.build;
+
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -13,7 +15,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -21,11 +22,9 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.ecology.EcologyModule;
 import org.jd.infestusfrontier.power.PowerModule;
 import org.jd.infestusfrontier.vigil.VigilKeeper;
-import org.jd.infestusfrontier.vigil.VigilModule;
 
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
@@ -34,24 +33,6 @@ public final class VigilRestartTests {
     private static final BlockPos STARVING = new BlockPos(928008, 100, 928008);
     private static final BlockPos NETHER = new BlockPos(2584, 100, 2584);
     private static final String PHASE = "infestusfrontier.restart.phase";
-
-    static NestRig build(ServerLevel level, BlockPos pos) {
-        ChunkPos chunk = new ChunkPos(pos);
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.getChunk(chunk.x + x, chunk.z + z);
-        for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-3, -3, -3), pos.offset(7, 6, 3)))
-            level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-        for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-2, -2, -2), pos.offset(6, 5, 2)))
-            level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        level.setBlockAndUpdate(
-                pos.below(), EcologyModule.LIVING_SUBSTRATE.get().defaultBlockState());
-        level.setBlockAndUpdate(pos, VigilModule.NEST.get().defaultBlockState());
-        NestRig nest = new NestRig(level.getBlockEntity(pos));
-        nest.insert(Biomass.of(8000), false);
-        nest.seed();
-        nest.insert(Biomass.of(16000), false);
-        nest.action(9);
-        return nest;
-    }
 
     private static CompoundTag saved(ServerLevel level, BlockPos pos) {
         return level.getBlockEntity(pos).saveWithoutMetadata(level.registryAccess());

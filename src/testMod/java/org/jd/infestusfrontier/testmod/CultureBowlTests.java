@@ -53,7 +53,7 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void bowlPlacesOnlyOnLivingSubstrate(GameTestHelper h) {
         h.setBlock(GROUND, Blocks.DIRT);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, ProcessingModule.CULTURE_BOWL_ITEM.get(), 1);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, ProcessingModule.CULTURE_BOWL_ITEM.get(), 1);
         h.placeAt(player, player.getMainHandItem(), GROUND, Direction.UP);
         h.assertBlockPresent(Blocks.AIR, BOWL);
         h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
@@ -65,8 +65,8 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void ingredientsStackIntoSlots(GameTestHelper h) {
         placeBowl(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.RED_MUSHROOM, 8);
-        for (int i = 0; i < 3; i++) EcologyTests.use(h, player, BOWL, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.RED_MUSHROOM, 8);
+        for (int i = 0; i < 3; i++) TestPlayers.use(h, player, BOWL, Direction.UP);
         BatchOrganContents contents = contents(h, BOWL);
         h.assertValueEqual(contents.ingredients().get(0).getCount(), 3, "slot 0 holds three");
         h.assertTrue(contents.ingredients().get(0).is(Items.RED_MUSHROOM), "slot 0 holds mushrooms");
@@ -77,12 +77,12 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void heldItemOpensTheScreenInsteadOfBuilding(GameTestHelper h) {
         placeBowl(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.STONE, 1);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.STONE, 1);
         h.assertValueEqual(
-                EcologyTests.useHeld(h, player, BOWL, Direction.UP),
+                TestPlayers.useHeld(h, player, BOWL, Direction.UP),
                 ItemInteractionResult.CONSUME,
                 "the bowl answers a held stone itself");
-        EcologyTests.use(h, player, BOWL, Direction.UP);
+        TestPlayers.use(h, player, BOWL, Direction.UP);
         h.assertBlockPresent(Blocks.AIR, BOWL.above());
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "the stone stays in hand");
         h.assertTrue(contents(h, BOWL).ingredients().get(0).isEmpty(), "nothing was inserted");
@@ -145,16 +145,19 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void waterBucketFillsTheTank(GameTestHelper h) {
         placeBowl(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
-        EcologyTests.use(h, player, BOWL, Direction.UP);
-        h.assertValueEqual(StorageTests.fluidHandler(h, BOWL).getFluidInTank(0).getAmount(), 1000, "one bucket");
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
+        TestPlayers.use(h, player, BOWL, Direction.UP);
+        h.assertValueEqual(
+                TestCapabilities.fluidHandler(h, BOWL).getFluidInTank(0).getAmount(), 1000, "one bucket");
         h.assertTrue(player.getMainHandItem().is(Items.BUCKET), "hand holds the empty bucket");
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
-        EcologyTests.use(h, player, BOWL, Direction.UP);
-        h.assertValueEqual(StorageTests.fluidHandler(h, BOWL).getFluidInTank(0).getAmount(), 2000, "two buckets");
+        TestPlayers.use(h, player, BOWL, Direction.UP);
+        h.assertValueEqual(
+                TestCapabilities.fluidHandler(h, BOWL).getFluidInTank(0).getAmount(), 2000, "two buckets");
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
-        EcologyTests.use(h, player, BOWL, Direction.UP);
-        h.assertValueEqual(StorageTests.fluidHandler(h, BOWL).getFluidInTank(0).getAmount(), 2000, "third refused");
+        TestPlayers.use(h, player, BOWL, Direction.UP);
+        h.assertValueEqual(
+                TestCapabilities.fluidHandler(h, BOWL).getFluidInTank(0).getAmount(), 2000, "third refused");
         h.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "the water bucket stays in the hand");
         h.succeed();
     }
@@ -162,21 +165,23 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void biomassBucketFillsTheTank(GameTestHelper h) {
         placeBowl(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, player, BOWL, Direction.UP);
-        h.assertValueEqual(ProcessingTests.handler(h, BOWL).tank().stored(), Biomass.BUCKET, "one bucket of biomass");
-        h.assertValueEqual(StorageTests.fluidHandler(h, BOWL).getFluidInTank(0).getAmount(), 0, "no water");
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, player, BOWL, Direction.UP);
+        h.assertValueEqual(
+                TestCapabilities.biomassHandler(h, BOWL).tank().stored(), Biomass.BUCKET, "one bucket of biomass");
+        h.assertValueEqual(
+                TestCapabilities.fluidHandler(h, BOWL).getFluidInTank(0).getAmount(), 0, "no water");
         h.succeed();
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void sneakEmptyHandReturnsAnIngredientStack(GameTestHelper h) {
         placeBowl(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.RED_MUSHROOM, 8);
-        for (int i = 0; i < 3; i++) EcologyTests.use(h, player, BOWL, Direction.UP);
-        Player taker = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.RED_MUSHROOM, 8);
+        for (int i = 0; i < 3; i++) TestPlayers.use(h, player, BOWL, Direction.UP);
+        Player taker = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         taker.setShiftKeyDown(true);
-        EcologyTests.use(h, taker, BOWL, Direction.UP);
+        TestPlayers.use(h, taker, BOWL, Direction.UP);
         h.assertTrue(taker.getInventory().countItem(Items.RED_MUSHROOM) == 3, "three mushrooms came back");
         h.assertTrue(contents(h, BOWL).ingredients().get(0).isEmpty(), "slot 0 is empty");
         h.succeed();
@@ -185,10 +190,10 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void brokenBowlKeepsItsContents(GameTestHelper h) {
         placeBowl(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.RED_MUSHROOM, 8);
-        for (int i = 0; i < 3; i++) EcologyTests.use(h, player, BOWL, Direction.UP);
-        Player water = EcologyTests.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
-        EcologyTests.use(h, water, BOWL, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.RED_MUSHROOM, 8);
+        for (int i = 0; i < 3; i++) TestPlayers.use(h, player, BOWL, Direction.UP);
+        Player water = TestPlayers.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
+        TestPlayers.use(h, water, BOWL, Direction.UP);
         h.getLevel().destroyBlock(h.absolutePos(BOWL), true);
         h.runAfterDelay(2, () -> {
             List<ItemEntity> drops = h.getEntities(EntityType.ITEM, BOWL, 2.0);
@@ -197,7 +202,7 @@ public final class CultureBowlTests {
             drops.get(0).discard();
             BlockPos ground2 = GROUND.east(2);
             h.setBlock(ground2, EcologyModule.LIVING_SUBSTRATE.get());
-            Player placer = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player placer = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             placer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, dropped.copy());
             h.placeAt(placer, placer.getMainHandItem(), ground2, Direction.UP);
             BatchOrganContents placed = contents(h, ground2.above());
@@ -295,10 +300,11 @@ public final class CultureBowlTests {
     public static void unreadableSaveRefusesWater(GameTestHelper h) {
         var registries = unreadableBowl(h);
         BlockEntity bowl = h.getBlockEntity(BOWL);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
-        EcologyTests.use(h, player, BOWL, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
+        TestPlayers.use(h, player, BOWL, Direction.UP);
         h.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "the bucket stays full in hand");
-        h.assertValueEqual(StorageTests.fluidHandler(h, BOWL).getFluidInTank(0).getAmount(), 0, "no water entered");
+        h.assertValueEqual(
+                TestCapabilities.fluidHandler(h, BOWL).getFluidInTank(0).getAmount(), 0, "no water entered");
         h.assertTrue(
                 bowl.saveWithoutMetadata(registries).getCompound("contents").getInt("water") == 5000, "tag kept");
         h.succeed();
@@ -308,7 +314,7 @@ public final class CultureBowlTests {
     public static void creativeBreakDropsTheLoadedBowl(GameTestHelper h) {
         placeBowl(h);
         load(h, BOWL, Items.RED_MUSHROOM, 3);
-        Player creative = EcologyTests.holding(h, GameType.CREATIVE, Items.AIR, 0);
+        Player creative = TestPlayers.holding(h, GameType.CREATIVE, Items.AIR, 0);
         var state = h.getLevel().getBlockState(h.absolutePos(BOWL));
         state.getBlock().playerWillDestroy(h.getLevel(), h.absolutePos(BOWL), state, creative);
         List<ItemEntity> drops = h.getEntities(EntityType.ITEM, BOWL, 2.0);
@@ -354,7 +360,7 @@ public final class CultureBowlTests {
     public static void menuReportsWaterBiomassAndProgress(GameTestHelper h) {
         placeBowl(h);
         loadCultureInputs(h, false);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         BatchOrganMenu idle = menu(h, BOWL, player);
         h.assertValueEqual(idle.water(), 0, "no water yet");
         h.assertValueEqual(idle.state(), BatchOrganMenu.IDLE, "idle without water");
@@ -402,15 +408,15 @@ public final class CultureBowlTests {
     private static Player loadCultureInputsAs(GameTestHelper h) {
         load(h, BOWL, Items.RED_MUSHROOM, 1);
         load(h, BOWL, Items.WATER_BUCKET, 1);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT_SEEDS, 1);
-        EcologyTests.use(h, player, BOWL, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT_SEEDS, 1);
+        TestPlayers.use(h, player, BOWL, Direction.UP);
         return player;
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void unreadableBowlRefusesIngredientsThroughItsMenu(GameTestHelper h) {
         var registries = unreadableBowl(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         BatchOrganMenu menu = menu(h, BOWL, player);
         h.assertFalse(menu.slots.get(0).mayPlace(new ItemStack(Items.RED_MUSHROOM)), "the slot refuses");
         ItemStack left = menu.slots.get(0).safeInsert(new ItemStack(Items.RED_MUSHROOM, 1));
@@ -438,7 +444,7 @@ public final class CultureBowlTests {
                 "the drop carries the bytes");
         h.assertTrue(dropped.get(ProcessingModule.BATCH_CONTENTS.get()) == null, "no rebuilt contents beside them");
         drops.get(0).discard();
-        Player placer = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player placer = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         placer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, dropped.copy());
         h.placeAt(placer, placer.getMainHandItem(), GROUND, Direction.UP);
         h.assertBlockPresent(ProcessingModule.CULTURE_BOWL.get(), BOWL);
@@ -449,8 +455,8 @@ public final class CultureBowlTests {
                                 .getInt("water")
                         == 5000,
                 "placed back with its bytes intact");
-        Player water = EcologyTests.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
-        EcologyTests.use(h, water, BOWL, Direction.UP);
+        Player water = TestPlayers.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
+        TestPlayers.use(h, water, BOWL, Direction.UP);
         h.assertTrue(water.getMainHandItem().is(Items.WATER_BUCKET), "still unreadable, still refusing");
         h.succeed();
     }
@@ -458,7 +464,7 @@ public final class CultureBowlTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void creativeBreakOfAnUnreadableBowlKeepsItsBytes(GameTestHelper h) {
         unreadableBowl(h);
-        Player creative = EcologyTests.holding(h, GameType.CREATIVE, Items.AIR, 0);
+        Player creative = TestPlayers.holding(h, GameType.CREATIVE, Items.AIR, 0);
         var state = h.getLevel().getBlockState(h.absolutePos(BOWL));
         state.getBlock().playerWillDestroy(h.getLevel(), h.absolutePos(BOWL), state, creative);
         List<ItemEntity> drops = h.getEntities(EntityType.ITEM, BOWL, 2.0);
@@ -479,8 +485,8 @@ public final class CultureBowlTests {
             h.assertTrue(tag.getCompound("contents").contains("batch"), "a batch runs");
             tag.getCompound("contents").getCompound("history").putInt("completed_batches", Integer.MAX_VALUE);
             bowl.loadWithComponents(tag, registries);
-            Player water = EcologyTests.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
-            EcologyTests.use(h, water, BOWL, Direction.UP);
+            Player water = TestPlayers.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
+            TestPlayers.use(h, water, BOWL, Direction.UP);
             h.assertTrue(
                     water.getMainHandItem().is(Items.WATER_BUCKET), "unreadable: the batch could never be counted");
         });

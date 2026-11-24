@@ -60,8 +60,9 @@ public final class NetherPowerDemoTests {
         }
         ServerLevel nether = h.getLevel().getServer().getLevel(Level.NETHER);
         h.assertTrue(nether != null, "Nether available");
-        for (int x = 1; x <= 2; x++)
-            for (int z = 0; z <= 1; z++) {
+        // the workshop's chunks 1..2 x 0..1 and the ring its shell reaches into
+        for (int x = 0; x <= 3; x++)
+            for (int z = -1; z <= 2; z++) {
                 nether.setChunkForced(x, z, true);
                 nether.getChunk(x, z);
             }
@@ -167,7 +168,7 @@ public final class NetherPowerDemoTests {
                                 nether.getBlockEntity(core.getBlockPos()) == core.entity(), "original core retained");
                 })
                 .thenExecute(() -> {
-                    for (int x = 1; x <= 2; x++) for (int z = 0; z <= 1; z++) nether.setChunkForced(x, z, false);
+                    for (int x = 0; x <= 3; x++) for (int z = -1; z <= 2; z++) nether.setChunkForced(x, z, false);
                     for (int x = 13; x <= 14; x++) h.getLevel().setChunkForced(x, 1, false);
                 })
                 .thenSucceed();

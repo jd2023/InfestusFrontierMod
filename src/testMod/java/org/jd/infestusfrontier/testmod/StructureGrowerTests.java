@@ -1,7 +1,7 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.id;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.player;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.tick;
 
 import com.klikli_dev.modonomicon.book.page.BookCraftingRecipePage;
@@ -310,8 +310,7 @@ public final class StructureGrowerTests {
                         }
                         for (Offset clear : step.passage())
                             h.assertTrue(
-                                    RootstockTests.open(site.level(), at(marker, clear)),
-                                    "three clear over each tread");
+                                    Rootstocks.open(site.level(), at(marker, clear)), "three clear over each tread");
                     }
                     h.assertValueEqual(STAIRS.steps().size(), 4, "three treads and the landing");
                     h.assertValueEqual(built(site, marker), 4, "the marker counts every step once");
@@ -361,7 +360,7 @@ public final class StructureGrowerTests {
         supply(site, grower, segments(12));
         supply(site, grower, new ItemStack(Items.TORCH, 3));
         supply(site, grower, new ItemStack(ProcessingModule.BONE_PLATE.get(), 3));
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(
                         stop(site, grower, player), Optional.of(key(Surveying.FINISHED)), "the route is built"))
@@ -484,7 +483,7 @@ public final class StructureGrowerTests {
         BlockPos marker = site.start();
         ground(site, 0);
         rig(site, marker, MinePlan.START, false, 0);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         SurveyMenu menu = surveyMenu(site, marker, player);
         int far = SurveyMenu.EDITS;
         for (int n = 0; n < 8; n++) menu.clickMenuButton(player, far + PlanEdit.LONGER.ordinal());
@@ -569,7 +568,7 @@ public final class StructureGrowerTests {
         supply(site, grower, new ItemStack(ProcessingModule.BONE_PLATE.get(), 4));
         supply(site, grower, new ItemStack(Items.TORCH, 2));
         BlockPos root = at(marker, route.steps().get(0).root());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         List<Obstacle> obstacles = List.of(
                 new Obstacle(
                         "a player's block",
@@ -628,7 +627,7 @@ public final class StructureGrowerTests {
         ground(site, 3);
         rig(site, route, plan, true, 0);
         carve(site, route, plan, 1, 8);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         BlockPos light = at(route, plan.steps().get(7).light().orElseThrow());
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(
@@ -712,7 +711,7 @@ public final class StructureGrowerTests {
         site.level().setBlockAndUpdate(hole.below(), Blocks.AIR.defaultBlockState());
         site.level().setBlockAndUpdate(hole.below(2), Blocks.AIR.defaultBlockState());
         supply(site, grower, segments(5));
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(
                         stop(site, grower, player), Optional.of(key(Surveying.FINISHED)), "the route is built"))
@@ -840,7 +839,7 @@ public final class StructureGrowerTests {
         supply(site, grower, new ItemStack(Items.MOSSY_COBBLESTONE_STAIRS, 3));
         supply(site, grower, new ItemStack(Items.TORCH, 5));
         load(site, grower, tag -> tag.putInt("steps", 11));
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         CompoundTag held = saved(site, grower);
         List<ItemStack> drops = Block.getDrops(
                 state(site, grower),
@@ -901,7 +900,7 @@ public final class StructureGrowerTests {
         }
         load(site, marker, tag -> tag.putInt("built", 99));
         load(site, other.above(), tag -> tag.putInt("ticks", Surveying.GROW_TICKS + 1));
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         SurveyMenu menu = surveyMenu(site, marker, player);
         h.assertValueEqual(menu.survey(), Optional.empty(), "no plan to show");
         menu.clickMenuButton(player, PlanEdit.SHORTER.ordinal());
@@ -1012,7 +1011,7 @@ public final class StructureGrowerTests {
         CompoundTag due = grower.saveWithFullMetadata(level.registryAccess());
         due.putInt("ticks", Surveying.GROW_TICKS);
         grower.loadWithComponents(due, level.registryAccess());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         StructureGrowerMenu menu =
                 (StructureGrowerMenu) ((MenuProvider) grower).createMenu(0, player.getInventory(), player);
         ground.test(h, () -> {
@@ -1044,7 +1043,7 @@ public final class StructureGrowerTests {
     public static void recipesMakeTheMarkerAndTheGrowerAndTheGuideTeachesBothShapes(GameTestHelper h) {
         ItemStack segment = segments(1);
         ItemStack plate = new ItemStack(ProcessingModule.BONE_PLATE.get());
-        M1RouteTests.craft(
+        TestCrafting.craft(
                 h,
                 List.of(
                         segment.copy(),
@@ -1052,7 +1051,7 @@ public final class StructureGrowerTests {
                         new ItemStack(ProcessingModule.MEMBRANE_SHEET.get()),
                         new ItemStack(Items.REDSTONE)),
                 MiningModule.SURVEYED_TISSUE_ITEM.get());
-        M1RouteTests.craft(
+        TestCrafting.craft(
                 h,
                 List.of(
                         new ItemStack(OrganModule.ORGAN_BUD_ITEM.get()),
@@ -1093,7 +1092,7 @@ public final class StructureGrowerTests {
                 shown,
                 List.of(id("surveyed_tissue"), id("structure_grower"), id("root_tread")),
                 "the guide renders the recipes from recipe data");
-        var lang = StarterAdvancementTests.lang();
+        var lang = TestAdvancements.lang();
         for (String page : List.of("staircase", "route"))
             h.assertTrue(
                     lang.has("entry.infestusfrontier.circulation.surveyed_mine." + page + "_text"),
@@ -1115,7 +1114,7 @@ public final class StructureGrowerTests {
     public static void theDemoExhibitGrowsAStaircaseAndAGallery(GameTestHelper h) {
         DemoExhibit yard = new DemoExhibit(new BlockPos(152, -62, -63), new BlockPos(174, -40, -48), 64);
         yard.force(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         BlockPos stairs = yard.at(DEMO_STAIRS);
         BlockPos gallery = yard.at(DEMO_GALLERY);
         BlockPos draft = yard.at(DEMO_DRAFT);

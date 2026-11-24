@@ -1,8 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.id;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.player;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -76,7 +76,7 @@ public final class LeachingPodTests {
     /** A pod on a substrate cell over {@code layers} layers of {@code ground}. */
     private static void plant(Site site, int layers, BlockState ground) {
         fill(site, 1, layers + 1, ground);
-        set(site, 0, 1, 0, EcologyTests.mature());
+        set(site, 0, 1, 0, TestSubstrate.mature());
         site.level()
                 .setBlockAndUpdate(site.start(), MiningModule.LEACHING_POD.get().defaultBlockState());
     }
@@ -142,7 +142,7 @@ public final class LeachingPodTests {
         fill(site, 2, Leaching.MAX_LAYERS, state(Blocks.STONE));
         fill(site, Leaching.MAX_LAYERS + 1, Leaching.MAX_LAYERS + 1, state(Blocks.DIRT));
         fill(site, 0, 1, state(Blocks.DIRT));
-        set(site, 0, 1, 0, EcologyTests.mature());
+        set(site, 0, 1, 0, TestSubstrate.mature());
         set(site, 0, 0, 0, state(Blocks.AIR));
         // layer 2: ore, a chest, water and obsidian stand in the stone
         set(site, 1, 2, 0, state(Blocks.IRON_ORE));
@@ -395,7 +395,7 @@ public final class LeachingPodTests {
         for (Direction side : Direction.values())
             h.assertTrue(rock.isFaceSturdy(h.getLevel(), at, side), "no fluid moves through its " + side + " face");
         h.assertTrue(rock.getFluidState().isEmpty(), "it holds no fluid");
-        Player hand = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player hand = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         hand.setOnGround(true);
         int ticks = (int) Math.ceil(1 / rock.getDestroyProgress(hand, h.getLevel(), at));
         h.assertTrue(ticks <= 4, "it breaks almost at once by hand, in " + ticks + " ticks");
@@ -528,9 +528,9 @@ public final class LeachingPodTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 100)
     public static void aBudGrowsAPodFromSurvivalMaterialsAndABrokenPodLeavesNothing(GameTestHelper h) {
         Site site = site(h, 4);
-        set(site, 0, 1, 0, EcologyTests.mature());
+        set(site, 0, 1, 0, TestSubstrate.mature());
         site.level().setBlockAndUpdate(site.start(), OrganModule.ORGAN_BUD.get().defaultBlockState());
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         for (ItemStack material : List.of(
                 new ItemStack(Items.SPIDER_EYE),
                 new ItemStack(Items.ROTTEN_FLESH, 4),
@@ -616,7 +616,7 @@ public final class LeachingPodTests {
                     BlockPos fed = yard.at(new BlockPos(34, -60, -60));
                     for (BlockPos bud : List.of(fresh, half, fed))
                         h.assertTrue(level.getBlockState(bud).is(OrganModule.ORGAN_BUD.get()), "a bud at " + bud);
-                    Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+                    Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
                     ItemStack meal = new ItemStack(Items.BONE_MEAL, 4);
                     gardener.setItemInHand(InteractionHand.MAIN_HAND, meal);
                     level.getBlockState(half)

@@ -3,17 +3,14 @@ package org.jd.infestusfrontier.testmod;
 import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
 import static org.jd.infestusfrontier.testmod.PalmNet.SETTLE;
 import static org.jd.infestusfrontier.testmod.PalmNet.rig;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.stack;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.holder;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.holder;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.id;
+import static org.jd.infestusfrontier.testmod.TestStacks.stack;
 
-import com.mojang.authlib.GameProfile;
-import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.advancements.CriteriaTriggers;
@@ -25,15 +22,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.Connection;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -104,68 +95,6 @@ public final class WorkshopAdvancementTests {
     private WorkshopAdvancementTests() {}
 
     // ---- players and fixtures ----
-
-    /** A real server player with a wire that goes nowhere and a screen that opens without a packet. */
-    static final class Worker extends ServerPlayer {
-        Worker(GameTestHelper h, String name) {
-            super(
-                    h.getLevel().getServer(),
-                    h.getLevel(),
-                    new GameProfile(UUID.randomUUID(), name),
-                    ClientInformation.createDefault());
-            Connection connection = new Connection(PacketFlow.SERVERBOUND);
-            new EmbeddedChannel(connection);
-            new ServerGamePacketListenerImpl(
-                    h.getLevel().getServer(),
-                    connection,
-                    this,
-                    CommonListenerCookie.createInitial(getGameProfile(), false));
-        }
-
-        @Override
-        public OptionalInt openMenu(MenuProvider provider, Consumer<RegistryFriendlyByteBuf> extra) {
-            containerMenu = provider.createMenu(1, getInventory(), this);
-            return OptionalInt.of(1);
-        }
-
-        /** Stands by {@code at} and opens its screen, as a right-click does. */
-        AbstractContainerMenu open(GameTestHelper h, BlockPos at) {
-            BlockPos absolute = h.absolutePos(at);
-            moveTo(absolute.getX() + 0.5, absolute.getY(), absolute.getZ() - 1.5);
-            openMenu((MenuProvider) h.getBlockEntity(at), absolute);
-            containerMenu.broadcastChanges();
-            return containerMenu;
-        }
-
-        /** Stands by the block at {@code absolute} and opens its screen. */
-        AbstractContainerMenu openAbsolute(BlockPos absolute) {
-            moveTo(absolute.getX() + 0.5, absolute.getY(), absolute.getZ() - 1.5);
-            openMenu((MenuProvider) serverLevel().getBlockEntity(absolute), absolute);
-            containerMenu.broadcastChanges();
-            return containerMenu;
-        }
-
-        /** Right-clicks the block at {@code absolute} holding {@code held}, as a player loads an organ by hand. */
-        void useAbsolute(BlockPos absolute, ItemStack held) {
-            moveTo(absolute.getX() + 0.5, absolute.getY(), absolute.getZ() - 1.5);
-            setItemInHand(InteractionHand.MAIN_HAND, held);
-            gameMode.useItemOn(
-                    this,
-                    serverLevel(),
-                    held,
-                    InteractionHand.MAIN_HAND,
-                    new net.minecraft.world.phys.BlockHitResult(
-                            net.minecraft.world.phys.Vec3.atCenterOf(absolute), Direction.UP, absolute, false));
-        }
-
-        /** Right-clicks {@code at} holding {@code held}, as a player loads an organ by hand. */
-        void use(GameTestHelper h, BlockPos at, ItemStack held) {
-            BlockPos absolute = h.absolutePos(at);
-            moveTo(absolute.getX() + 0.5, absolute.getY(), absolute.getZ() - 1.5);
-            setItemInHand(InteractionHand.MAIN_HAND, held);
-            EcologyTests.use(h, this, at, Direction.UP);
-        }
-    }
 
     /** Puts {@code stack} in menu slot {@code slot} with the cursor, as a click on the well does. */
     private static void put(AbstractContainerMenu menu, Worker player, int slot, ItemStack stack) {
@@ -263,24 +192,25 @@ public final class WorkshopAdvancementTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = "workshop_advancements")
     public static void aPlayerWhoStoresInATreeByTheListOrByAPodEarnsTheTreeMilestoneAndNobodyElseDoes(
             GameTestHelper h) {
-        LarderTests.plant(h, LarderTests.FORKING);
-        LarderTests.growAll(h);
-        BlockPos pod = LarderTests.pods(h).get(0);
+        CapsuleTrees.plant(h, CapsuleTrees.FORKING);
+        CapsuleTrees.growAll(h);
+        BlockPos pod = CapsuleTrees.pods(h).get(0);
         Worker byList = new Worker(h, "list");
         Worker byPod = new Worker(h, "pod");
         Worker bystander = new Worker(h, "bystander");
         Worker byShift = new Worker(h, "shift");
         h.assertFalse(done(h, byList, TREE), "growing and standing by a tree earns nothing");
-        AbstractContainerMenu ledger = byList.open(h, LarderTests.ROOT);
+        AbstractContainerMenu ledger = byList.open(h, CapsuleTrees.ROOT);
         h.assertFalse(done(h, byList, TREE), "opening the list earns nothing");
         put(ledger, byList, 0, stack(Items.OAK_PLANKS, 5));
         h.assertTrue(
-                LarderTests.store(h, LarderTests.ROOT).count(stack(Items.OAK_PLANKS, 1)) >= 5, "the tree took them");
+                TestCapabilities.store(h, CapsuleTrees.ROOT).count(stack(Items.OAK_PLANKS, 1)) >= 5,
+                "the tree took them");
         h.assertTrue(done(h, byList, TREE), "a stack put in the tree's list earns the milestone");
         AbstractContainerMenu podMenu = byPod.open(h, pod);
         put(podMenu, byPod, ItemCapsulePodMenu.COMPARTMENT, stack(Items.COBBLESTONE, 3));
         h.assertTrue(done(h, byPod, TREE), "a stack put in a pod of the tree earns it too");
-        AbstractContainerMenu shift = byShift.open(h, LarderTests.ROOT);
+        AbstractContainerMenu shift = byShift.open(h, CapsuleTrees.ROOT);
         byShift.getInventory().items.set(0, stack(Items.STICK, 4));
         shift.quickMoveStack(byShift, shift.slots.size() - 9);
         h.assertTrue(done(h, byShift, TREE), "a shift-click from the inventory into the list earns it");
@@ -291,22 +221,22 @@ public final class WorkshopAdvancementTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = "workshop_advancements")
     public static void aHopperAMouthAFullTreeAndALonePodEarnNoTreeMilestone(GameTestHelper h) {
-        LarderTests.plant(h, LarderTests.FORKING);
-        LarderTests.growAll(h);
+        CapsuleTrees.plant(h, CapsuleTrees.FORKING);
+        CapsuleTrees.growAll(h);
         Worker full = new Worker(h, "full");
         List<WorkshopActionEvent> seen = new ArrayList<>();
         Consumer<WorkshopActionEvent> listener = event -> {
             if (event.player() == full) seen.add(event);
         };
         NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, WorkshopActionEvent.class, listener);
-        ItemStore tree = LarderTests.store(h, LarderTests.ROOT);
+        ItemStore tree = TestCapabilities.store(h, CapsuleTrees.ROOT);
         h.assertTrue(tree.insert(stack(Items.OAK_PLANKS, 20), false).isEmpty(), "a Mouth fills the tree");
-        IItemHandler hopper = LarderTests.items(h, LarderTests.ROOT);
+        IItemHandler hopper = TestCapabilities.items(h, CapsuleTrees.ROOT);
         hopper.insertItem(0, stack(Items.STICK, 8), false);
         // fill every compartment with one kind, then try to store more of it by hand
         int room = tree.insert(stack(Items.DIRT, 64 * 1000), false).getCount();
         h.assertTrue(room > 0, "the tree fills to its limit");
-        AbstractContainerMenu ledger = full.open(h, LarderTests.ROOT);
+        AbstractContainerMenu ledger = full.open(h, CapsuleTrees.ROOT);
         int before = tree.count(stack(Items.DIRT, 1));
         ledger.setCarried(stack(Items.DIRT, 5));
         int dirtCell = -1;
@@ -323,28 +253,28 @@ public final class WorkshopAdvancementTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = "workshop_advancements")
     public static void aPodOnItsOwnIsNotATreeAndAFakePlayerEarnsNothing(GameTestHelper h) {
-        BlockPos alone = LarderTests.aloneLarder(h, 0);
+        BlockPos alone = CapsuleTrees.aloneLarder(h, 0);
         Worker player = new Worker(h, "alone");
         AbstractContainerMenu menu = player.open(h, alone);
         put(menu, player, ItemCapsulePodMenu.COMPARTMENT, stack(Items.OAK_PLANKS, 3));
-        h.assertValueEqual(LarderTests.store(h, alone).count(stack(Items.OAK_PLANKS, 1)), 3, "the pod took them");
+        h.assertValueEqual(TestCapabilities.store(h, alone).count(stack(Items.OAK_PLANKS, 1)), 3, "the pod took them");
         h.assertFalse(done(h, player, TREE), "a pod that hangs on no stem is no tree");
-        LarderTests.plant(h, LarderTests.FORKING);
-        LarderTests.growAll(h);
+        CapsuleTrees.plant(h, CapsuleTrees.FORKING);
+        CapsuleTrees.growAll(h);
         MenuPlayer fake = new MenuPlayer(h.getLevel(), "fake_storer");
         List<WorkshopActionEvent> seen = new ArrayList<>();
         Consumer<WorkshopActionEvent> listener = event -> {
             if (event.player().getUUID().equals(fake.getUUID())) seen.add(event);
         };
         NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, WorkshopActionEvent.class, listener);
-        BlockPos root = h.absolutePos(LarderTests.ROOT);
+        BlockPos root = h.absolutePos(CapsuleTrees.ROOT);
         fake.moveTo(root.getX() + 0.5, root.getY(), root.getZ() - 1.5);
-        fake.openMenu((MenuProvider) h.getBlockEntity(LarderTests.ROOT), root);
+        fake.openMenu((MenuProvider) h.getBlockEntity(CapsuleTrees.ROOT), root);
         fake.containerMenu.setCarried(stack(Items.OAK_PLANKS, 2));
         fake.containerMenu.clicked(0, 0, ClickType.PICKUP, fake);
         NeoForge.EVENT_BUS.unregister(listener);
         h.assertTrue(
-                LarderTests.store(h, LarderTests.ROOT).count(stack(Items.OAK_PLANKS, 1)) >= 2,
+                TestCapabilities.store(h, CapsuleTrees.ROOT).count(stack(Items.OAK_PLANKS, 1)) >= 2,
                 "the fake player stored in the tree");
         h.assertTrue(seen.isEmpty(), "but a fake player earns no milestone");
         h.succeed();
@@ -402,14 +332,17 @@ public final class WorkshopAdvancementTests {
             batch = "workshop_palm_tree",
             timeoutTicks = 100)
     public static void aCraftFromAGridACapsuleTreeRestockedEarnsItToo(GameTestHelper h) {
-        LarderTests.plant(h, LarderTests.FORKING);
-        PalmNet.mouth(h, LarderTests.ROOT.below(), MouthMode.BOTH, null);
-        LarderTests.growAll(h);
+        CapsuleTrees.plant(h, CapsuleTrees.FORKING);
+        PalmNet.mouth(h, CapsuleTrees.ROOT.below(), MouthMode.BOTH, null);
+        CapsuleTrees.growAll(h);
         h.assertTrue(
-                LarderTests.store(h, LarderTests.ROOT).insert(log(30), false).isEmpty(), "the tree holds 30 logs");
+                TestCapabilities.store(h, CapsuleTrees.ROOT)
+                        .insert(log(30), false)
+                        .isEmpty(),
+                "the tree holds 30 logs");
         BlockPos at = new BlockPos(2, 2, 8);
         PalmNet.palm(h, at, MouthMode.BOTH);
-        PalmNet.veins(h, at.below().east(), LarderTests.ROOT.below().west());
+        PalmNet.veins(h, at.below().east(), CapsuleTrees.ROOT.below().west());
         Worker player = new Worker(h, "tree_palm");
         h.runAfterDelay(SETTLE, () -> {
             AbstractContainerMenu menu = player.open(h, at);
@@ -558,8 +491,8 @@ public final class WorkshopAdvancementTests {
             saved.closeContainer();
             // break the Palm with 63 logs in it and place it again: the item keeps the grid, not where it came from
             h.getLevel().destroyBlock(h.absolutePos(rig.palm()), true);
-            ItemStack dropped = ShapingPalmTests.loose(h, rig.palm()).get(0).getItem();
-            ShapingPalmTests.loose(h, rig.palm()).forEach(drop -> drop.discard());
+            ItemStack dropped = PalmGrid.loose(h, rig.palm()).get(0).getItem();
+            PalmGrid.loose(h, rig.palm()).forEach(drop -> drop.discard());
             carried.setItemInHand(InteractionHand.MAIN_HAND, dropped.copy());
             h.placeAt(carried, carried.getMainHandItem(), rig.palm().below(), Direction.UP);
             h.assertBlockPresent(ProcessingModule.SHAPING_PALM.get(), rig.palm());
@@ -574,7 +507,7 @@ public final class WorkshopAdvancementTests {
     // ---- a Palm with Rote ----
 
     private static BlockPos rote(GameTestHelper h, Worker steward, boolean placed) {
-        h.setBlock(ROTE.below(), EcologyTests.mature());
+        h.setBlock(ROTE.below(), TestSubstrate.mature());
         BlockState state = ProcessingModule.SHAPING_PALM.get().defaultBlockState();
         h.setBlock(ROTE, state);
         if (placed) state.getBlock().setPlacedBy(h.getLevel(), h.absolutePos(ROTE), state, steward, ItemStack.EMPTY);
@@ -678,13 +611,13 @@ public final class WorkshopAdvancementTests {
         Worker maker = new Worker(h, "maker");
         Worker opener = new Worker(h, "late_opener");
         PendingCredits credits = PendingCredits.get(h.getLevel());
-        h.setBlock(ROTE.below(), EcologyTests.mature());
+        h.setBlock(ROTE.below(), TestSubstrate.mature());
         h.setBlock(ROTE, ProcessingModule.SHAPING_PALM.get());
         maker.use(h, ROTE, stack(LogisticsModule.CONTRACTILE_FIBER.get(), 1));
         maker.use(h, ROTE, stack(ProcessingModule.SYNAPTIC_GEL.get(), 1));
         fuel(h);
-        MenuPlayer fake = ShapingPalmTests.open(h, ROTE, "untended");
-        ShapingPalmTests.put(fake, 0, log(1));
+        MenuPlayer fake = PalmGrid.open(h, ROTE, "untended");
+        PalmGrid.put(fake, 0, log(1));
         h.assertTrue(fake.containerMenu.clickMenuButton(fake, ShapingPalmMenu.SELECT), "the pattern is selected");
         h.assertTrue(
                 stewardOf(h).isEmpty(),
@@ -712,7 +645,7 @@ public final class WorkshopAdvancementTests {
     public static void aFinishedCycleWithNoRoomInItsTrayEarnsNothingUntilItDelivers(GameTestHelper h) {
         Worker steward = new Worker(h, "tray");
         PendingCredits credits = PendingCredits.get(h.getLevel());
-        h.setBlock(ROTE.below(), EcologyTests.mature());
+        h.setBlock(ROTE.below(), TestSubstrate.mature());
         BlockState state = ProcessingModule.SHAPING_PALM.get().defaultBlockState();
         h.setBlock(ROTE, state);
         state.getBlock().setPlacedBy(h.getLevel(), h.absolutePos(ROTE), state, steward, ItemStack.EMPTY);
@@ -747,7 +680,7 @@ public final class WorkshopAdvancementTests {
     // ---- the ore line ----
 
     private static BlockPos organ(GameTestHelper h, BlockPos at, Block block, int biomass) {
-        h.setBlock(at.below(), EcologyTests.mature());
+        h.setBlock(at.below(), TestSubstrate.mature());
         h.setBlock(at, block);
         if (biomass > 0) fuel(h, at, biomass);
         return at;

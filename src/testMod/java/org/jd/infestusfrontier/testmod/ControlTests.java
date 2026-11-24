@@ -35,9 +35,9 @@ public final class ControlTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 100)
     public static void thePolypReadsABladderIntoPowerAndTellsItsNeighbours(GameTestHelper h) {
-        h.setBlock(GROUND, EcologyTests.mature());
+        h.setBlock(GROUND, TestSubstrate.mature());
         h.setBlock(TARGET, StorageModule.BIOMASS_BLADDER.get());
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, ControlModule.SENSOR_POLYP_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, ControlModule.SENSOR_POLYP_ITEM.get(), 1);
         h.placeAt(builder, builder.getMainHandItem(), TARGET, Direction.EAST);
         h.assertBlockPresent(ControlModule.SENSOR_POLYP.get(), POLYP);
         h.assertValueEqual(

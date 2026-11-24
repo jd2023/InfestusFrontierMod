@@ -41,16 +41,16 @@ public final class CultivationTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void rootingGelMakesABedThatTakesWheatAndWaterButNoBiomass(GameTestHelper h) {
-        h.setBlock(CENTER, EcologyTests.mature());
-        Player grafter = EcologyTests.holding(h, GameType.SURVIVAL, CultivationModule.ROOTING_GEL.get(), 1);
-        EcologyTests.use(h, grafter, CENTER, Direction.UP);
+        h.setBlock(CENTER, TestSubstrate.mature());
+        Player grafter = TestPlayers.holding(h, GameType.SURVIVAL, CultivationModule.ROOTING_GEL.get(), 1);
+        TestPlayers.use(h, grafter, CENTER, Direction.UP);
         h.assertBlockPresent(CultivationModule.CULTIVATION_TISSUE.get(), CENTER);
-        Player sower = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT_SEEDS, 1);
-        EcologyTests.use(h, sower, CENTER, Direction.UP);
+        Player sower = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT_SEEDS, 1);
+        TestPlayers.use(h, sower, CENTER, Direction.UP);
         h.assertBlockPresent(Blocks.WHEAT, ORGAN);
         h.assertFalse(h.getBlockState(CENTER).isFertile(h.getLevel(), h.absolutePos(CENTER)), "dry at first");
-        Player water = EcologyTests.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
-        EcologyTests.use(h, water, CENTER, Direction.NORTH);
+        Player water = TestPlayers.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
+        TestPlayers.use(h, water, CENTER, Direction.NORTH);
         h.assertTrue(water.getMainHandItem().is(Items.BUCKET), "the bucket emptied into the bed");
         h.assertTrue(h.getBlockState(CENTER).isFertile(h.getLevel(), h.absolutePos(CENTER)), "wet now");
         IFluidHandler tank =
@@ -65,24 +65,24 @@ public final class CultivationTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aPouchGivesOnlyAboveItsReserveAndTheStickMovesIt(GameTestHelper h) {
-        h.setBlock(CENTER, EcologyTests.mature());
+        h.setBlock(CENTER, TestSubstrate.mature());
         h.setBlock(ORGAN, CultivationModule.SEED_POUCH.get());
-        Player sower = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT_SEEDS, 5);
-        for (int i = 0; i < 5; i++) EcologyTests.use(h, sower, ORGAN, Direction.UP);
+        Player sower = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT_SEEDS, 5);
+        for (int i = 0; i < 5; i++) TestPlayers.use(h, sower, ORGAN, Direction.UP);
         h.assertTrue(sower.getMainHandItem().isEmpty(), "five seeds went in by hand");
-        Player stone = EcologyTests.holding(h, GameType.SURVIVAL, Items.STONE, 1);
-        EcologyTests.use(h, stone, ORGAN, Direction.UP);
+        Player stone = TestPlayers.holding(h, GameType.SURVIVAL, Items.STONE, 1);
+        TestPlayers.use(h, stone, ORGAN, Direction.UP);
         h.assertValueEqual(stone.getMainHandItem().getCount(), 1, "stone is not planting stock: the screen opens");
         IItemHandler surplus =
                 h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(ORGAN), Direction.UP);
         h.assertValueEqual(surplus.extractItem(0, 64, true).getCount(), 4, "the reserve starts at one");
-        Player stick = EcologyTests.holding(h, GameType.SURVIVAL, Items.STICK, 1);
-        EcologyTests.use(h, stick, ORGAN, Direction.UP);
-        EcologyTests.use(h, stick, ORGAN, Direction.UP);
+        Player stick = TestPlayers.holding(h, GameType.SURVIVAL, Items.STICK, 1);
+        TestPlayers.use(h, stick, ORGAN, Direction.UP);
+        TestPlayers.use(h, stick, ORGAN, Direction.UP);
         h.assertValueEqual(surplus.extractItem(0, 64, true).getCount(), 2, "two sticks: reserve three");
-        for (int click = 3; click < 65; click++) EcologyTests.use(h, stick, ORGAN, Direction.UP);
+        for (int click = 3; click < 65; click++) TestPlayers.use(h, stick, ORGAN, Direction.UP);
         h.assertValueEqual(surplus.extractItem(0, 64, true).getCount(), 5, "at 65 clicks the reserve is 0 again");
-        EcologyTests.use(h, stick, ORGAN, Direction.UP);
+        TestPlayers.use(h, stick, ORGAN, Direction.UP);
         h.assertValueEqual(surplus.extractItem(0, 64, false).getCount(), 4, "then 1: four taken");
         h.assertValueEqual(surplus.getStackInSlot(0).getCount(), 1, "the reserve stays");
         h.assertTrue(
@@ -98,16 +98,16 @@ public final class CultivationTests {
         for (int dx = -1; dx <= 1; dx++)
             for (int dz = -1; dz <= 1; dz++)
                 h.setBlock(CENTER.offset(dx, 0, dz), CultivationModule.CULTIVATION_TISSUE.get());
-        h.setBlock(CENTER, EcologyTests.mature());
+        h.setBlock(CENTER, TestSubstrate.mature());
         h.setBlock(ORGAN, CultivationModule.PLANTING_PROBOSCIS.get());
         BlockPos pouchGround = CENTER.west();
-        h.setBlock(pouchGround, EcologyTests.mature());
+        h.setBlock(pouchGround, TestSubstrate.mature());
         h.setBlock(pouchGround.above(), CultivationModule.SEED_POUCH.get());
         IItemHandler pouch = h.getLevel()
                 .getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(pouchGround.above()), Direction.UP);
         pouch.insertItem(0, new ItemStack(Items.WHEAT_SEEDS, 6), false);
-        Player fuel = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, fuel, ORGAN, Direction.UP);
+        Player fuel = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, fuel, ORGAN, Direction.UP);
         h.runAfterDelay(300, () -> {
             int wheat = 0;
             for (int dx = -1; dx <= 1; dx++)
@@ -115,7 +115,8 @@ public final class CultivationTests {
                     if (h.getBlockState(ORGAN.offset(dx, 0, dz)).is(Blocks.WHEAT)) wheat++;
             h.assertValueEqual(wheat, 5, "five seeds planted: six in the pouch less its reserve of one");
             h.assertValueEqual(pouch.getStackInSlot(0).getCount(), 1, "the reserve stays in the pouch");
-            h.assertValueEqual(ProcessingTests.handler(h, ORGAN).tank().stored().units(), 975, "25 BU paid");
+            h.assertValueEqual(
+                    TestCapabilities.biomassHandler(h, ORGAN).tank().stored().units(), 975, "25 BU paid");
             h.succeed();
         });
     }
@@ -125,18 +126,18 @@ public final class CultivationTests {
         for (int dx = -1; dx <= 1; dx++)
             for (int dz = -1; dz <= 1; dz++)
                 h.setBlock(CENTER.offset(dx, 0, dz), CultivationModule.CULTIVATION_TISSUE.get());
-        h.setBlock(CENTER, EcologyTests.mature());
+        h.setBlock(CENTER, TestSubstrate.mature());
         h.setBlock(ORGAN, CultivationModule.PLANTING_PROBOSCIS.get());
         h.getLevel()
                 .getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(ORGAN), Direction.UP)
                 .insertItem(0, new ItemStack(Items.WHEAT_SEEDS, 8), false);
-        Player fuel = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, fuel, ORGAN, Direction.UP);
+        Player fuel = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, fuel, ORGAN, Direction.UP);
         // the junction stands beside the planter on the plot's east cell, the Bladder beyond it
         BlockPos junction = ORGAN.east();
         BlockPos tank = junction.east();
-        h.setBlock(junction.below(), EcologyTests.mature());
-        h.setBlock(tank.below(), EcologyTests.mature());
+        h.setBlock(junction.below(), TestSubstrate.mature());
+        h.setBlock(tank.below(), TestSubstrate.mature());
         h.setBlock(tank, StorageModule.BIOMASS_BLADDER.get());
         h.getLevel()
                 .getCapability(Capabilities.FluidHandler.BLOCK, h.absolutePos(tank), Direction.UP)
@@ -161,10 +162,10 @@ public final class CultivationTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 500)
     public static void theCompostGlandMakesBoneMealFromFourSeedsAndWater(GameTestHelper h) {
-        h.setBlock(CENTER, EcologyTests.mature());
+        h.setBlock(CENTER, TestSubstrate.mature());
         h.setBlock(ORGAN, ProcessingModule.COMPOST_GLAND.get());
-        Player water = EcologyTests.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
-        EcologyTests.use(h, water, ORGAN, Direction.UP);
+        Player water = TestPlayers.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
+        TestPlayers.use(h, water, ORGAN, Direction.UP);
         IItemHandler ports =
                 h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(ORGAN), Direction.UP);
         h.assertTrue(
@@ -192,13 +193,13 @@ public final class CultivationTests {
         for (int dx = -1; dx <= 1; dx++)
             for (int dz = -1; dz <= 1; dz++)
                 h.setBlock(CENTER.offset(dx, 0, dz), CultivationModule.CULTIVATION_TISSUE.get());
-        h.setBlock(CENTER, EcologyTests.mature());
+        h.setBlock(CENTER, TestSubstrate.mature());
         h.setBlock(ORGAN, CultivationModule.HARVEST_COROLLA.get());
         h.setBlock(ORGAN.north(), Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
         h.setBlock(ORGAN.south(), Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 3));
         h.setBlock(ORGAN.east(), Blocks.CARROTS.defaultBlockState().setValue(CropBlock.AGE, 7));
-        Player fuel = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, fuel, ORGAN, Direction.UP);
+        Player fuel = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, fuel, ORGAN, Direction.UP);
         h.runAfterDelay(100, () -> {
             h.assertBlockPresent(Blocks.AIR, ORGAN.north());
             h.assertBlockPresent(Blocks.AIR, ORGAN.east());
@@ -221,7 +222,7 @@ public final class CultivationTests {
                     out.getStackInSlot(0).getCount(),
                     "everything comes out");
             h.assertValueEqual(
-                    ProcessingTests.handler(h, ORGAN).tank().stored().units(), 990, "10 BU paid for two crops");
+                    TestCapabilities.biomassHandler(h, ORGAN).tank().stored().units(), 990, "10 BU paid for two crops");
             h.assertItemEntityNotPresent(Items.WHEAT, ORGAN, 3.0);
             h.succeed();
         });
@@ -229,7 +230,7 @@ public final class CultivationTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 100)
     public static void aFullCorollaLeavesTheCropStanding(GameTestHelper h) {
-        h.setBlock(CENTER, EcologyTests.mature());
+        h.setBlock(CENTER, TestSubstrate.mature());
         h.setBlock(CENTER.north(), CultivationModule.CULTIVATION_TISSUE.get());
         h.setBlock(ORGAN, CultivationModule.HARVEST_COROLLA.get());
         h.setBlock(ORGAN.north(), Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
@@ -240,16 +241,17 @@ public final class CultivationTests {
             ((org.jd.infestusfrontier.cultivation.PlotOrganMenu) ((net.minecraft.world.MenuProvider) inner)
                             .createMenu(
                                     1,
-                                    EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0)
+                                    TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0)
                                             .getInventory(),
                                     null))
                     .getSlot(slot)
                     .set(new ItemStack(Items.STONE, 64));
-        Player fuel = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, fuel, ORGAN, Direction.UP);
+        Player fuel = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, fuel, ORGAN, Direction.UP);
         h.runAfterDelay(60, () -> {
             h.assertBlockPresent(Blocks.WHEAT, ORGAN.north());
-            h.assertValueEqual(ProcessingTests.handler(h, ORGAN).tank().stored().units(), 1000, "nothing paid");
+            h.assertValueEqual(
+                    TestCapabilities.biomassHandler(h, ORGAN).tank().stored().units(), 1000, "nothing paid");
             h.succeed();
         });
     }
@@ -264,8 +266,8 @@ public final class CultivationTests {
         h.setBlock(CENTER.east(), LogisticsModule.ITEM_VEIN.get());
         h.setBlock(CENTER.east().east(), mouth(MouthMode.INTAKE));
         h.setBlock(ORGAN.east().east(), Blocks.CHEST);
-        Player fuel = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, fuel, ORGAN, Direction.UP);
+        Player fuel = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, fuel, ORGAN, Direction.UP);
         h.runAfterDelay(80, () -> {
             ChestBlockEntity chest =
                     (ChestBlockEntity) h.getBlockEntity(ORGAN.east().east());

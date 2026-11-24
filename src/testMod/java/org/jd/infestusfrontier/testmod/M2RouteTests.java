@@ -52,11 +52,11 @@ public final class M2RouteTests {
     public static void m2Route(GameTestHelper h) {
         BlockPos[] grounds = {SAC_GROUND, BLADDER_GROUND, BOWL_GROUND};
         for (BlockPos ground : grounds) h.setBlock(ground, EcologyModule.LIVING_SUBSTRATE.get());
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         for (BlockPos ground : grounds) {
             ItemStack culture =
-                    M1RouteTests.craft(h, List.of(rotten(), mushroom(), seeds()), EcologyModule.SPORE_CULTURE.get());
-            ItemStack bud = M1RouteTests.craft(
+                    TestCrafting.craft(h, List.of(rotten(), mushroom(), seeds()), EcologyModule.SPORE_CULTURE.get());
+            ItemStack bud = TestCrafting.craft(
                     h,
                     List.of(culture, rotten(), rotten(), new ItemStack(Items.BONE_MEAL)),
                     OrganModule.ORGAN_BUD_ITEM.get());
@@ -65,7 +65,7 @@ public final class M2RouteTests {
         }
         // The bowl's spore culture is the only material that is itself crafted.
         ItemStack bowlCulture =
-                M1RouteTests.craft(h, List.of(rotten(), mushroom(), seeds()), EcologyModule.SPORE_CULTURE.get());
+                TestCrafting.craft(h, List.of(rotten(), mushroom(), seeds()), EcologyModule.SPORE_CULTURE.get());
         grow(h, SAC, new ItemStack(Items.ROTTEN_FLESH, 2), new ItemStack(Items.BOWL));
         grow(h, BLADDER, new ItemStack(Items.GLASS, 2), new ItemStack(Items.SLIME_BALL));
         grow(h, BOWL, new ItemStack(Items.FLOWER_POT), bowlCulture, seeds());
@@ -74,27 +74,28 @@ public final class M2RouteTests {
         h.assertBlockPresent(ProcessingModule.CULTURE_BOWL.get(), BOWL);
 
         for (Item item : new Item[] {Items.RED_MUSHROOM, Items.WHEAT_SEEDS, Items.WATER_BUCKET}) {
-            Player loader = EcologyTests.holding(h, GameType.SURVIVAL, item, 1);
-            EcologyTests.use(h, loader, BOWL, Direction.UP);
+            Player loader = TestPlayers.holding(h, GameType.SURVIVAL, item, 1);
+            TestPlayers.use(h, loader, BOWL, Direction.UP);
         }
         h.runAfterDelay(1, () -> h.assertTrue(contents(h, BOWL).batch().isPresent(), "the bowl batch runs on its own"));
 
-        Player feeder = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT, 10);
-        ProcessingTests.feedRepeatedly(h, feeder, 10, WHEAT_GAP, () -> {
+        Player feeder = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT, 10);
+        StarterOrgans.feedRepeatedly(h, feeder, 10, WHEAT_GAP, () -> {
             h.assertTrue(feeder.getMainHandItem().isEmpty(), "ten wheat consumed");
-            h.assertValueEqual(ProcessingTests.tank(h).stored(), Biomass.of(1000), "ten wheat fill the sac");
-            Player carrier = EcologyTests.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
-            EcologyTests.use(h, carrier, SAC, Direction.UP);
+            h.assertValueEqual(StarterOrgans.tank(h).stored(), Biomass.of(1000), "ten wheat fill the sac");
+            Player carrier = TestPlayers.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
+            TestPlayers.use(h, carrier, SAC, Direction.UP);
             h.assertTrue(carrier.getMainHandItem().is(StorageModule.BIOMASS_BUCKET.get()), "bucket taken from sac");
-            EcologyTests.use(h, carrier, BLADDER, Direction.UP);
+            TestPlayers.use(h, carrier, BLADDER, Direction.UP);
             h.assertTrue(carrier.getMainHandItem().is(Items.BUCKET), "bucket emptied into the bladder");
         });
         h.runAtTickTime(1210, () -> {
             BatchOrganContents bowlNow = contents(h, BOWL);
             h.assertTrue(bowlNow.output().is(EcologyModule.SPORE_CULTURE.get()), "spore culture in the output");
             h.assertValueEqual(bowlNow.output().getCount(), 1, "one spore culture");
-            h.assertValueEqual(ProcessingTests.handler(h, BLADDER).tank().stored(), Biomass.of(1000), "bladder 1000");
-            h.assertValueEqual(ProcessingTests.tank(h).stored(), Biomass.ZERO, "sac empty");
+            h.assertValueEqual(
+                    TestCapabilities.biomassHandler(h, BLADDER).tank().stored(), Biomass.of(1000), "bladder 1000");
+            h.assertValueEqual(StarterOrgans.tank(h).stored(), Biomass.ZERO, "sac empty");
             h.getLevel().destroyBlock(h.absolutePos(SAC), true);
             h.runAfterDelay(2, () -> {
                 List<ItemEntity> drops = h.getEntities(EntityType.ITEM, SAC, 2.0);
@@ -117,12 +118,12 @@ public final class M2RouteTests {
         BlockPos loomGround = new BlockPos(3, 1, 1);
         BlockPos rack = rackGround.above();
         BlockPos loom = loomGround.above();
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         for (BlockPos ground : List.of(rackGround, loomGround)) {
             h.setBlock(ground, EcologyModule.LIVING_SUBSTRATE.get());
             ItemStack culture =
-                    M1RouteTests.craft(h, List.of(rotten(), mushroom(), seeds()), EcologyModule.SPORE_CULTURE.get());
-            ItemStack bud = M1RouteTests.craft(
+                    TestCrafting.craft(h, List.of(rotten(), mushroom(), seeds()), EcologyModule.SPORE_CULTURE.get());
+            ItemStack bud = TestCrafting.craft(
                     h,
                     List.of(culture, rotten(), rotten(), new ItemStack(Items.BONE_MEAL)),
                     OrganModule.ORGAN_BUD_ITEM.get());
@@ -133,14 +134,14 @@ public final class M2RouteTests {
         h.assertBlockPresent(ProcessingModule.MEMBRANE_RACK.get(), rack);
         h.assertBlockPresent(ProcessingModule.BONE_LOOM.get(), loom);
         for (ItemStack stack : List.of(rotten(), new ItemStack(Items.STRING), new ItemStack(Items.WATER_BUCKET))) {
-            Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             loader.setItemInHand(InteractionHand.MAIN_HAND, stack);
-            EcologyTests.use(h, loader, rack, Direction.UP);
+            TestPlayers.use(h, loader, rack, Direction.UP);
         }
         for (ItemStack stack : List.of(new ItemStack(Items.BONE), new ItemStack(StorageModule.BIOMASS_BUCKET.get()))) {
-            Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             loader.setItemInHand(InteractionHand.MAIN_HAND, stack);
-            EcologyTests.use(h, loader, loom, Direction.UP);
+            TestPlayers.use(h, loader, loom, Direction.UP);
         }
         h.runAtTickTime(450, () -> {
             h.assertTrue(
@@ -174,12 +175,12 @@ public final class M2RouteTests {
         load(h, loom, StorageModule.BIOMASS_BUCKET.get(), 1);
         h.runAtTickTime(1750, () -> {
             // A taker's hand holds what it takes, so each organ gets its own taker.
-            Player sheetTaker = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player sheetTaker = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             sheetTaker.setShiftKeyDown(true);
-            EcologyTests.use(h, sheetTaker, rack, Direction.UP);
-            Player plateTaker = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            TestPlayers.use(h, sheetTaker, rack, Direction.UP);
+            Player plateTaker = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             plateTaker.setShiftKeyDown(true);
-            EcologyTests.use(h, plateTaker, loom, Direction.UP);
+            TestPlayers.use(h, plateTaker, loom, Direction.UP);
             h.assertValueEqual(
                     sheetTaker.getInventory().countItem(ProcessingModule.MEMBRANE_SHEET.get()), 4, "four sheets");
             h.assertValueEqual(plateTaker.getInventory().countItem(ProcessingModule.BONE_PLATE.get()), 2, "two plates");
@@ -198,12 +199,12 @@ public final class M2RouteTests {
             load(h, furnaceBud, Items.RAW_IRON, 1);
             load(h, furnaceBud, StorageModule.BIOMASS_BUCKET.get(), 1);
             ItemStack culture =
-                    M1RouteTests.craft(h, List.of(rotten(), mushroom(), seeds()), EcologyModule.SPORE_CULTURE.get());
+                    TestCrafting.craft(h, List.of(rotten(), mushroom(), seeds()), EcologyModule.SPORE_CULTURE.get());
             ItemStack thorax = dormantThorax(h);
-            Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             for (ItemStack stack : List.of(thorax, culture)) {
                 loader.setItemInHand(InteractionHand.MAIN_HAND, stack);
-                EcologyTests.use(h, loader, cradleBud, Direction.UP);
+                TestPlayers.use(h, loader, cradleBud, Direction.UP);
             }
             load(h, cradleBud, StorageModule.BIOMASS_BUCKET.get(), 1);
             load(h, bladder, StorageModule.BIOMASS_BUCKET.get(), 1);
@@ -213,9 +214,9 @@ public final class M2RouteTests {
                     contents(h, furnaceBud).output().is(Items.IRON_INGOT), "the grown furnace smelted an iron ingot");
             ItemStack woken = contents(h, cradleBud).output();
             h.assertTrue(woken.is(EquipmentModule.AWAKENED_THORAX.get()), "the grown cradle woke the thorax");
-            Player taker = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player taker = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             taker.setShiftKeyDown(true);
-            EcologyTests.use(h, taker, cradleBud, Direction.UP);
+            TestPlayers.use(h, taker, cradleBud, Direction.UP);
             h.assertValueEqual(
                     taker.getInventory().countItem(EquipmentModule.AWAKENED_THORAX.get()), 1, "the piece is taken");
             ItemStack piece = taker.getInventory().items.stream()
@@ -225,7 +226,7 @@ public final class M2RouteTests {
             var wokenReserve = Reserves.of(piece).orElseThrow();
             h.assertValueEqual(wokenReserve.stored(), Biomass.ZERO, "the cradle's piece wakes empty");
             h.assertValueEqual(wokenReserve.capacity(), EquipmentModule.RESERVE_CAPACITY, "with a 40 BU reserve");
-            Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             BiomassBladderMenu menu = (BiomassBladderMenu)
                     ((MenuProvider) h.getBlockEntity(bladder)).createMenu(1, player.getInventory(), player);
             menu.slots.get(0).set(piece);
@@ -243,12 +244,12 @@ public final class M2RouteTests {
         BlockPos ground = new BlockPos(x, 1, 1);
         h.setBlock(ground, EcologyModule.LIVING_SUBSTRATE.get());
         ItemStack culture =
-                M1RouteTests.craft(h, List.of(rotten(), mushroom(), seeds()), EcologyModule.SPORE_CULTURE.get());
-        ItemStack bud = M1RouteTests.craft(
+                TestCrafting.craft(h, List.of(rotten(), mushroom(), seeds()), EcologyModule.SPORE_CULTURE.get());
+        ItemStack bud = TestCrafting.craft(
                 h,
                 List.of(culture, rotten(), rotten(), new ItemStack(Items.BONE_MEAL)),
                 OrganModule.ORGAN_BUD_ITEM.get());
-        place(h, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0), bud, ground);
+        place(h, TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0), bud, ground);
         h.assertBlockPresent(OrganModule.ORGAN_BUD.get(), ground.above());
         return ground.above();
     }
@@ -287,9 +288,9 @@ public final class M2RouteTests {
     /** Hands every material to the bud at {@code bud}, one right click each; the last one grows the organ. */
     private static void grow(GameTestHelper h, BlockPos bud, ItemStack... materials) {
         for (ItemStack material : materials) {
-            Player supplier = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player supplier = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             supplier.setItemInHand(InteractionHand.MAIN_HAND, material);
-            EcologyTests.use(h, supplier, bud, Direction.UP);
+            TestPlayers.use(h, supplier, bud, Direction.UP);
             h.assertTrue(supplier.getMainHandItem().isEmpty(), "the bud took " + material);
         }
     }

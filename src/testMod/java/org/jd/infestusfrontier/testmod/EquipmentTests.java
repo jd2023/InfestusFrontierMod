@@ -93,9 +93,9 @@ public final class EquipmentTests {
         h.setBlock(ORGAN, ProcessingModule.AWAKENING_CRADLE.get());
         ItemStack worn = new ItemStack(EquipmentModule.DORMANT_THORAX.get());
         worn.setDamageValue(24); // half worn
-        Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         loader.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, worn);
-        EcologyTests.use(h, loader, ORGAN, Direction.UP);
+        TestPlayers.use(h, loader, ORGAN, Direction.UP);
         load(h, ORGAN, EcologyModule.SPORE_CULTURE.get(), 1);
         load(h, ORGAN, StorageModule.BIOMASS_BUCKET.get(), 1);
         h.runAfterDelay(1, () -> {
@@ -122,26 +122,26 @@ public final class EquipmentTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void anAwakenedPieceInHandOpensTheScreenInsteadOfFilling(GameTestHelper h) {
-        StorageTests.placeBladder(h);
-        Player carrier = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, carrier, ORGAN, Direction.UP);
-        Player wearer = EcologyTests.holding(h, GameType.SURVIVAL, EquipmentModule.AWAKENED_THORAX.get(), 1);
+        StarterOrgans.placeBladder(h);
+        Player carrier = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, carrier, ORGAN, Direction.UP);
+        Player wearer = TestPlayers.holding(h, GameType.SURVIVAL, EquipmentModule.AWAKENED_THORAX.get(), 1);
         h.assertValueEqual(
-                EcologyTests.useHeld(h, wearer, ORGAN, Direction.UP),
+                TestPlayers.useHeld(h, wearer, ORGAN, Direction.UP),
                 ItemInteractionResult.CONSUME,
                 "the Bladder answers the piece itself");
         h.assertValueEqual(
                 Reserves.of(wearer.getMainHandItem()).orElseThrow().stored(), Biomass.ZERO, "the piece stays empty");
-        h.assertValueEqual(StorageTests.tank(h).stored(), Biomass.of(1000), "the Bladder keeps its biomass");
+        h.assertValueEqual(StarterOrgans.tank(h).stored(), Biomass.of(1000), "the Bladder keeps its biomass");
         h.succeed();
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void theBladderFillsAnAwakenedPiece(GameTestHelper h) {
-        StorageTests.placeBladder(h);
-        Player carrier = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, carrier, ORGAN, Direction.UP);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        StarterOrgans.placeBladder(h);
+        Player carrier = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, carrier, ORGAN, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         MenuProvider provider = (MenuProvider) h.getBlockEntity(ORGAN);
         BiomassBladderMenu menu = (BiomassBladderMenu) provider.createMenu(1, player.getInventory(), player);
         h.assertFalse(
@@ -152,9 +152,9 @@ public final class EquipmentTests {
         h.assertTrue(menu.clickMenuButton(player, BiomassBladderMenu.FILL_BUTTON), "fill handled");
         h.assertValueEqual(
                 Reserves.of(menu.slots.get(0).getItem()).orElseThrow().stored(), Biomass.of(40), "40 BU in the piece");
-        h.assertValueEqual(StorageTests.tank(h).stored(), Biomass.of(960), "40 BU out of the Bladder");
+        h.assertValueEqual(StarterOrgans.tank(h).stored(), Biomass.of(960), "40 BU out of the Bladder");
         menu.clickMenuButton(player, BiomassBladderMenu.FILL_BUTTON);
-        h.assertValueEqual(StorageTests.tank(h).stored(), Biomass.of(960), "a full piece takes no more");
+        h.assertValueEqual(StarterOrgans.tank(h).stored(), Biomass.of(960), "a full piece takes no more");
         h.succeed();
     }
 }

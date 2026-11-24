@@ -79,8 +79,8 @@ public final class FreightRestartTests {
         }
         ServerLevel overworld = h.getLevel();
         ServerLevel nether = overworld.getServer().getLevel(Level.NETHER);
-        NestRig home = VigilRestartTests.build(overworld, HOME);
-        NestRig outpost = VigilRestartTests.build(nether, OUTPOST);
+        NestRig home = NestRig.build(overworld, HOME);
+        NestRig outpost = NestRig.build(nether, OUTPOST);
         h.assertTrue(home.enabled() && outpost.enabled(), "both ends are paid for");
         room(overworld, GULLET);
         room(nether, WELLSPRING);

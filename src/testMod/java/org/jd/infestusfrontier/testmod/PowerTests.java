@@ -412,7 +412,7 @@ public final class PowerTests {
                 for (var cell : step.cleared()) rig.set(GalleryRig.plan(face, cell), "minecraft:diamond_ore");
         place(rig.level, rig.at(GalleryRig.Cutter.WEST_RIGHT.jaw).west(), PowerModule.DRIVER.get());
         place(rig.level, rig.at(GalleryRig.Cutter.NORTH_RIGHT.jaw).north(), PowerModule.DRIVER.get());
-        var player = StarterAdvancementTests.player(h);
+        var player = TestAdvancements.player(h);
         h.startSequence()
                 .thenWaitUntil(() -> {
                     h.assertTrue(

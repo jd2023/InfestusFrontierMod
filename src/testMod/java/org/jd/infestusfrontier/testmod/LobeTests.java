@@ -44,7 +44,7 @@ public final class LobeTests {
         // chest > Mouth (output) > vein > Mouth (intake) under the Feeding Lobe | Loom | Yield Lobe on a Mouth (output)
         // > vein > Mouth (intake) under the plate chest; the two networks do not touch
         BlockPos loom = cell(4).above();
-        h.setBlock(cell(4), EcologyTests.mature());
+        h.setBlock(cell(4), TestSubstrate.mature());
         mouth(h, cell(1), MouthMode.OUTPUT);
         h.setBlock(cell(2), LogisticsModule.ITEM_VEIN.get());
         mouth(h, cell(3), MouthMode.INTAKE);
@@ -71,7 +71,7 @@ public final class LobeTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aFeedingLobeOnlyFeedsAndAYieldLobeOnlyYields(GameTestHelper h) {
         BlockPos loom = new BlockPos(2, Y + 1, 2);
-        h.setBlock(loom.below(), EcologyTests.mature());
+        h.setBlock(loom.below(), TestSubstrate.mature());
         h.setBlock(loom, ProcessingModule.BONE_LOOM.get());
         lobe(h, loom.west(), true, Direction.EAST);
         lobe(h, loom.east(), false, Direction.WEST);
@@ -88,7 +88,7 @@ public final class LobeTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void anOrganServesOneLobeOfAKindAndOneMoreForEachStage(GameTestHelper h) {
         BlockPos furnace = new BlockPos(2, Y + 1, 2);
-        h.setBlock(furnace.below(), EcologyTests.mature());
+        h.setBlock(furnace.below(), TestSubstrate.mature());
         h.setBlock(furnace, ProcessingModule.BIO_FURNACE.get());
         lobe(h, furnace.north(), true, Direction.SOUTH);
         lobe(h, furnace.east(), true, Direction.WEST);
@@ -107,7 +107,7 @@ public final class LobeTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aLobeFacingNoOrganServesNothing(GameTestHelper h) {
         BlockPos at = new BlockPos(2, Y + 1, 2);
-        h.setBlock(at.below(), EcologyTests.mature());
+        h.setBlock(at.below(), TestSubstrate.mature());
         h.setBlock(at.east(), Blocks.CHEST);
         lobe(h, at, true, Direction.EAST);
         h.assertFalse(serves(h, at), "a chest is not an organ a lobe joins");
@@ -141,7 +141,7 @@ public final class LobeTests {
     public static void aPipesCachedHandlerFollowsTheOrganItServes(GameTestHelper h) {
         // a second Feeding Lobe on a young furnace is idle; a pipe holds its handler through NeoForge's cache
         BlockPos furnace = new BlockPos(2, Y + 1, 2);
-        h.setBlock(furnace.below(), EcologyTests.mature());
+        h.setBlock(furnace.below(), TestSubstrate.mature());
         h.setBlock(furnace, ProcessingModule.BIO_FURNACE.get());
         lobe(h, furnace.north(), true, Direction.SOUTH);
         lobe(h, furnace.east(), true, Direction.WEST);
@@ -166,8 +166,8 @@ public final class LobeTests {
     public static void aYieldLobeNeverServesAPlanterAndAFeedingLobeNeverServesAHarvester(GameTestHelper h) {
         BlockPos planter = new BlockPos(2, Y + 1, 2);
         BlockPos harvester = new BlockPos(5, Y + 1, 2);
-        h.setBlock(planter.below(), EcologyTests.mature());
-        h.setBlock(harvester.below(), EcologyTests.mature());
+        h.setBlock(planter.below(), TestSubstrate.mature());
+        h.setBlock(harvester.below(), TestSubstrate.mature());
         h.setBlock(planter, CultivationModule.PLANTING_PROBOSCIS.get());
         h.setBlock(harvester, CultivationModule.HARVEST_COROLLA.get());
         h.getLevel()
@@ -196,7 +196,7 @@ public final class LobeTests {
                 .get()
                 .defaultBlockState()
                 .setValue(HorizontalDirectionalBlock.FACING, toOrgan);
-        if (!h.getBlockState(at.below()).is(Organs.FOUNDATIONS)) h.setBlock(at.below(), EcologyTests.mature());
+        if (!h.getBlockState(at.below()).is(Organs.FOUNDATIONS)) h.setBlock(at.below(), TestSubstrate.mature());
         h.setBlock(at, state);
     }
 

@@ -1,11 +1,11 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.loose;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.open;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.palm;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.put;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.stack;
+import static org.jd.infestusfrontier.testmod.PalmGrid.loose;
+import static org.jd.infestusfrontier.testmod.PalmGrid.open;
+import static org.jd.infestusfrontier.testmod.PalmGrid.palm;
+import static org.jd.infestusfrontier.testmod.PalmGrid.put;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.reload;
+import static org.jd.infestusfrontier.testmod.TestStacks.stack;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
@@ -66,7 +66,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
 public final class PalmRoteTests {
-    private static final BlockPos AT = ShapingPalmTests.AT;
+    private static final BlockPos AT = PalmGrid.AT;
     private static final BlockPos CHEST = new BlockPos(5, 2, 2);
     private static final String REFUSAL = "infestusfrontier.refusal.processing.";
     private static final String STATUS = "infestusfrontier.status.palm.";
@@ -88,7 +88,7 @@ public final class PalmRoteTests {
 
     /** A Palm at {@code at} on substrate with Reach and Rote, given by a Fiber and a Gel used on it. */
     private static BlockPos rotePalm(GameTestHelper h, BlockPos at) {
-        h.setBlock(at.below(), EcologyTests.mature());
+        h.setBlock(at.below(), TestSubstrate.mature());
         h.setBlock(at, ProcessingModule.SHAPING_PALM.get());
         MenuPlayer player = new MenuPlayer(h.getLevel(), "palm_rote_" + at.toShortString());
         use(h, player, stack(LogisticsModule.CONTRACTILE_FIBER.get(), 1), at);
@@ -191,7 +191,7 @@ public final class PalmRoteTests {
     }
 
     private static int inGrid(GameTestHelper h, BlockPos at, Item item) {
-        return count(ShapingPalmTests.grid(h, at).grid(), item);
+        return count(PalmGrid.grid(h, at).grid(), item);
     }
 
     private static int inTray(GameTestHelper h, BlockPos at, Item item) {
@@ -496,8 +496,8 @@ public final class PalmRoteTests {
         h.assertTrue(feeding.extractItem(0, 64, false).isEmpty(), "a Feeding Lobe takes nothing out");
         h.assertValueEqual(inGrid(h, at, Items.OAK_PLANKS), 8, "the grid holds the 2 it had and the 6 accepted");
         h.assertTrue(
-                Math.abs(ShapingPalmTests.cell(h, at, 0).getCount()
-                                - ShapingPalmTests.cell(h, at, 3).getCount())
+                Math.abs(PalmGrid.cell(h, at, 0).getCount()
+                                - PalmGrid.cell(h, at, 3).getCount())
                         <= 1,
                 "shared between the two cells that want planks, not piled in the first");
         h.assertFalse(yield.insertItem(0, stack(Items.OAK_PLANKS, 4), false).isEmpty(), "a Yield Lobe puts nothing in");
@@ -546,7 +546,7 @@ public final class PalmRoteTests {
     }
 
     private static void lobe(GameTestHelper h, BlockPos at, boolean feeds, Direction toOrgan) {
-        h.setBlock(at.below(), EcologyTests.mature());
+        h.setBlock(at.below(), TestSubstrate.mature());
         h.setBlock(
                 at,
                 (feeds ? LogisticsModule.FEEDING_LOBE : LogisticsModule.YIELD_LOBE)
@@ -637,8 +637,8 @@ public final class PalmRoteTests {
         BlockPos at = rotePalm(h);
         BlockPos junction = at.west();
         BlockPos reservoir = junction.west();
-        h.setBlock(junction.below(), EcologyTests.mature());
-        h.setBlock(reservoir.below(), EcologyTests.mature());
+        h.setBlock(junction.below(), TestSubstrate.mature());
+        h.setBlock(reservoir.below(), TestSubstrate.mature());
         h.setBlock(reservoir, StorageModule.RESERVOIR_CELL.get());
         h.setBlock(
                 junction,
@@ -737,7 +737,7 @@ public final class PalmRoteTests {
             h.assertValueEqual(
                     kept[0].get(ProcessingModule.PALM_CONTENTS.get()).cell(0).getCount(), 2, "and the grid");
             drops.get(0).discard();
-            h.setBlock(at.below(), EcologyTests.mature());
+            h.setBlock(at.below(), TestSubstrate.mature());
             MenuPlayer player = new MenuPlayer(h.getLevel(), "palm_replace");
             use(h, player, kept[0].copy(), at.below());
             h.assertTrue(rote(h, at) != null, "placed again, the Palm has Rote");
@@ -898,7 +898,7 @@ public final class PalmRoteTests {
                     h.assertTrue(rote(h, at).cycle().isPresent(), "without a foundation the cycle is kept");
                     h.assertFalse(working(h, at), "but it is paused, so the Palm shows idle");
                     h.assertValueEqual(clip(h, at), "idle", "and plays its idle clip");
-                    h.setBlock(at.below(), EcologyTests.mature());
+                    h.setBlock(at.below(), TestSubstrate.mature());
                 })
                 .thenExecuteAfter(5, () -> {
                     h.assertTrue(working(h, at), "on its foundation again the cycle runs on and shows");
@@ -921,7 +921,7 @@ public final class PalmRoteTests {
             timeoutTicks = 200)
     public static void aFinishedCycleWaitingForRoomInTheTrayShowsIdle(GameTestHelper h) {
         BlockPos at = AT;
-        h.setBlock(at.below(), EcologyTests.mature());
+        h.setBlock(at.below(), TestSubstrate.mature());
         // shown working, as a cycle that was running when the tray filled would have left it
         h.setBlock(
                 at,

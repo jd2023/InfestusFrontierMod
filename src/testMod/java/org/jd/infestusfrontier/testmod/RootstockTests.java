@@ -1,8 +1,10 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.Rootstocks.menu;
+import static org.jd.infestusfrontier.testmod.Rootstocks.open;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.id;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.player;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.tick;
 
 import com.klikli_dev.modonomicon.book.page.BookCraftingRecipePage;
@@ -240,7 +242,7 @@ public final class RootstockTests {
         }
 
         TunnelRootMenu menu(Player player) {
-            return RootstockTests.menu(h, site.level(), site.at(HEAD), player);
+            return Rootstocks.menu(h, site.level(), site.at(HEAD), player);
         }
 
         Optional<String> status(Player player) {
@@ -315,23 +317,6 @@ public final class RootstockTests {
         Path path = walker.getNavigation().createPath(to, 0);
         walker.discard();
         return path;
-    }
-
-    /** The screen of the Rootstock at {@code head}; a missing Rootstock fails the test. */
-    static TunnelRootMenu menu(GameTestHelper h, ServerLevel level, BlockPos head, Player player) {
-        h.assertTrue(level.getBlockEntity(head) instanceof MenuProvider, "a Rootstock at " + head);
-        return (TunnelRootMenu)
-                ((MenuProvider) level.getBlockEntity(head)).createMenu(0, player.getInventory(), player);
-    }
-
-    /**
-     * True for a passage block a player moves through: air, or what a grower grows in a passage with no collision, its
-     * ribs, scars and lights. Fluid does not count as open here.
-     */
-    static boolean open(ServerLevel level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        return state.getFluidState().isEmpty()
-                && state.getCollisionShape(level, pos).isEmpty();
     }
 
     private static String key(Refusal stop) {
@@ -438,7 +423,7 @@ public final class RootstockTests {
         marker.putInt("built", prebuilt);
         site.entity(MARKER).loadWithComponents(marker, site.level().registryAccess());
         int stone = minehead.count(Blocks.STONE, prebuilt + 1);
-        Player player = EcologyTests.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(
                         minehead.status(player), Optional.of(key(Rootstocking.FINISHED)), "it reaches the landing"))
@@ -489,7 +474,7 @@ public final class RootstockTests {
         BlockPos root = minehead.plan(first.root());
         ServerPlayer player = player(h);
         minehead.steward(player);
-        Player hand = EcologyTests.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
+        Player hand = TestPlayers.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
         ItemStack[] away = new ItemStack[2];
         h.startSequence()
                 .thenWaitUntil(() ->
@@ -580,7 +565,7 @@ public final class RootstockTests {
         bed.put("slots", slots);
         site.entity(BED).loadWithComponents(bed, site.level().registryAccess());
         int load = Fracturing.BED_SLOTS * 64;
-        Player player = EcologyTests.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(
                         minehead.status(player), Optional.of(key(Collecting.STORAGE_FULL)), "storage is full"))
@@ -620,7 +605,7 @@ public final class RootstockTests {
         site.level().setBlockAndUpdate(beside, Blocks.WATER.defaultBlockState());
         site.level().setBlockAndUpdate(root.below(), Blocks.AIR.defaultBlockState());
         site.level().setBlockAndUpdate(root.below(2), Blocks.AIR.defaultBlockState());
-        Player player = EcologyTests.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
         h.startSequence()
                 .thenWaitUntil(
                         () -> h.assertValueEqual(minehead.built(), 2, "two steps built, the second over the gap"))
@@ -731,7 +716,7 @@ public final class RootstockTests {
         due.putInt("ticks", Fracturing.CUT_TICKS);
         jaw.loadWithComponents(due, level.registryAccess());
         BlockPos cut = head.north(2).above(2); // the first step's top: the marker's level plus three
-        Player player = EcologyTests.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
         TunnelRootMenu menu = (TunnelRootMenu) ((MenuProvider) rootstock).createMenu(0, player.getInventory(), player);
         ground.test(
                 h,
@@ -787,7 +772,7 @@ public final class RootstockTests {
         int steps = minehead.plan().steps().size();
         ServerPlayer steward = player(h);
         minehead.steward(steward);
-        Player hand = EcologyTests.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
+        Player hand = TestPlayers.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
         hand.setYRot(180); // facing north, as the minehead does
         List<BlockPos> kept = List.of(HEAD, JAW, GROWER, MARKER, BED, CILIA);
         List<BlockEntity> before = new ArrayList<>();
@@ -938,7 +923,7 @@ public final class RootstockTests {
                 shown,
                 List.of(id("fracture_jaw"), id("collection_cilia"), id("surveyed_tissue"), id("structure_grower")),
                 "the guide renders the organs' recipes from recipe data");
-        var lang = StarterAdvancementTests.lang();
+        var lang = TestAdvancements.lang();
         for (String page : List.of("use", "assembly_text", "supply_text", "work_text", "stops_text", "recover_text"))
             h.assertTrue(
                     lang.has("entry.infestusfrontier.circulation.descending_rootstock." + page),
@@ -977,7 +962,7 @@ public final class RootstockTests {
         factory.force(h);
         mine.force(h);
         ServerLevel level = h.getLevel();
-        Player player = EcologyTests.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
         int[] stone = new int[1];
         int[] ore = new int[1];
         h.startSequence()

@@ -1,7 +1,7 @@
 {
   "commands": [
     "forceload add 220 22 228 29",
-    "execute in minecraft:the_nether run forceload add 16 0 47 31",
+    "execute in minecraft:the_nether run forceload add 0 -16 63 47",
     "execute in minecraft:the_nether run function infestusfrontier_tests:nether_power_demo",
     "execute in minecraft:the_nether run fill 21 79 6 26 79 8 infestusfrontier:living_substrate[stage=mature]",
     "execute in minecraft:the_nether run setblock 21 80 7 infestusfrontier:digestive_sac",

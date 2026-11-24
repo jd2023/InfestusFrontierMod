@@ -846,13 +846,12 @@ public final class IronBarsFactoryTests {
                 ItemStack.matches(shown.pattern().get().result(), new ItemStack(Items.IRON_BARS, BARS)), "16 bars");
         // a fresh Palm given Reach and Rote the way a player gives them, six ingots in the top two rows, then Select
         BlockPos fresh = line.palm.east(4);
-        line.level.setBlockAndUpdate(fresh.below(), EcologyTests.mature());
+        line.level.setBlockAndUpdate(fresh.below(), TestSubstrate.mature());
         line.level.setBlockAndUpdate(fresh, ProcessingModule.SHAPING_PALM.get().defaultBlockState());
         MenuPlayer hand = new MenuPlayer(h.getLevel(), "iron_bars_select");
         giveReachAndRote(h, hand, fresh);
         MenuPlayer player = line.open(fresh, "iron_bars_select_open");
-        for (int cell = 0; cell < INGOTS_A_CRAFT; cell++)
-            ShapingPalmTests.put(player, cell, new ItemStack(Items.IRON_INGOT));
+        for (int cell = 0; cell < INGOTS_A_CRAFT; cell++) PalmGrid.put(player, cell, new ItemStack(Items.IRON_INGOT));
         player.containerMenu.clickMenuButton(player, ShapingPalmMenu.SELECT);
         player.closeContainer();
         PalmRote selected = line.rote(fresh);

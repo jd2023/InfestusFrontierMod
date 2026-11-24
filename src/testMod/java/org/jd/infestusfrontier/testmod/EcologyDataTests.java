@@ -141,6 +141,6 @@ public final class EcologyDataTests {
     }
 
     private static BlockState mature() {
-        return EcologyTests.mature();
+        return TestSubstrate.mature();
     }
 }

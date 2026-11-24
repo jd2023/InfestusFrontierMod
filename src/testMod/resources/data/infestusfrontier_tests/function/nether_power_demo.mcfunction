@@ -1,5 +1,9 @@
 # Shared working Nether workshop for demo.sh, capture and the engine regression.
-fill 16 78 0 47 89 31 polished_blackstone_bricks
+# The client culls by 16-block section and always looks into the six sections around the camera's, so the shell fills
+# its floor and roof sections and reaches one block into the chunks around it (load chunks 0..3 x -1..2 first). A
+# thinner shell lets every view render the natural Nether outside, whose lava falls keep its sections recompiling.
+fill 16 64 0 47 79 31 polished_blackstone_bricks
+fill 15 80 -1 48 96 32 polished_blackstone_bricks
 fill 17 80 1 46 88 30 air
 fill 18 79 10 44 79 27 infestusfrontier:living_substrate[stage=mature]
 setblock 20 88 5 shroomlight

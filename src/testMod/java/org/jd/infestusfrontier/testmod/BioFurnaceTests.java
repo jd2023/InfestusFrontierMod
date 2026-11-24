@@ -102,12 +102,12 @@ public final class BioFurnaceTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void onlySmeltableItemsGoIn(GameTestHelper h) {
         placeFurnace(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.STICK, 1);
-        EcologyTests.use(h, player, FURNACE, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.STICK, 1);
+        TestPlayers.use(h, player, FURNACE, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "a stick stays in the hand");
         h.assertTrue(contents(h, FURNACE).ingredients().get(0).isEmpty(), "and out of the furnace");
-        Player water = EcologyTests.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
-        EcologyTests.use(h, water, FURNACE, Direction.UP);
+        Player water = TestPlayers.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
+        TestPlayers.use(h, water, FURNACE, Direction.UP);
         h.assertTrue(water.getMainHandItem().is(Items.WATER_BUCKET), "water stays in the bucket");
         h.assertValueEqual(
                 BiomassFluids.refusal(
@@ -133,7 +133,7 @@ public final class BioFurnaceTests {
         fresh.loadWithComponents(live.saveWithoutMetadata(registries), registries);
         BatchOrganContents saved = fresh.collectComponents().get(ProcessingModule.BATCH_CONTENTS.get());
         h.assertValueEqual(saved.experience(), 7.0f, "the experience survives a save");
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         player.setPos(Vec3.atBottomCenterOf(h.absolutePos(FURNACE.above())));
         BatchOrganMenu menu = menu(h, FURNACE, player);
         menu.clicked(menu.outputSlot(), 0, ClickType.QUICK_MOVE, player);
@@ -159,8 +159,8 @@ public final class BioFurnaceTests {
         h.assertTrue(
                 h.getBlockEntity(FURNACE).collectComponents().get(OrganModule.UNREADABLE_SAVE.get()) != null,
                 "1001 points cannot be a furnace's contents");
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.RAW_IRON, 1);
-        EcologyTests.use(h, player, FURNACE, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.RAW_IRON, 1);
+        TestPlayers.use(h, player, FURNACE, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "an unreadable furnace takes nothing");
         h.succeed();
     }
@@ -175,10 +175,10 @@ public final class BioFurnaceTests {
         h.setBlock(furnace2, ProcessingModule.BIO_FURNACE.get());
         load(h, FURNACE, Items.ROTTEN_FLESH, 1);
         load(h, FURNACE, StorageModule.BIOMASS_BUCKET.get(), 1);
-        Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.STRING, 1);
-        EcologyTests.use(h, loader, furnace2, Direction.UP);
-        Player bucket = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, bucket, furnace2, Direction.UP);
+        Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.STRING, 1);
+        TestPlayers.use(h, loader, furnace2, Direction.UP);
+        Player bucket = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, bucket, furnace2, Direction.UP);
         var registries = h.getLevel().registryAccess();
         h.runAfterDelay(2, () -> {
             for (BlockPos pos : List.of(FURNACE, furnace2)) {

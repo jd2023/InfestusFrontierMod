@@ -1,15 +1,15 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.PalmGrid.cell;
+import static org.jd.infestusfrontier.testmod.PalmGrid.open;
+import static org.jd.infestusfrontier.testmod.PalmGrid.put;
+import static org.jd.infestusfrontier.testmod.PalmGrid.result;
 import static org.jd.infestusfrontier.testmod.PalmNet.PALM;
 import static org.jd.infestusfrontier.testmod.PalmNet.SETTLE;
 import static org.jd.infestusfrontier.testmod.PalmNet.count;
 import static org.jd.infestusfrontier.testmod.PalmNet.mouth;
 import static org.jd.infestusfrontier.testmod.PalmNet.veins;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.cell;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.open;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.put;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.result;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.stack;
+import static org.jd.infestusfrontier.testmod.TestStacks.stack;
 
 import java.util.ArrayList;
 import java.util.List;

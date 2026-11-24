@@ -40,14 +40,14 @@ public final class TreadReceptorTests {
     public static void theGraftGrowsAReceptorOnlyInAnExposedMatureCell(GameTestHelper h) {
         BlockPos open = new BlockPos(2, Y, 2);
         BlockPos covered = new BlockPos(5, Y, 2);
-        h.setBlock(open, EcologyTests.mature());
-        h.setBlock(covered, EcologyTests.mature());
+        h.setBlock(open, TestSubstrate.mature());
+        h.setBlock(covered, TestSubstrate.mature());
         h.setBlock(covered.above(), Blocks.STONE);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, ControlModule.TREAD_RECEPTOR_ITEM.get(), 2);
-        EcologyTests.use(h, player, covered, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, ControlModule.TREAD_RECEPTOR_ITEM.get(), 2);
+        TestPlayers.use(h, player, covered, Direction.UP);
         h.assertBlockPresent(EcologyModule.LIVING_SUBSTRATE.get(), covered);
         h.assertValueEqual(player.getMainHandItem().getCount(), 2, "a covered cell takes no graft");
-        EcologyTests.use(h, player, open, Direction.UP);
+        TestPlayers.use(h, player, open, Direction.UP);
         h.assertBlockPresent(ControlModule.TREAD_RECEPTOR.get(), open);
         h.assertFalse(h.getBlockState(open).getValue(TreadReceptorBlock.POWERED), "it grows unpressed");
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "one graft a receptor");
@@ -92,7 +92,7 @@ public final class TreadReceptorTests {
         BlockPos receptor = penned(h, new BlockPos(3, Y, 3));
         BlockPos floor = receptor.south();
         BlockPos lower = floor.above();
-        h.setBlock(floor, EcologyTests.mature());
+        h.setBlock(floor, TestSubstrate.mature());
         BlockState door = EcologyModule.CLENCHED_DOOR
                 .get()
                 .defaultBlockState()

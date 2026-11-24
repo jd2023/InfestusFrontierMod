@@ -1,6 +1,19 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.PalmGrid.CELL;
+import static org.jd.infestusfrontier.testmod.PalmGrid.RESULT;
+import static org.jd.infestusfrontier.testmod.PalmGrid.cell;
+import static org.jd.infestusfrontier.testmod.PalmGrid.fillInventory;
+import static org.jd.infestusfrontier.testmod.PalmGrid.grid;
+import static org.jd.infestusfrontier.testmod.PalmGrid.held;
+import static org.jd.infestusfrontier.testmod.PalmGrid.loose;
+import static org.jd.infestusfrontier.testmod.PalmGrid.open;
+import static org.jd.infestusfrontier.testmod.PalmGrid.palm;
+import static org.jd.infestusfrontier.testmod.PalmGrid.put;
+import static org.jd.infestusfrontier.testmod.PalmGrid.result;
+import static org.jd.infestusfrontier.testmod.PalmGrid.total;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.reload;
+import static org.jd.infestusfrontier.testmod.TestStacks.stack;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -14,12 +27,10 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -39,7 +50,6 @@ import org.jd.infestusfrontier.mineral.MineralModule;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.processing.ProcessingModule;
-import org.jd.infestusfrontier.processing.ShapingPalmMenu;
 import org.jd.infestusfrontier.processing.api.PalmContents;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
@@ -55,87 +65,18 @@ import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
 @PrefixGameTestTemplate(false)
 public final class ShapingPalmTests {
     private static final int Y = 1;
-    static final int RESULT = ShapingPalmMenu.RESULT;
-    static final int CELL = ShapingPalmMenu.FIRST_CELL;
-    static final BlockPos AT = new BlockPos(2, Y + 1, 2);
 
     private ShapingPalmTests() {}
 
     // ---- helpers ----
 
-    static BlockPos palm(GameTestHelper h) {
-        h.setBlock(AT.below(), EcologyTests.mature());
-        h.setBlock(AT, ProcessingModule.SHAPING_PALM.get());
-        return AT;
-    }
-
-    static MenuPlayer open(GameTestHelper h, BlockPos at, String name) {
-        MenuPlayer player = new MenuPlayer(h.getLevel(), name);
-        BlockPos absolute = h.absolutePos(at);
-        player.moveTo(absolute.getX() + 0.5, absolute.getY(), absolute.getZ() - 1.5);
-        player.openMenu((MenuProvider) h.getBlockEntity(at), absolute);
-        player.containerMenu.broadcastChanges(); // the first tick of an open screen looks the result up
-        return player;
-    }
-
-    static MenuPlayer open(GameTestHelper h, BlockPos at) {
-        return open(h, at, "palm_tests");
-    }
-
-    /** Puts {@code stack} in grid cell {@code cell} (0 to 8) with the cursor, as a click on the well does. */
-    static void put(MenuPlayer player, int cell, ItemStack stack) {
-        player.containerMenu.setCarried(stack);
-        player.containerMenu.clicked(CELL + cell, 0, ClickType.PICKUP, player);
-    }
-
     static ItemStack in(MenuPlayer player, int cell) {
         return player.containerMenu.getSlot(CELL + cell).getItem();
-    }
-
-    static ItemStack result(MenuPlayer player) {
-        return player.containerMenu.getSlot(RESULT).getItem();
-    }
-
-    /** What the organ itself holds, read from its block entity, not from any menu. */
-    static PalmContents grid(GameTestHelper h, BlockPos at) {
-        return h.getBlockEntity(at)
-                .collectComponents()
-                .getOrDefault(ProcessingModule.PALM_CONTENTS.get(), PalmContents.EMPTY);
-    }
-
-    static ItemStack cell(GameTestHelper h, BlockPos at, int cell) {
-        return grid(h, at).cell(cell);
-    }
-
-    static ItemStack stack(Item item, int count) {
-        return new ItemStack(item, count);
-    }
-
-    static int held(Player player, Item item) {
-        int count = 0;
-        for (ItemStack stack : player.getInventory().items) if (stack.is(item)) count += stack.getCount();
-        return count;
-    }
-
-    static int total(Player player, Item item) {
-        return held(player, item)
-                + (player.containerMenu.getCarried().is(item)
-                        ? player.containerMenu.getCarried().getCount()
-                        : 0);
-    }
-
-    static void fillInventory(Player player) {
-        for (int i = 0; i < player.getInventory().items.size(); i++)
-            player.getInventory().items.set(i, stack(Items.DIRT, 64));
     }
 
     static void close(GameTestHelper h, MenuPlayer player) {
         player.closeContainer();
         h.assertTrue(player.containerMenu == player.inventoryMenu, "the screen closed");
-    }
-
-    static List<ItemEntity> loose(GameTestHelper h, BlockPos at) {
-        return h.getEntities(EntityType.ITEM, at, 4.0);
     }
 
     // ---- the grid is kept ----
@@ -300,7 +241,7 @@ public final class ShapingPalmTests {
 
         // a special recipe reads its inputs' components: a shield takes a banner's colour
         BlockPos second = new BlockPos(5, Y + 1, 2);
-        h.setBlock(second.below(), EcologyTests.mature());
+        h.setBlock(second.below(), TestSubstrate.mature());
         h.setBlock(second, ProcessingModule.SHAPING_PALM.get());
         MenuPlayer shield = open(h, second, "palm_shield");
         put(shield, 0, stack(Items.SHIELD, 1));
@@ -418,7 +359,7 @@ public final class ShapingPalmTests {
         player.containerMenu.clicked(CELL + 1, 0, ClickType.PICKUP, player);
         h.assertTrue(cell(h, at, 1).isEmpty(), "and emptied");
         player.containerMenu.setCarried(ItemStack.EMPTY);
-        h.setBlock(at.below(), EcologyTests.mature());
+        h.setBlock(at.below(), TestSubstrate.mature());
         player.containerMenu.clicked(RESULT, 0, ClickType.PICKUP, player);
         h.assertTrue(player.containerMenu.getCarried().is(Items.STICK), "with its foundation back it crafts");
         h.succeed();
@@ -555,7 +496,7 @@ public final class ShapingPalmTests {
         BlockPos at = new BlockPos((origin.getX() & ~15) + 248002, 80, (origin.getZ() & ~15) + 248008);
         ChunkPos chunk = new ChunkPos(at);
         TestChunks.force(level, chunk);
-        level.setBlockAndUpdate(at.below(), EcologyTests.mature());
+        level.setBlockAndUpdate(at.below(), TestSubstrate.mature());
         level.setBlockAndUpdate(at, ProcessingModule.SHAPING_PALM.get().defaultBlockState());
         ItemStack tailings = MineralModule.tailings(new Parcel(Metal.GOLD, 4));
         tailings.setCount(5);
@@ -609,7 +550,7 @@ public final class ShapingPalmTests {
         h.assertTrue(dropped.is(ProcessingModule.SHAPING_PALM_ITEM.get()), "it is the Palm");
         h.assertValueEqual(dropped.get(ProcessingModule.PALM_CONTENTS.get()), before, "carrying its grid, as it was");
         drops.get(0).discard();
-        Player placer = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player placer = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         placer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, dropped.copy());
         h.placeAt(placer, placer.getMainHandItem(), at.below(), Direction.UP);
         h.assertBlockPresent(ProcessingModule.SHAPING_PALM.get(), at);
@@ -625,7 +566,7 @@ public final class ShapingPalmTests {
         put(player, 4, stack(Items.COAL, 33));
         player.closeContainer();
         PalmContents before = grid(h, at);
-        Player creative = EcologyTests.holding(h, GameType.CREATIVE, Items.AIR, 0);
+        Player creative = TestPlayers.holding(h, GameType.CREATIVE, Items.AIR, 0);
         var state = h.getBlockState(at);
         state.getBlock().playerWillDestroy(h.getLevel(), h.absolutePos(at), state, creative);
         h.getLevel().removeBlock(h.absolutePos(at), false);

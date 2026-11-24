@@ -25,10 +25,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jd.infestusfrontier.core.mining.Collecting;
+import org.jd.infestusfrontier.core.mining.Fracturing;
 import org.jd.infestusfrontier.core.mining.MinePlan;
 import org.jd.infestusfrontier.core.mining.Offset;
 import org.jd.infestusfrontier.core.mining.PlanShape;
 import org.jd.infestusfrontier.core.mining.PlanStep;
+import org.jd.infestusfrontier.core.mining.Surveying;
 import org.jd.infestusfrontier.core.mining.Turn;
 import org.jd.infestusfrontier.mining.TunnelRootMenu;
 
@@ -46,6 +49,9 @@ final class GalleryRig {
     static final BlockPos HEAD = BlockPos.ZERO;
     static final BlockPos STAIRS = new BlockPos(0, -1, -1);
     static final int DEPTH = 2;
+    /** Ticks one block of a gallery may take: a jaw's cut, a sweep and the grower's look, with a margin. */
+    static final int BLOCK_TICKS = Fracturing.CUT_TICKS + Collecting.SWEEP_TICKS + Surveying.GROW_TICKS;
+
     static final BlockPos LANDING = new BlockPos(0, -3, -4);
     static final BlockPos CHEST = new BlockPos(5, -6, -4);
     static final BlockPos BLADDER = new BlockPos(-1, -5, -7);

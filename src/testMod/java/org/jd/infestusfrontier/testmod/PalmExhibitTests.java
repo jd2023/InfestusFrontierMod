@@ -1,7 +1,7 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.put;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.stack;
+import static org.jd.infestusfrontier.testmod.PalmGrid.put;
+import static org.jd.infestusfrontier.testmod.TestStacks.stack;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;

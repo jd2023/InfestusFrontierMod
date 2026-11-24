@@ -57,7 +57,7 @@ public final class ReservoirTests {
     private static void body(GameTestHelper h, int x0, int x1, int z0, int z1, int layers) {
         for (int x = x0; x <= x1; x++)
             for (int z = z0; z <= z1; z++) {
-                h.setBlock(new BlockPos(x, Y, z), EcologyTests.mature());
+                h.setBlock(new BlockPos(x, Y, z), TestSubstrate.mature());
                 for (int layer = 0; layer < layers; layer++)
                     h.setBlock(cell(x, layer, z), StorageModule.RESERVOIR_CELL.get());
             }
@@ -73,7 +73,7 @@ public final class ReservoirTests {
 
     /** What the whole body holds, read through the cell at {@code pos}. */
     private static int body(GameTestHelper h, BlockPos pos) {
-        return ProcessingTests.handler(h, pos).tank().stored().units();
+        return TestCapabilities.biomassHandler(h, pos).tank().stored().units();
     }
 
     /** The cell's own share, the balance it would carry on its item. */
@@ -115,7 +115,12 @@ public final class ReservoirTests {
             h.assertValueEqual(fillLevel(h, cell(2, 1, 1)), 4, "the top shows a quarter");
             h.assertValueEqual(body(h, cell(1, 0, 1)), 10000, "every cell speaks for the body");
             h.assertValueEqual(
-                    ProcessingTests.handler(h, cell(1, 0, 1)).tank().capacity().units(), 16000, "four cells");
+                    TestCapabilities.biomassHandler(h, cell(1, 0, 1))
+                            .tank()
+                            .capacity()
+                            .units(),
+                    16000,
+                    "four cells");
             h.succeed();
         });
     }
@@ -125,8 +130,8 @@ public final class ReservoirTests {
         body(h, 1, 1, 1, 1, 2);
         h.runAfterDelay(FORMED, () -> {
             fill(h, cell(1, 0, 1), 5500);
-            Player carrier = EcologyTests.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
-            EcologyTests.use(h, carrier, cell(1, 0, 1), Direction.NORTH);
+            Player carrier = TestPlayers.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
+            TestPlayers.use(h, carrier, cell(1, 0, 1), Direction.NORTH);
             h.assertTrue(carrier.getMainHandItem().is(StorageModule.BIOMASS_BUCKET.get()), "the bucket filled");
             h.assertValueEqual(share(h, cell(1, 1, 1)), 500, "the bucket took from the top first");
             h.assertValueEqual(share(h, cell(1, 0, 1)), 4000, "the bottom stays full");
@@ -137,8 +142,8 @@ public final class ReservoirTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void anIncompleteRowWaitsOutsideWithItsOwnBiomass(GameTestHelper h) {
         body(h, 1, 2, 1, 1, 1);
-        h.setBlock(new BlockPos(1, Y, 2), EcologyTests.mature());
-        h.setBlock(new BlockPos(2, Y, 2), EcologyTests.mature());
+        h.setBlock(new BlockPos(1, Y, 2), TestSubstrate.mature());
+        h.setBlock(new BlockPos(2, Y, 2), TestSubstrate.mature());
         h.runAfterDelay(FORMED, () -> {
             fill(h, cell(1, 0, 1), 2000);
             h.setBlock(cell(1, 0, 2), StorageModule.RESERVOIR_CELL.get());
@@ -194,8 +199,8 @@ public final class ReservoirTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 200)
     public static void aJunctionUnderACornerFillsTheWholeBody(GameTestHelper h) {
         // the junction stands on the ground under the west column; the east column stands on substrate
-        for (int x = 1; x <= 2; x++) h.setBlock(new BlockPos(x, Y, 1), EcologyTests.mature());
-        h.setBlock(new BlockPos(2, Y + 1, 1), EcologyTests.mature());
+        for (int x = 1; x <= 2; x++) h.setBlock(new BlockPos(x, Y, 1), TestSubstrate.mature());
+        h.setBlock(new BlockPos(2, Y + 1, 1), TestSubstrate.mature());
         h.setBlock(
                 new BlockPos(1, Y + 1, 1),
                 LogisticsModule.VASCULAR_JUNCTION
@@ -222,10 +227,10 @@ public final class ReservoirTests {
         BlockPos substrate = new BlockPos(3, Y, 1);
         BlockPos ground = new BlockPos(5, Y, 1);
         h.setBlock(dirt, Blocks.DIRT);
-        h.setBlock(substrate, EcologyTests.mature());
-        h.setBlock(ground, EcologyTests.mature());
+        h.setBlock(substrate, TestSubstrate.mature());
+        h.setBlock(ground, TestSubstrate.mature());
         h.setBlock(ground.above(), LogisticsModule.VASCULAR_JUNCTION.get());
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.RESERVOIR_CELL_ITEM.get(), 4);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.RESERVOIR_CELL_ITEM.get(), 4);
         h.placeAt(builder, builder.getMainHandItem(), dirt, Direction.UP);
         h.assertBlockPresent(Blocks.AIR, dirt.above());
         h.placeAt(builder, builder.getMainHandItem(), substrate, Direction.UP);
@@ -240,10 +245,10 @@ public final class ReservoirTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aPlacedCellBringsItsBiomassIntoTheBody(GameTestHelper h) {
         body(h, 1, 1, 1, 1, 1);
-        h.setBlock(new BlockPos(2, Y, 1), EcologyTests.mature());
+        h.setBlock(new BlockPos(2, Y, 1), TestSubstrate.mature());
         ItemStack carried = new ItemStack(StorageModule.RESERVOIR_CELL_ITEM.get());
         carried.set(StorageModule.TANK.get(), new BiomassTank(Biomass.of(3000), Biomass.ZERO, Biomass.of(4000)));
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.RESERVOIR_CELL_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.RESERVOIR_CELL_ITEM.get(), 1);
         builder.setItemInHand(InteractionHand.MAIN_HAND, carried);
         h.placeAt(builder, carried, new BlockPos(2, Y, 1), Direction.UP);
         h.runAfterDelay(FORMED, () -> {
@@ -389,7 +394,7 @@ public final class ReservoirTests {
         TestChunks.force(level, far);
         List<BlockPos> cells = List.of(west, west.east(), west.east(2), west.east(3));
         for (BlockPos pos : cells) {
-            level.setBlockAndUpdate(pos.below(), EcologyTests.mature());
+            level.setBlockAndUpdate(pos.below(), TestSubstrate.mature());
             level.setBlockAndUpdate(pos, StorageModule.RESERVOIR_CELL.get().defaultBlockState());
         }
         IFluidHandler[] port = new IFluidHandler[1];

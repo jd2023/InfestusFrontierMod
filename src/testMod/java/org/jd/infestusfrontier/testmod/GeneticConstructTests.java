@@ -1,8 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.id;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.player;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.stored;
 
 import com.klikli_dev.modonomicon.book.page.BookRecipePage;
@@ -112,7 +112,7 @@ public final class GeneticConstructTests {
                 BlockPos.betweenClosed(start.offset(-REACH + 1, -1, -REACH + 1), start.offset(REACH - 1, 2, REACH - 1)))
             level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         for (BlockPos organ : List.of(start, bankAt(site))) {
-            level.setBlockAndUpdate(organ.below(), EcologyTests.mature());
+            level.setBlockAndUpdate(organ.below(), TestSubstrate.mature());
             level.setBlock(organ, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             level.setBlock(organ.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
@@ -386,7 +386,7 @@ public final class GeneticConstructTests {
                         Genetics.UNROOTED),
                 "each reason, in turn");
 
-        site.level().setBlockAndUpdate(bankAt(site).below(), EcologyTests.mature());
+        site.level().setBlockAndUpdate(bankAt(site).below(), TestSubstrate.mature());
         materials(site);
         int stick = DnaBankMenu.CONSTRUCT_SLOT + 1;
         menu.getSlot(stick).set(new ItemStack(Items.STICK, 5));
@@ -510,7 +510,7 @@ public final class GeneticConstructTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = STEP_WAIT)
     public static void theMutationsMoveWithTheHeadAndAddNoStep(GameTestHelper h) {
         Site site = site(h, 3);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         load(site, site.start(), tag -> {
             ListTag installed = new ListTag();
             installed.add(StringTag.valueOf("stairs"));
@@ -568,7 +568,7 @@ public final class GeneticConstructTests {
                     site.level().removeBlockEntity(at);
                     site.level().setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                     BlockPos elsewhere = site.start().offset(-3, 0, 0);
-                    site.level().setBlockAndUpdate(elsewhere.below(), EcologyTests.mature());
+                    site.level().setBlockAndUpdate(elsewhere.below(), TestSubstrate.mature());
                     site.level().setBlock(elsewhere, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                     player.setItemInHand(InteractionHand.MAIN_HAND, carried);
                     carried.useOn(new UseOnContext(
@@ -689,7 +689,7 @@ public final class GeneticConstructTests {
         site.level().removeBlockEntity(at);
         site.level().setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         BlockPos elsewhere = site.start().offset(-3, 0, 3);
-        site.level().setBlockAndUpdate(elsewhere.below(), EcologyTests.mature());
+        site.level().setBlockAndUpdate(elsewhere.below(), TestSubstrate.mature());
         site.level().setBlock(elsewhere, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         player.setItemInHand(InteractionHand.MAIN_HAND, carried);
         carried.useOn(new UseOnContext(
@@ -723,7 +723,7 @@ public final class GeneticConstructTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void impossibleSavedMutationsAreKeptAndRefuseEveryConstruct(GameTestHelper h) {
         Site site = site(h, 5);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         for (String wrong : List.of("wider_section", "ore_sense")) {
             load(site, site.start(), tag -> {
                 ListTag installed = new ListTag();

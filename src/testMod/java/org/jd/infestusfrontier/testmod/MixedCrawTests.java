@@ -643,7 +643,7 @@ public final class MixedCrawTests {
         h.assertValueEqual(dropped.getMaxStackSize(), 1, "a stocked Craw does not stack");
         h.assertValueEqual(store.stored(), 0L, "the tree goes on without it");
         h.assertValueEqual(items(h, ROOT).getSlots(), pods.size() - 1, "and without its compartments");
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.MIXED_CRAW_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.MIXED_CRAW_ITEM.get(), 1);
         builder.setItemInHand(InteractionHand.MAIN_HAND, dropped.copy());
         h.placeAt(builder, builder.getMainHandItem(), pod.relative(facing.getOpposite()), facing);
         h.assertTrue(

@@ -163,7 +163,7 @@ public final class CapsuleStemTests {
     }
 
     private static Player sneaking(GameTestHelper h) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         player.setShiftKeyDown(true);
         return player;
     }
@@ -266,8 +266,8 @@ public final class CapsuleStemTests {
         grow(h);
         grow(h);
         BlockPos pod = pods(h).getFirst();
-        Player hand = EcologyTests.holding(h, GameType.SURVIVAL, Items.DIRT, 40);
-        EcologyTests.useHeld(h, hand, pod, facing(h, pod));
+        Player hand = TestPlayers.holding(h, GameType.SURVIVAL, Items.DIRT, 40);
+        TestPlayers.useHeld(h, hand, pod, facing(h, pod));
         h.assertValueEqual(hand.getMainHandItem().getCount(), 40, "a hand with items opens the pod, nothing goes in");
         MenuPlayer player = new MenuPlayer(h.getLevel(), "capsule_tests");
         BlockPos at = h.absolutePos(pod);
@@ -344,16 +344,16 @@ public final class CapsuleStemTests {
         grow(h);
         grow(h);
         BlockPos pod = pods(h).getFirst();
-        Player grafter = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SKELETAL_GRAFT.get(), 3);
-        EcologyTests.useHeld(h, grafter, pod, facing(h, pod));
+        Player grafter = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SKELETAL_GRAFT.get(), 3);
+        TestPlayers.useHeld(h, grafter, pod, facing(h, pod));
         h.assertValueEqual(h.getBlockState(pod).getValue(ItemCapsuleBlock.GRADE), 1, "grade one");
         h.assertValueEqual(grafter.getMainHandItem().getCount(), 2, "one graft spent");
         h.assertValueEqual(
                 store(h, pod).insert(stack(Items.COBBLESTONE, 1030), false).getCount(), 6, "sixteen stacks fit");
-        EcologyTests.useHeld(h, grafter, pod, facing(h, pod));
+        TestPlayers.useHeld(h, grafter, pod, facing(h, pod));
         h.assertValueEqual(h.getBlockState(pod).getValue(ItemCapsuleBlock.GRADE), 2, "grade two");
         h.assertValueEqual(items(h, pod).getSlotLimit(0), 2048, "thirty-two stacks");
-        EcologyTests.useHeld(h, grafter, pod, facing(h, pod));
+        TestPlayers.useHeld(h, grafter, pod, facing(h, pod));
         h.assertValueEqual(grafter.getMainHandItem().getCount(), 1, "the last grade takes no graft");
         h.getLevel().destroyBlock(h.absolutePos(pod), true);
         List<ItemEntity> drops = h.getEntities(EntityType.ITEM, pod, 2.0);
@@ -457,8 +457,8 @@ public final class CapsuleStemTests {
         int onCell = (int)
                 pods.stream().filter(pod -> cellOf(h, pod).equals(hanging)).count();
         h.assertTrue(isStem(h, hanging) && onCell >= 1, "a cell carries a pod");
-        Player grafter = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SKELETAL_GRAFT.get(), 1);
-        EcologyTests.useHeld(h, grafter, pods.getFirst(), facing(h, pods.getFirst()));
+        Player grafter = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SKELETAL_GRAFT.get(), 1);
+        TestPlayers.useHeld(h, grafter, pods.getFirst(), facing(h, pods.getFirst()));
         store(h, ROOT).insert(stack(Items.BONE, 100), false);
         h.getLevel().destroyBlock(h.absolutePos(ROOT), true);
         h.assertValueEqual(pods(h).size(), pods.size(), "the pods stand for a moment");
@@ -512,7 +512,7 @@ public final class CapsuleStemTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 100)
     public static void aRootPlantsOnlyOnAFoundationAndDiesWithIt(GameTestHelper h) {
         h.setBlock(ROOT.below(), Blocks.STONE);
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.CAPSULE_STEM_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.CAPSULE_STEM_ITEM.get(), 1);
         h.placeAt(builder, builder.getMainHandItem(), ROOT.below(), Direction.UP);
         h.assertFalse(isStem(h, ROOT), "no root on stone");
         h.setBlock(ROOT.below(), EcologyModule.LIVING_SUBSTRATE.get());
@@ -589,7 +589,7 @@ public final class CapsuleStemTests {
         h.assertValueEqual(dropped.getMaxStackSize(), 1, "a filled pod does not stack");
         h.assertValueEqual(items(h, ROOT).getSlots(), pods.size() - 1, "the tree goes on without it");
         h.assertValueEqual(store(h, ROOT).count(stack(Items.BONE, 1)), 0, "and without its bones");
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 1);
         builder.setItemInHand(InteractionHand.MAIN_HAND, dropped.copy());
         h.placeAt(builder, builder.getMainHandItem(), pod.relative(facing.getOpposite()), facing);
         h.assertTrue(isPod(h, pod) && facing(h, pod) == facing, "pressed on the cell, it faces out again");
@@ -617,7 +617,7 @@ public final class CapsuleStemTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aPodOnItsOwnIsItsOwnStoreAndTakesNoFilledCapsule(GameTestHelper h) {
         h.setBlock(ROOT, Blocks.STONE);
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 1);
         builder.setYRot(0); // looking south
         h.placeAt(builder, builder.getMainHandItem(), ROOT, Direction.UP);
         BlockPos pod = ROOT.above();
@@ -739,7 +739,7 @@ public final class CapsuleStemTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aCarriedCompartmentPastItsLimitIsKeptUnreadable(GameTestHelper h) {
         h.setBlock(ROOT, Blocks.STONE);
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 1);
         builder.setItemInHand(InteractionHand.MAIN_HAND, podWith(stack(Items.DIRT, 5000)));
         h.placeAt(builder, builder.getMainHandItem(), ROOT, Direction.UP);
         h.assertValueEqual(items(h, ROOT.above()).getSlots(), 0, "it refuses");
@@ -777,7 +777,7 @@ public final class CapsuleStemTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 100)
     public static void aSensorPolypReadsHowFullAPodIs(GameTestHelper h) {
         h.setBlock(ROOT, Blocks.STONE);
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 1);
         h.placeAt(builder, builder.getMainHandItem(), ROOT, Direction.UP);
         BlockPos pod = ROOT.above();
         h.setBlock(
@@ -864,7 +864,7 @@ public final class CapsuleStemTests {
 
     /** Presses empty pod items on the free sides of trunk cells until the tree has {@code wanted} pods. */
     private static void pressPods(GameTestHelper h, int wanted) {
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 64);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 64);
         for (BlockPos cell : stems(h)) {
             if (h.getBlockState(cell).getValue(CapsuleStemBlock.PART) == StemPart.ROOT) continue;
             for (Direction side : Direction.Plane.HORIZONTAL) {
@@ -1104,7 +1104,7 @@ public final class CapsuleStemTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aBundleInACompartmentNeitherMakesNorLosesItems(GameTestHelper h) {
         h.setBlock(ROOT, Blocks.STONE);
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.ITEM_CAPSULE_ITEM.get(), 1);
         h.placeAt(builder, builder.getMainHandItem(), ROOT, Direction.UP);
         BlockPos pod = ROOT.above();
         ItemStack bundle = new ItemStack(Items.BUNDLE);

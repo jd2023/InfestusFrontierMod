@@ -1,8 +1,14 @@
 package org.jd.infestusfrontier.testmod;
 
 import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.lobe;
 import static org.jd.infestusfrontier.testmod.BatchOrgans.menu;
+import static org.jd.infestusfrontier.testmod.BatchOrgans.preset;
+import static org.jd.infestusfrontier.testmod.PalmNet.mouth;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.reload;
+import static org.jd.infestusfrontier.testmod.TestCapabilities.items;
+import static org.jd.infestusfrontier.testmod.TestCrafting.craft;
+import static org.jd.infestusfrontier.testmod.TestStacks.withCount;
 
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
@@ -28,11 +34,9 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -46,11 +50,9 @@ import org.jd.infestusfrontier.core.organ.OrganHistory;
 import org.jd.infestusfrontier.core.processing.Batch;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.logistics.LogisticsModule;
-import org.jd.infestusfrontier.logistics.MouthBlock;
 import org.jd.infestusfrontier.logistics.MouthMode;
 import org.jd.infestusfrontier.mineral.MineralModule;
 import org.jd.infestusfrontier.organ.OrganModule;
-import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.processing.api.BatchOrganContents;
 import org.jd.infestusfrontier.processing.api.OrganBatch;
@@ -115,7 +117,7 @@ public final class MineralWorkshopTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aGrindStartsAtOnceAndTakesExactlyWhatItNeeds(GameTestHelper h) {
         BlockPos at = gizzard(h, 1);
-        IItemHandler ports = ports(h, at);
+        IItemHandler ports = items(h, at);
         h.assertTrue(
                 ports.insertItem(0, new ItemStack(Items.RAW_IRON, 64), false).isEmpty(), "64 raw items fit one slot");
         h.runAfterDelay(2, () -> {
@@ -134,7 +136,7 @@ public final class MineralWorkshopTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void withoutEnoughBiomassNothingStarts(GameTestHelper h) {
         BlockPos at = gizzard(h, 1, 19);
-        ports(h, at).insertItem(0, new ItemStack(Items.RAW_COPPER), false);
+        items(h, at).insertItem(0, new ItemStack(Items.RAW_COPPER), false);
         h.runAfterDelay(10, () -> {
             BatchOrganContents waiting = contents(h, at);
             h.assertTrue(waiting.batch().isEmpty(), "19 BU cannot pay for a grind");
@@ -149,7 +151,7 @@ public final class MineralWorkshopTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void theGizzardRefusesEverythingButRawIronGoldAndCopper(GameTestHelper h) {
         BlockPos at = gizzard(h, 1);
-        IItemHandler ports = ports(h, at);
+        IItemHandler ports = items(h, at);
         List<Item> refused = List.of(
                 Items.IRON_INGOT,
                 Items.GOLD_INGOT,
@@ -192,8 +194,8 @@ public final class MineralWorkshopTests {
         for (Metal metal : Metal.values())
             h.assertTrue(ports.isItemValid(0, new ItemStack(raw(metal))), "raw " + metal.id() + " goes in");
         // by hand: a refused item opens the screen and stays in the hand
-        Player hand = EcologyTests.holding(h, GameType.SURVIVAL, Items.IRON_INGOT, 5);
-        EcologyTests.use(h, hand, at, Direction.UP);
+        Player hand = TestPlayers.holding(h, GameType.SURVIVAL, Items.IRON_INGOT, 5);
+        TestPlayers.use(h, hand, at, Direction.UP);
         h.assertValueEqual(hand.getMainHandItem().getCount(), 5, "an ingot stays in the hand");
         h.assertTrue(contents(h, at).ingredients().get(0).isEmpty(), "and out of the Gizzard");
         h.succeed();
@@ -202,7 +204,7 @@ public final class MineralWorkshopTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void theSlotHoldsOneKindOfRawItemAtATime(GameTestHelper h) {
         BlockPos at = gizzard(h, 1, 0);
-        IItemHandler ports = ports(h, at);
+        IItemHandler ports = items(h, at);
         h.assertTrue(
                 ports.insertItem(0, new ItemStack(Items.RAW_IRON, 5), false).isEmpty(), "iron goes in");
         h.assertValueEqual(
@@ -216,7 +218,7 @@ public final class MineralWorkshopTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void theFurnaceSmeltsDustAndRefusesTheWastesAndOtherMetalsMixed(GameTestHelper h) {
         BlockPos at = furnace(h, 1, 0, 0);
-        IItemHandler ports = ports(h, at);
+        IItemHandler ports = items(h, at);
         for (Metal metal : Metal.values())
             h.assertTrue(
                     ports.isItemValid(0, new ItemStack(MineralModule.dust(metal))), metal.id() + " dust is accepted");
@@ -414,27 +416,6 @@ public final class MineralWorkshopTests {
                 .toList();
     }
 
-    /** The crafting grid's answer to {@code inputs} laid out in a row: {@code expected}, or no recipe when empty. */
-    static void craft(GameTestHelper h, List<ItemStack> inputs, Optional<ItemStack> expected) {
-        List<ItemStack> grid = new ArrayList<>(inputs);
-        while (grid.size() < 9) grid.add(ItemStack.EMPTY);
-        net.minecraft.world.item.crafting.CraftingInput input =
-                net.minecraft.world.item.crafting.CraftingInput.of(3, 3, grid);
-        var recipe = h.getLevel()
-                .getRecipeManager()
-                .getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, h.getLevel());
-        if (expected.isEmpty()) {
-            h.assertTrue(recipe.isEmpty(), "no craft for " + inputs);
-            return;
-        }
-        h.assertTrue(recipe.isPresent(), "a craft for " + inputs);
-        ItemStack made = recipe.get().value().assemble(input, h.getLevel().registryAccess());
-        h.assertTrue(
-                made.is(expected.get().getItem())
-                        && made.getCount() == expected.get().getCount(),
-                inputs + " make " + made + ", not " + expected.get());
-    }
-
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aParcelIsBoundedAndNoOneCanReplayAnOutOfRangeState(GameTestHelper h) {
         var codec = ItemStack.CODEC;
@@ -458,8 +439,8 @@ public final class MineralWorkshopTests {
         // a Tailings, however it is put, never makes dust: no slot of the workshop takes it
         BlockPos gizzard = gizzard(h, 1);
         BlockPos furnace = furnace(h, 3, 0, 0);
-        h.assertFalse(ports(h, gizzard).isItemValid(0, back), "the Gizzard does not grind Tailings again");
-        h.assertFalse(ports(h, furnace).isItemValid(0, back), "the furnace does not smelt them");
+        h.assertFalse(items(h, gizzard).isItemValid(0, back), "the Gizzard does not grind Tailings again");
+        h.assertFalse(items(h, furnace).isItemValid(0, back), "the furnace does not smelt them");
         h.succeed();
     }
 
@@ -477,7 +458,7 @@ public final class MineralWorkshopTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 500)
     public static void thePartialBatchWaitsAndTheSurplusDustStaysUsable(GameTestHelper h) {
         BlockPos at = furnace(h, 1, THIRD_STAGE, 1000);
-        IItemHandler ports = ports(h, at);
+        IItemHandler ports = items(h, at);
         ports.insertItem(0, new ItemStack(MineralModule.IRON_DUST.get(), 3), false);
         h.runAfterDelay(10, () -> {
             BatchOrganContents waiting = contents(h, at);
@@ -539,7 +520,7 @@ public final class MineralWorkshopTests {
             h.assertTrue(held.batch().isEmpty(), "no ingot fits, so no batch starts");
             h.assertValueEqual(held.ingredients().get(0).getCount(), 4, "the dust stays");
             h.assertValueEqual(held.biomass().stored().units(), 1000, "and the biomass");
-            ports(h, at).extractItem(1, 64, false);
+            items(h, at).extractItem(1, 64, false);
         });
         h.runAfterDelay(14, () -> {
             h.assertTrue(contents(h, at).batch().isPresent(), "emptying the tray lets it start");
@@ -576,7 +557,7 @@ public final class MineralWorkshopTests {
             }
             for (int i = 0; i < trays.size(); i++) {
                 BlockPos at = new BlockPos(1 + 2 * i, Y + 1, 1);
-                IItemHandler ports = ports(h, at);
+                IItemHandler ports = items(h, at);
                 for (int slot = 1; slot <= 3; slot++) ports.extractItem(slot, 64, false);
             }
         });
@@ -618,7 +599,7 @@ public final class MineralWorkshopTests {
             h.assertTrue(waiting.outputs().get(2).isEmpty(), "nor the residue");
             h.assertValueEqual(waiting.history().completedBatches(), 0, "and it is not counted yet");
             h.assertValueEqual(menu(h, at).blocked(), 1, "the screen says the dust tray is full");
-            ports(h, at).extractItem(1, 10, false);
+            items(h, at).extractItem(1, 10, false);
         });
         h.runAfterDelay(14, () -> {
             BatchOrganContents delivered = contents(h, at);
@@ -636,7 +617,7 @@ public final class MineralWorkshopTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 260)
     public static void aSaveInTheMiddleOfAGrindGivesTheProductsOnce(GameTestHelper h) {
         BlockPos at = gizzard(h, 1);
-        ports(h, at).insertItem(0, new ItemStack(Items.RAW_GOLD, 2), false);
+        items(h, at).insertItem(0, new ItemStack(Items.RAW_GOLD, 2), false);
         h.runAfterDelay(100, () -> {
             BatchOrganContents mid = contents(h, at);
             h.assertTrue(mid.batch().isPresent(), "a grind runs");
@@ -673,8 +654,8 @@ public final class MineralWorkshopTests {
         h.assertTrue(
                 h.getBlockEntity(gizzard).collectComponents().get(OrganModule.UNREADABLE_SAVE.get()) != null,
                 "four trays cannot be a Gizzard's contents");
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.RAW_IRON, 1);
-        EcologyTests.use(h, player, gizzard, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.RAW_IRON, 1);
+        TestPlayers.use(h, player, gizzard, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "an unreadable Gizzard takes nothing");
 
         BlockPos furnace = furnace(h, 3, 0, 0);
@@ -718,7 +699,7 @@ public final class MineralWorkshopTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 260)
     public static void breakingAGizzardCarriesEveryIntermediateOnceAndPlacingItResumes(GameTestHelper h) {
         BlockPos at = gizzard(h, 1);
-        ports(h, at).insertItem(0, new ItemStack(Items.RAW_IRON, 5), false);
+        items(h, at).insertItem(0, new ItemStack(Items.RAW_IRON, 5), false);
         h.runAfterDelay(60, () -> {
             BatchOrganContents before = contents(h, at);
             h.assertTrue(before.batch().isPresent(), "a grind runs");
@@ -733,7 +714,7 @@ public final class MineralWorkshopTests {
             h.assertValueEqual(
                     carried.ingredients().get(0).getCount(), 4, "one raw item is in the batch, not the slot");
             drops.get(0).discard();
-            Player placer = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player placer = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             placer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, dropped.copy());
             h.placeAt(placer, placer.getMainHandItem(), at.below(), Direction.UP);
             h.assertBlockPresent(ProcessingModule.MINERAL_GIZZARD.get(), at);
@@ -754,8 +735,8 @@ public final class MineralWorkshopTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 400)
     public static void handAndHopperFeedTheGizzardAndSneakingTakesAStackBack(GameTestHelper h) {
         BlockPos at = gizzard(h, 1);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.RAW_COPPER, 3);
-        EcologyTests.use(h, player, at, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.RAW_COPPER, 3);
+        TestPlayers.use(h, player, at, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 2, "one raw item a click, by hand");
         h.assertValueEqual(contents(h, at).ingredients().get(0).getCount(), 1, "it is in the slot");
         BlockPos hopperAt = at.above();
@@ -777,7 +758,7 @@ public final class MineralWorkshopTests {
             h.assertValueEqual(hopper.countItem(Items.RAW_IRON), 6, "and its iron has not gone in beside the copper");
         });
         h.runAtTickTime(GRIND_TICKS + 30, () -> {
-            IItemHandler ports = ports(h, at);
+            IItemHandler ports = items(h, at);
             h.assertTrue(ports.extractItem(0, 1, true).isEmpty(), "the raw slot gives nothing back to a hopper");
             h.assertTrue(
                     ports.insertItem(1, new ItemStack(MineralModule.IRON_DUST.get()), true)
@@ -786,9 +767,9 @@ public final class MineralWorkshopTests {
             ItemStack dust = ports.extractItem(1, 64, false);
             h.assertTrue(dust.is(MineralModule.COPPER_DUST.get()), "a hopper below would take the dust");
             h.assertValueEqual(dust.getCount(), 4, "four");
-            Player sneaker = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player sneaker = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             sneaker.setShiftKeyDown(true);
-            EcologyTests.use(h, sneaker, at, Direction.UP);
+            TestPlayers.use(h, sneaker, at, Direction.UP);
             h.assertTrue(
                     sneaker.getInventory().countItem(MineralModule.MINERAL_TAILINGS.get()) == 1,
                     "sneaking with empty hands takes a stack: the Tailings is next");
@@ -815,7 +796,7 @@ public final class MineralWorkshopTests {
         h.setBlock(lobeOut.below().east(), LogisticsModule.ITEM_VEIN.get());
         h.setBlock(lobeOut.below().east(2), LogisticsModule.ITEM_VEIN.get());
         BlockPos stove = lobeOut.east(3);
-        h.setBlock(stove.below(), EcologyTests.mature());
+        h.setBlock(stove.below(), TestSubstrate.mature());
         mouth(h, stove.below(), MouthMode.INTAKE);
         filter(h, stove.below(), MineralModule.IRON_DUST.get());
         furnaceAt(h, stove, THIRD_STAGE, 1000);
@@ -858,7 +839,7 @@ public final class MineralWorkshopTests {
         for (int i = 0; i < metals.size(); i++) {
             BlockPos at = gizzard(h, 1 + 4 * i);
             furnace(h, 3 + 4 * i, THIRD_STAGE, 1000);
-            ports(h, at).insertItem(0, new ItemStack(raw(metals.get(i)), raw), false);
+            items(h, at).insertItem(0, new ItemStack(raw(metals.get(i)), raw), false);
         }
         int movedAt = 2 * GRIND_TICKS + 12;
         h.runAtTickTime(movedAt, () -> {
@@ -866,7 +847,7 @@ public final class MineralWorkshopTests {
                 Metal metal = metals.get(i);
                 BlockPos at = new BlockPos(1 + 4 * i, Y + 1, 1);
                 BlockPos stove = new BlockPos(3 + 4 * i, Y + 1, 1);
-                IItemHandler gizzard = ports(h, at);
+                IItemHandler gizzard = items(h, at);
                 ItemStack dust = gizzard.extractItem(1, 64, false);
                 Grinding.Ground ground = Grinding.grind(raw);
                 h.assertValueEqual((long) dust.getCount(), ground.dust(), metal.id() + ": four dust a raw item");
@@ -883,7 +864,7 @@ public final class MineralWorkshopTests {
                         (long) raw * (Grinding.DUST_PER_RAW + Grinding.TAILINGS_UNITS),
                         metal.id() + ": every unit of the raw metal is dust or residual");
                 h.assertTrue(
-                        ports(h, stove).insertItem(0, dust, false).isEmpty(), metal.id() + ": the furnace takes it");
+                        items(h, stove).insertItem(0, dust, false).isEmpty(), metal.id() + ": the furnace takes it");
             }
         });
         h.runAtTickTime(movedAt + raw * THIRD_STAGE_SMELT_TICKS + 12, () -> {
@@ -909,10 +890,10 @@ public final class MineralWorkshopTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 640)
     public static void theDryRouteCostsMoreBiomassAndTimeThanSmeltingTheRawItemDirectly(GameTestHelper h) {
         BlockPos direct = furnace(h, 1, 0, 1000);
-        ports(h, direct).insertItem(0, new ItemStack(Items.RAW_IRON), false);
+        items(h, direct).insertItem(0, new ItemStack(Items.RAW_IRON), false);
         BlockPos gizzard = gizzard(h, 3);
         BlockPos stove = furnace(h, 5, 0, 1000);
-        ports(h, gizzard).insertItem(0, new ItemStack(Items.RAW_IRON), false);
+        items(h, gizzard).insertItem(0, new ItemStack(Items.RAW_IRON), false);
         int[] directDone = {-1};
         int[] routeDone = {-1};
         for (int tick = 1; tick <= 520; tick++) {
@@ -922,7 +903,7 @@ public final class MineralWorkshopTests {
                 if (routeDone[0] < 0 && contents(h, stove).outputs().get(0).is(Items.IRON_INGOT)) routeDone[0] = at;
                 BatchOrganContents ground = contents(h, gizzard);
                 if (ground.batch().isEmpty() && !ground.outputs().get(0).isEmpty())
-                    ports(h, stove).insertItem(0, ports(h, gizzard).extractItem(1, 64, false), false);
+                    items(h, stove).insertItem(0, items(h, gizzard).extractItem(1, 64, false), false);
             });
         }
         h.runAtTickTime(521, () -> {
@@ -966,11 +947,6 @@ public final class MineralWorkshopTests {
         };
     }
 
-    static ItemStack withCount(ItemStack stack, int count) {
-        stack.setCount(count);
-        return stack;
-    }
-
     /** A Gizzard at (x, 2, 1) on substrate with 1000 BU. */
     private static BlockPos gizzard(GameTestHelper h, int x) {
         return gizzard(h, x, 1000);
@@ -978,7 +954,7 @@ public final class MineralWorkshopTests {
 
     private static BlockPos gizzard(GameTestHelper h, int x, int biomass) {
         BlockPos at = new BlockPos(x, Y + 1, 1);
-        h.setBlock(at.below(), EcologyTests.mature());
+        h.setBlock(at.below(), TestSubstrate.mature());
         h.setBlock(at, ProcessingModule.MINERAL_GIZZARD.get());
         h.getLevel()
                 .getCapability(BiomassCapabilities.BLOCK, h.absolutePos(at), null)
@@ -989,7 +965,7 @@ public final class MineralWorkshopTests {
     /** A Bio-Furnace at (x, 2, 1) with {@code history} completed batches and {@code biomass} BU. */
     private static BlockPos furnace(GameTestHelper h, int x, int history, int biomass) {
         BlockPos at = new BlockPos(x, Y + 1, 1);
-        h.setBlock(at.below(), EcologyTests.mature());
+        h.setBlock(at.below(), TestSubstrate.mature());
         furnaceAt(h, at, history, biomass);
         return at;
     }
@@ -1014,41 +990,6 @@ public final class MineralWorkshopTests {
                         DataComponentPatch.EMPTY);
     }
 
-    /** Replaces what the organ at {@code at} holds. */
-    static void preset(
-            GameTestHelper h,
-            BlockPos at,
-            BatchOrganContents like,
-            List<ItemStack> ingredients,
-            List<ItemStack> outputs,
-            Optional<OrganBatch> batch) {
-        h.getBlockEntity(at)
-                .applyComponents(
-                        DataComponentMap.builder()
-                                .set(
-                                        ProcessingModule.BATCH_CONTENTS.get(),
-                                        new BatchOrganContents(
-                                                ingredients,
-                                                outputs,
-                                                like.waterMb(),
-                                                like.biomass(),
-                                                like.history(),
-                                                batch,
-                                                Optional.empty(),
-                                                like.experience(),
-                                                like.dirtyMb()))
-                                .build(),
-                        DataComponentPatch.EMPTY);
-    }
-
-    static IItemHandler ports(GameTestHelper h, BlockPos at) {
-        return h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(at), Direction.UP);
-    }
-
-    static void mouth(GameTestHelper h, BlockPos at, MouthMode mode) {
-        h.setBlock(at, LogisticsModule.MOUTH.get().defaultBlockState().setValue(MouthBlock.MODE, mode));
-    }
-
     /** Lets the intake Mouth at {@code mouth} take only {@code item}: its saved filter, as its screen would set it. */
     private static void filter(GameTestHelper h, BlockPos mouth, Item item) {
         var registries = h.getLevel().registryAccess();
@@ -1065,14 +1006,5 @@ public final class MineralWorkshopTests {
         list.add(entry);
         tag.put("filter", list);
         entity.loadWithComponents(tag, registries);
-    }
-
-    static void lobe(GameTestHelper h, BlockPos at, Direction toOrgan) {
-        BlockState state = LogisticsModule.YIELD_LOBE
-                .get()
-                .defaultBlockState()
-                .setValue(HorizontalDirectionalBlock.FACING, toOrgan);
-        if (!h.getBlockState(at.below()).is(Organs.FOUNDATIONS)) h.setBlock(at.below(), EcologyTests.mature());
-        h.setBlock(at, state);
     }
 }

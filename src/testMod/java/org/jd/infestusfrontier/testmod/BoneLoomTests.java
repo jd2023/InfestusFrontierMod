@@ -32,7 +32,7 @@ public final class BoneLoomTests {
         placeLoom(h);
         load(h, LOOM, Items.BONE, 1);
         load(h, LOOM, StorageModule.BIOMASS_BUCKET.get(), 1);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         BatchOrganMenu menu = menu(h, LOOM, player);
         h.assertValueEqual(menu.ingredientSlots(), 1, "one well");
         h.assertValueEqual(menu.stored(), 1000, "a bucket of biomass went in");
@@ -52,8 +52,8 @@ public final class BoneLoomTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void loomTakesNoWater(GameTestHelper h) {
         placeLoom(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
-        EcologyTests.use(h, player, LOOM, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WATER_BUCKET, 1);
+        TestPlayers.use(h, player, LOOM, Direction.UP);
         h.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "the water stays in the bucket");
         h.assertValueEqual(contents(h, LOOM).waterMb(), 0, "no water tank");
         h.succeed();

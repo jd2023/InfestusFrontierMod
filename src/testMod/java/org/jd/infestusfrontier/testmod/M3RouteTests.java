@@ -12,7 +12,6 @@ import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -24,8 +23,6 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
-import net.neoforged.neoforge.common.world.chunk.TicketController;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -67,10 +64,6 @@ public final class M3RouteTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String BATCH = "m3_route";
     private static final int RANDOM_TICK_SPEED = 64;
-    /** Forces the run's chunks to tick, which random ticks need when no player is near. */
-    private static final TicketController TICKETS = new TicketController(
-            ResourceLocation.fromNamespaceAndPath("infestusfrontier_tests", BATCH),
-            (level, tickets) -> List.copyOf(tickets.getBlockTickets().keySet()).forEach(tickets::removeAllTickets));
 
     private static final List<Forced> FORCED = new ArrayList<>();
 
@@ -146,11 +139,6 @@ public final class M3RouteTests {
 
     private M3RouteTests() {}
 
-    /** Called from the test mod's constructor. */
-    static void registerTickets(RegisterTicketControllersEvent event) {
-        event.register(TICKETS);
-    }
-
     @BeforeBatch(batch = BATCH)
     public static void accelerate(ServerLevel level) {
         level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(RANDOM_TICK_SPEED, level.getServer());
@@ -160,7 +148,7 @@ public final class M3RouteTests {
     public static void restore(ServerLevel level) {
         level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(0, level.getServer());
         for (Forced forced : FORCED)
-            TICKETS.forceChunk(level, forced.owner(), forced.chunk().x, forced.chunk().z, false, true);
+            TestChunks.M3_ROUTE.forceChunk(level, forced.owner(), forced.chunk().x, forced.chunk().z, false, true);
         FORCED.clear();
     }
 
@@ -188,7 +176,7 @@ public final class M3RouteTests {
         ChunkPos high = new ChunkPos(h.absolutePos(new BlockPos(15, 0, 15)));
         for (int x = Math.min(low.x, high.x); x <= Math.max(low.x, high.x); x++)
             for (int z = Math.min(low.z, high.z); z <= Math.max(low.z, high.z); z++) {
-                TICKETS.forceChunk(level, owner, x, z, true, true);
+                TestChunks.M3_ROUTE.forceChunk(level, owner, x, z, true, true);
                 FORCED.add(new Forced(owner, new ChunkPos(x, z)));
             }
     }
@@ -201,7 +189,7 @@ public final class M3RouteTests {
         for (BlockPos vein : BIOMASS_VEINS) h.setBlock(vein, LogisticsModule.BIOMASS_VEIN.get());
         for (BlockPos vein : ITEM_VEINS) h.setBlock(vein, LogisticsModule.ITEM_VEIN.get());
         for (BlockPos bed : BEDS_AT) h.setBlock(bed, CultivationModule.CULTIVATION_TISSUE.get());
-        h.setBlock(new BlockPos(2, G, 9), EcologyTests.mature());
+        h.setBlock(new BlockPos(2, G, 9), TestSubstrate.mature());
 
         h.setBlock(POUCH_A.below(), mouth(MouthMode.INTAKE));
         h.setBlock(POUCH_B.below(), mouth(MouthMode.INTAKE));
@@ -222,7 +210,7 @@ public final class M3RouteTests {
             items(h, pouch).insertItem(0, new ItemStack(Items.WHEAT_SEEDS, SEEDS_PER_POUCH), false);
 
         for (BlockPos ground : List.of(RESERVOIR.below(), RESERVOIR_BACK.below(), VALVE.below()))
-            h.setBlock(ground, EcologyTests.mature());
+            h.setBlock(ground, TestSubstrate.mature());
         h.setBlock(SAC, ProcessingModule.DIGESTIVE_SAC.get());
         h.setBlock(RESERVOIR, StorageModule.RESERVOIR_CELL.get());
         h.setBlock(RESERVOIR_BACK, StorageModule.RESERVOIR_CELL.get());
@@ -382,7 +370,7 @@ public final class M3RouteTests {
         }
 
         private int stored(BlockPos pos) {
-            return ProcessingTests.handler(h, pos).tank().stored().units();
+            return TestCapabilities.biomassHandler(h, pos).tank().stored().units();
         }
 
         private int digested() {

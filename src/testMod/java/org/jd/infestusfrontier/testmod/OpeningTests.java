@@ -46,12 +46,12 @@ public final class OpeningTests {
         BlockPos ground = new BlockPos(5, Y, 2);
         h.setBlock(living, EcologyModule.LIVING_WALL.get());
         h.setBlock(ribbed, EcologyModule.RIBBED_WALL.get());
-        h.setBlock(ground, EcologyTests.mature());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.MEMBRANE_WINDOW_ITEM.get(), 3);
-        EcologyTests.use(h, player, ground, Direction.UP);
+        h.setBlock(ground, TestSubstrate.mature());
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.MEMBRANE_WINDOW_ITEM.get(), 3);
+        TestPlayers.use(h, player, ground, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 3, "substrate takes no window");
-        EcologyTests.use(h, player, living, Direction.NORTH);
-        EcologyTests.use(h, player, ribbed, Direction.NORTH);
+        TestPlayers.use(h, player, living, Direction.NORTH);
+        TestPlayers.use(h, player, ribbed, Direction.NORTH);
         h.assertBlockPresent(EcologyModule.MEMBRANE_WINDOW.get(), living);
         h.assertBlockPresent(EcologyModule.MEMBRANE_WINDOW.get(), ribbed);
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "one graft a window");
@@ -65,10 +65,10 @@ public final class OpeningTests {
         h.setBlock(left, EcologyModule.LIVING_WALL.get());
         h.setBlock(right, EcologyModule.LIVING_WALL.get());
         h.setBlock(left.above(), EcologyModule.LIVING_WALL.get());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.MEMBRANE_WINDOW_ITEM.get(), 2);
-        EcologyTests.use(h, player, left, Direction.NORTH);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.MEMBRANE_WINDOW_ITEM.get(), 2);
+        TestPlayers.use(h, player, left, Direction.NORTH);
         h.assertFalse(h.getBlockState(left).getValue(PipeBlock.EAST), "a wall beside is no pane");
-        EcologyTests.use(h, player, right, Direction.NORTH);
+        TestPlayers.use(h, player, right, Direction.NORTH);
         h.assertTrue(
                 h.getBlockState(left).getValue(PipeBlock.EAST)
                         && h.getBlockState(right).getValue(PipeBlock.WEST),
@@ -81,16 +81,16 @@ public final class OpeningTests {
     public static void aDoorGraftTurnsATwoHighWallIntoADoorway(GameTestHelper h) {
         BlockPos lower = new BlockPos(2, Y + 1, 2);
         BlockPos single = new BlockPos(5, Y + 1, 2);
-        h.setBlock(lower.below(), EcologyTests.mature());
-        h.setBlock(single.below(), EcologyTests.mature());
+        h.setBlock(lower.below(), TestSubstrate.mature());
+        h.setBlock(single.below(), TestSubstrate.mature());
         h.setBlock(lower, EcologyModule.LIVING_WALL.get());
         h.setBlock(lower.above(), EcologyModule.CALCIFIED_WALL.get());
         h.setBlock(single, EcologyModule.LIVING_WALL.get());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPHINCTER_DOOR_ITEM.get(), 2);
-        EcologyTests.use(h, player, single, Direction.NORTH);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPHINCTER_DOOR_ITEM.get(), 2);
+        TestPlayers.use(h, player, single, Direction.NORTH);
         h.assertBlockPresent(EcologyModule.LIVING_WALL.get(), single);
         h.assertValueEqual(player.getMainHandItem().getCount(), 2, "a one-high wall takes no door");
-        EcologyTests.use(h, player, lower.above(), Direction.NORTH);
+        TestPlayers.use(h, player, lower.above(), Direction.NORTH);
         BlockState bottom = h.getBlockState(lower);
         BlockState top = h.getBlockState(lower.above());
         h.assertTrue(
@@ -114,8 +114,8 @@ public final class OpeningTests {
                         .getCollisionShape(h.getLevel(), h.absolutePos(lower), CollisionContext.empty())
                         .isEmpty(),
                 "a closed door stops a walker");
-        Player hand = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        EcologyTests.use(h, hand, lower, Direction.NORTH);
+        Player hand = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        TestPlayers.use(h, hand, lower, Direction.NORTH);
         h.assertTrue(h.getBlockState(lower).getValue(DoorBlock.OPEN), "a hand opens it");
         h.assertTrue(h.getBlockState(lower.above()).getValue(DoorBlock.OPEN), "both halves open");
         h.assertTrue(
@@ -189,12 +189,12 @@ public final class OpeningTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void graftsHardenADoorWholeOneTierAtATime(GameTestHelper h) {
         BlockPos lower = door(h, new BlockPos(2, Y + 1, 2));
-        Player hand = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.CALCIFYING_GRAFT.get(), 1);
-        EcologyTests.use(h, hand, lower, Direction.NORTH);
+        Player hand = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.CALCIFYING_GRAFT.get(), 1);
+        TestPlayers.use(h, hand, lower, Direction.NORTH);
         h.assertBlockPresent(EcologyModule.SPHINCTER_DOOR.get(), lower);
         h.assertValueEqual(hand.getMainHandItem().getCount(), 1, "a Calcifying Graft needs a Clenched Door");
         hand.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(EcologyModule.SKELETAL_GRAFT.get(), 2));
-        EcologyTests.use(h, hand, lower.above(), Direction.NORTH);
+        TestPlayers.use(h, hand, lower.above(), Direction.NORTH);
         assertDoor(h, lower, EcologyModule.CLENCHED_DOOR.get());
         h.assertValueEqual(hand.getMainHandItem().getCount(), 1, "one graft hardens the whole doorway");
         h.assertValueEqual(
@@ -203,11 +203,11 @@ public final class OpeningTests {
                         .getPath(),
                 "clenched_door",
                 "the lower half draws the clenched iris");
-        EcologyTests.use(h, hand, lower, Direction.NORTH);
+        TestPlayers.use(h, hand, lower, Direction.NORTH);
         h.assertBlockPresent(EcologyModule.CLENCHED_DOOR.get(), lower);
         h.assertValueEqual(hand.getMainHandItem().getCount(), 1, "a second Skeletal Graft does nothing");
         hand.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(EcologyModule.CALCIFYING_GRAFT.get()));
-        EcologyTests.use(h, hand, lower, Direction.NORTH);
+        TestPlayers.use(h, hand, lower, Direction.NORTH);
         assertDoor(h, lower, EcologyModule.CALCIFIED_DOOR.get());
         h.assertTrue(hand.getMainHandItem().isEmpty(), "the Calcifying Graft is spent");
         h.succeed();
@@ -217,15 +217,15 @@ public final class OpeningTests {
     public static void aHardenedDoorIgnoresHandsAndAButtonOpensIt(GameTestHelper h) {
         BlockPos lower = hardened(h, new BlockPos(2, Y + 1, 3), 1);
         BlockPos other = hardened(h, new BlockPos(6, Y + 1, 3), 2);
-        Player hand = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        EcologyTests.use(h, hand, lower, Direction.NORTH);
-        EcologyTests.use(h, hand, other.above(), Direction.NORTH);
+        Player hand = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        TestPlayers.use(h, hand, lower, Direction.NORTH);
+        TestPlayers.use(h, hand, other.above(), Direction.NORTH);
         h.assertFalse(h.getBlockState(lower).getValue(DoorBlock.OPEN), "a hand does not open a Clenched Door");
         h.assertFalse(h.getBlockState(other).getValue(DoorBlock.OPEN), "nor a Calcified Door");
         BlockPos button = lower.north();
         h.setBlock(button.below(), Blocks.STONE);
         h.setBlock(button, Blocks.STONE_BUTTON.defaultBlockState().setValue(ButtonBlock.FACE, AttachFace.FLOOR));
-        EcologyTests.use(h, hand, button, Direction.UP);
+        TestPlayers.use(h, hand, button, Direction.UP);
         h.assertTrue(h.getBlockState(lower).getValue(DoorBlock.OPEN), "a button opens it");
         h.assertTrue(h.getBlockState(lower.above()).getValue(DoorBlock.OPEN), "both halves open");
         h.setBlock(other.east(), Blocks.REDSTONE_BLOCK);
@@ -261,8 +261,8 @@ public final class OpeningTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aGraftWithNoStepForTheDoorLeavesItToTheHand(GameTestHelper h) {
         BlockPos lower = door(h, new BlockPos(2, Y + 1, 2));
-        Player hand = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.CALCIFYING_GRAFT.get(), 1);
-        EcologyTests.use(h, hand, lower, Direction.NORTH);
+        Player hand = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.CALCIFYING_GRAFT.get(), 1);
+        TestPlayers.use(h, hand, lower, Direction.NORTH);
         h.assertTrue(
                 h.getBlockState(lower).getValue(DoorBlock.OPEN), "the click opens the door as an empty hand would");
         h.assertBlockPresent(EcologyModule.SPHINCTER_DOOR.get(), lower);
@@ -290,11 +290,11 @@ public final class OpeningTests {
         BlockPos powered = new BlockPos(6, Y + 1, 2);
         h.setBlock(powered.east(), Blocks.REDSTONE_BLOCK);
         door(h, powered);
-        EcologyTests.use(h, EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0), byHand, Direction.NORTH);
+        TestPlayers.use(h, TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0), byHand, Direction.NORTH);
         h.assertTrue(h.getBlockState(byHand).getValue(DoorBlock.OPEN), "open by hand");
-        Player graft = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SKELETAL_GRAFT.get(), 2);
-        EcologyTests.use(h, graft, byHand, Direction.NORTH);
-        EcologyTests.use(h, graft, powered, Direction.NORTH);
+        Player graft = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SKELETAL_GRAFT.get(), 2);
+        TestPlayers.use(h, graft, byHand, Direction.NORTH);
+        TestPlayers.use(h, graft, powered, Direction.NORTH);
         h.assertFalse(h.getBlockState(byHand).getValue(DoorBlock.OPEN), "no signal holds it, so it clenches shut");
         h.assertFalse(h.getBlockState(byHand.above()).getValue(DoorBlock.OPEN), "both halves shut");
         h.assertTrue(h.getBlockState(powered).getValue(DoorBlock.OPEN), "the signal holds the other open");
@@ -355,11 +355,11 @@ public final class OpeningTests {
     /** A door hardened once (Clenched) or twice (Calcified) by real grafts; returns its lower half. */
     private static BlockPos hardened(GameTestHelper h, BlockPos at, int tiers) {
         BlockPos lower = door(h, at);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SKELETAL_GRAFT.get(), 1);
-        EcologyTests.use(h, player, lower, Direction.NORTH);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SKELETAL_GRAFT.get(), 1);
+        TestPlayers.use(h, player, lower, Direction.NORTH);
         if (tiers > 1) {
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(EcologyModule.CALCIFYING_GRAFT.get()));
-            EcologyTests.use(h, player, lower, Direction.NORTH);
+            TestPlayers.use(h, player, lower, Direction.NORTH);
         }
         assertDoor(h, lower, tiers > 1 ? EcologyModule.CALCIFIED_DOOR.get() : EcologyModule.CLENCHED_DOOR.get());
         return lower;
@@ -367,11 +367,11 @@ public final class OpeningTests {
 
     /** A two-high wall on substrate grafted into a door facing north; returns its lower half. */
     private static BlockPos door(GameTestHelper h, BlockPos lower) {
-        h.setBlock(lower.below(), EcologyTests.mature());
+        h.setBlock(lower.below(), TestSubstrate.mature());
         h.setBlock(lower, EcologyModule.LIVING_WALL.get());
         h.setBlock(lower.above(), EcologyModule.LIVING_WALL.get());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPHINCTER_DOOR_ITEM.get(), 1);
-        EcologyTests.use(h, player, lower, Direction.NORTH);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPHINCTER_DOOR_ITEM.get(), 1);
+        TestPlayers.use(h, player, lower, Direction.NORTH);
         h.assertBlockPresent(EcologyModule.SPHINCTER_DOOR.get(), lower);
         return lower;
     }

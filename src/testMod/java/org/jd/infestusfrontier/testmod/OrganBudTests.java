@@ -57,7 +57,7 @@ public final class OrganBudTests {
     }
 
     private static Player holding(GameTestHelper h, ItemStack stack) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         return player;
     }
@@ -70,7 +70,7 @@ public final class OrganBudTests {
     /** Right click with {@code stack}; the player's hand shows what is left of it. */
     private static ItemStack feed(GameTestHelper h, BlockPos cell, ItemStack stack) {
         Player player = holding(h, stack);
-        EcologyTests.useHeld(h, player, cell, Direction.UP);
+        TestPlayers.useHeld(h, player, cell, Direction.UP);
         return player.getMainHandItem();
     }
 
@@ -345,7 +345,7 @@ public final class OrganBudTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void existingOrganItemsStillPlace(GameTestHelper h) {
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         int x = 1;
         List<Item> items = List.of(
                 ProcessingModule.DIGESTIVE_SAC_ITEM.get(),

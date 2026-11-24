@@ -60,12 +60,12 @@ public final class CrossingTests {
         h.setBlock(biomass, LogisticsModule.BIOMASS_VEIN.get());
         h.setBlock(unsealed, LogisticsModule.FLUID_VEIN.get());
         h.setBlock(item, LogisticsModule.ITEM_VEIN.get());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, LogisticsModule.SEPTUM_CROSSING_ITEM.get(), 4);
-        EcologyTests.use(h, player, unsealed, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, LogisticsModule.SEPTUM_CROSSING_ITEM.get(), 4);
+        TestPlayers.use(h, player, unsealed, Direction.UP);
         h.assertBlockPresent(LogisticsModule.FLUID_VEIN.get(), unsealed);
         h.assertValueEqual(player.getMainHandItem().getCount(), 4, "nothing spent on an unsealed cell");
-        EcologyTests.use(h, player, biomass, Direction.UP);
-        EcologyTests.use(h, player, item, Direction.NORTH);
+        TestPlayers.use(h, player, biomass, Direction.UP);
+        TestPlayers.use(h, player, item, Direction.NORTH);
         h.assertBlockPresent(LogisticsModule.SEPTUM_CROSSING.get(), biomass);
         h.assertValueEqual(value(h.getBlockState(biomass), "carrier"), "biomass", "the vein's carrier");
         h.assertValueEqual(
@@ -142,8 +142,8 @@ public final class CrossingTests {
         h.setBlock(crossing.east(), LogisticsModule.BIOMASS_VEIN.get());
         h.setBlock(crossing, crossing(LogisticsModule.BIOMASS_VEIN.get(), Direction.Axis.Y));
         h.assertTrue(h.getBlockState(crossing.north()).getValue(PipeBlock.SOUTH), "the north vein joins a passage");
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, InteractionModule.SYNAPTIC_PROBE.get(), 1);
-        EcologyTests.use(h, player, crossing, Direction.NORTH);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, InteractionModule.SYNAPTIC_PROBE.get(), 1);
+        TestPlayers.use(h, player, crossing, Direction.NORTH);
         h.assertValueEqual(
                 h.getBlockState(crossing).getValue(BlockStateProperties.AXIS),
                 Direction.Axis.Z,
@@ -276,7 +276,7 @@ public final class CrossingTests {
         BlockPos lower = new BlockPos(2, Y + 1, 1);
         h.setBlock(upper, LogisticsModule.BIOMASS_VEIN.get());
         h.setBlock(lower, LogisticsModule.BIOMASS_VEIN.get());
-        h.setBlock(lower.above(), EcologyTests.mature());
+        h.setBlock(lower.above(), TestSubstrate.mature());
         h.setBlock(new BlockPos(1, Y + 1, 1), stitch(LogisticsModule.BIOMASS_VEIN.get(), Direction.EAST, true));
         BlockPos tank = lower.below();
         h.setBlock(tank, StorageModule.BIOMASS_BLADDER.get());
@@ -294,11 +294,11 @@ public final class CrossingTests {
     public static void aStitchPlacedOnTheLowCellReachesForTheCellThePlayerFaces(GameTestHelper h) {
         BlockPos low = new BlockPos(2, Y, 2);
         h.setBlock(low, LogisticsModule.BIOMASS_VEIN.get());
-        h.setBlock(low.east(), EcologyTests.mature());
+        h.setBlock(low.east(), TestSubstrate.mature());
         h.setBlock(low.east().above(), LogisticsModule.BIOMASS_VEIN.get());
-        h.setBlock(low.west(), EcologyTests.mature());
+        h.setBlock(low.west(), TestSubstrate.mature());
         h.setBlock(low.west().above(), LogisticsModule.BIOMASS_VEIN.get());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, LogisticsModule.VASCULAR_STITCH_ITEM.get(), 3);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, LogisticsModule.VASCULAR_STITCH_ITEM.get(), 3);
         player.setYRot(Direction.EAST.toYRot());
         h.placeAt(player, player.getMainHandItem(), low, Direction.UP);
         BlockState placed = h.getBlockState(low.above());
@@ -311,7 +311,7 @@ public final class CrossingTests {
         // a step whose cells carry different things takes no stitch
         BlockPos other = new BlockPos(5, Y, 2);
         h.setBlock(other, LogisticsModule.BIOMASS_VEIN.get());
-        h.setBlock(other.east(), EcologyTests.mature());
+        h.setBlock(other.east(), TestSubstrate.mature());
         h.setBlock(other.east().above(), LogisticsModule.ITEM_VEIN.get());
         h.placeAt(player, player.getMainHandItem(), other, Direction.UP);
         h.assertBlockPresent(Blocks.AIR, other.above());
@@ -341,7 +341,7 @@ public final class CrossingTests {
         BlockPos target = new BlockPos(4, Y + 1, 1);
         h.setBlock(low, LogisticsModule.ITEM_VEIN.get());
         h.setBlock(high, LogisticsModule.ITEM_VEIN.get());
-        h.setBlock(high.below(), EcologyTests.mature());
+        h.setBlock(high.below(), TestSubstrate.mature());
         store(h, source, new ItemStack(Items.BONE, 16));
         store(h, target);
         mouth(h, source, MouthMode.OUTPUT);
@@ -381,7 +381,7 @@ public final class CrossingTests {
     private static void step(GameTestHelper h, BlockPos low, BlockPos high, Direction towardHigh) {
         h.setBlock(low, LogisticsModule.BIOMASS_VEIN.get());
         h.setBlock(high, LogisticsModule.BIOMASS_VEIN.get());
-        h.setBlock(high.below(), EcologyTests.mature());
+        h.setBlock(high.below(), TestSubstrate.mature());
         h.setBlock(low.above(), stitch(LogisticsModule.BIOMASS_VEIN.get(), towardHigh, false));
     }
 
@@ -402,7 +402,7 @@ public final class CrossingTests {
     }
 
     private static int stored(GameTestHelper h, BlockPos tank) {
-        return ProcessingTests.handler(h, tank).tank().stored().units();
+        return TestCapabilities.biomassHandler(h, tank).tank().stored().units();
     }
 
     /** The serialized value of the property named {@code name}, for properties whose type the mod keeps private. */

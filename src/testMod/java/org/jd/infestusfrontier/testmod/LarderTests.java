@@ -1,6 +1,27 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.FORKING;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.LABELS;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.RESERVE_UP;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.ROOT;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.aloneLarder;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.gel;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.grow;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.growAll;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.label;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.larder;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.open;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.plant;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.pod;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.pods;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.reserve;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.resin;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.stockOf;
+import static org.jd.infestusfrontier.testmod.CapsuleTrees.treat;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.reload;
+import static org.jd.infestusfrontier.testmod.TestCapabilities.items;
+import static org.jd.infestusfrontier.testmod.TestCapabilities.store;
+import static org.jd.infestusfrontier.testmod.TestStacks.stack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +64,6 @@ import org.jd.infestusfrontier.logistics.MouthMenu;
 import org.jd.infestusfrontier.logistics.MouthMode;
 import org.jd.infestusfrontier.logistics.api.LogisticsCapabilities;
 import org.jd.infestusfrontier.organ.OrganModule;
-import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.CapsuleStemBlock;
 import org.jd.infestusfrontier.storage.ItemCapsuleBlock;
 import org.jd.infestusfrontier.storage.ItemCapsuleMenu;
@@ -62,145 +82,24 @@ import org.jd.infestusfrontier.storage.api.ItemStore;
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
 public final class LarderTests {
-    static final BlockPos ROOT = new BlockPos(8, 2, 8);
-    /** Seed 7 forks east at tier 3, as in the stem tests. */
-    static final long FORKING = 7;
-
     private static final long EASTWARD = 8;
-    private static final int RESERVE_UP = ItemCapsulePodMenu.RESERVE_UP * ItemCapsulePodMenu.BUTTON_STEP;
     private static final int RESERVE_DOWN = ItemCapsulePodMenu.RESERVE_DOWN * ItemCapsulePodMenu.BUTTON_STEP;
     private static final int WITHDRAW = ItemCapsulePodMenu.WITHDRAW * ItemCapsulePodMenu.BUTTON_STEP;
-    /** The first label well of a Larder's screen: treatment well, three compartments, then three labels. */
-    private static final int LABELS = ItemCapsulePodMenu.COMPARTMENT + PodKind.LARDER_COMPARTMENTS;
 
     private LarderTests() {}
 
     // ---- helpers ----
 
-    static void plant(GameTestHelper h, long seed) {
-        h.setBlock(ROOT.below(), EcologyModule.LIVING_SUBSTRATE.get());
-        CapsuleStemBlock.plant(h.getLevel(), h.absolutePos(ROOT), seed);
-    }
-
-    private static boolean grow(GameTestHelper h) {
-        return BoneMealItem.growCrop(new ItemStack(Items.BONE_MEAL), h.getLevel(), h.absolutePos(ROOT));
-    }
-
-    static void growAll(GameTestHelper h) {
-        for (int fed = 0; fed < 1024 && grow(h); fed++) {}
-    }
-
-    private static boolean isPod(GameTestHelper h, BlockPos pos) {
-        return h.getBlockState(pos).is(StorageModule.ITEM_CAPSULE.get())
-                || h.getBlockState(pos).is(StorageModule.MIXED_CRAW.get())
-                || h.getBlockState(pos).is(StorageModule.LARDER.get());
-    }
-
     private static boolean isLarder(GameTestHelper h, BlockPos pos) {
         return h.getBlockState(pos).is(StorageModule.LARDER.get());
-    }
-
-    /** Every pod of the tree, in the order the template is walked. */
-    static List<BlockPos> pods(GameTestHelper h) {
-        List<BlockPos> pods = new ArrayList<>();
-        for (int x = 0; x < 16; x++)
-            for (int y = 1; y < 12; y++)
-                for (int z = 0; z < 16; z++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    if (isPod(h, pos)) pods.add(pos);
-                }
-        return pods;
-    }
-
-    static IItemHandler items(GameTestHelper h, BlockPos pos) {
-        return h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(pos), Direction.UP);
-    }
-
-    private static IItemHandler items(GameTestHelper h, BlockPos pos, Direction side) {
-        return h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(pos), side);
-    }
-
-    static ItemStore store(GameTestHelper h, BlockPos pos) {
-        return (ItemStore) items(h, pos);
-    }
-
-    static ItemStack stack(Item item, int count) {
-        return new ItemStack(item, count);
-    }
-
-    static ItemStack gel(int count) {
-        return new ItemStack(ProcessingModule.ELASTIC_GEL.get(), count);
-    }
-
-    static ItemStack resin(int count) {
-        return new ItemStack(LogisticsModule.SEALING_RESIN.get(), count);
     }
 
     private static ItemStack graft(int count) {
         return new ItemStack(EcologyModule.SKELETAL_GRAFT.get(), count);
     }
 
-    private static MenuPlayer open(GameTestHelper h, BlockPos pod) {
-        MenuPlayer player = new MenuPlayer(h.getLevel(), "larder_tests");
-        BlockPos at = h.absolutePos(pod);
-        player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() - 1.5);
-        player.openMenu((MenuProvider) h.getBlockEntity(pod), at);
-        return player;
-    }
-
-    static MenuPlayer treat(GameTestHelper h, BlockPos pod, ItemStack treatment) {
-        MenuPlayer player = open(h, pod);
-        player.containerMenu.setCarried(treatment);
-        player.containerMenu.clicked(ItemCapsulePodMenu.TREATMENT, 0, ClickType.PICKUP, player);
-        return player;
-    }
-
-    /** A pod of {@code block} standing at {@code pod}, facing north, with no support: nothing here needs any. */
-    private static BlockPos pod(
-            GameTestHelper h, BlockPos pod, net.minecraft.world.level.block.Block block, int grade) {
-        h.setBlock(
-                pod,
-                block.defaultBlockState()
-                        .setValue(ItemCapsuleBlock.GRADE, grade)
-                        .setValue(ItemCapsuleBlock.FACING, Direction.NORTH));
-        return pod;
-    }
-
-    private static BlockPos larder(GameTestHelper h, BlockPos pod, int grade) {
-        return pod(h, pod, StorageModule.LARDER.get(), grade);
-    }
-
-    static BlockPos aloneLarder(GameTestHelper h, int grade) {
-        h.setBlock(ROOT.below(), Blocks.STONE);
-        return larder(h, ROOT, grade);
-    }
-
-    static CapsuleStock stockOf(GameTestHelper h, BlockPos pod) {
-        CapsuleStock stock = h.getBlockEntity(pod).collectComponents().get(StorageModule.CAPSULE_STOCK.get());
-        return stock == null ? CapsuleStock.EMPTY : stock;
-    }
-
     private static CompoundTag saved(GameTestHelper h, BlockEntity entity) {
         return entity.saveWithFullMetadata(h.getLevel().registryAccess());
-    }
-
-    /** Steps compartment {@code compartment}'s reserve at the pod's screen to {@code wanted}, up through the settings. */
-    static void reserve(GameTestHelper h, BlockPos pod, int compartment, int wanted) {
-        MenuPlayer player = open(h, pod);
-        for (int i = 0; i < 16 && stockOf(h, pod).mark(compartment).reserve() != wanted; i++)
-            player.containerMenu.clickMenuButton(player, RESERVE_UP + compartment);
-        player.closeContainer();
-        h.assertValueEqual(
-                stockOf(h, pod).mark(compartment).reserve(), wanted, "reserve of compartment " + compartment);
-    }
-
-    /** Labels compartment {@code compartment} with {@code item} by clicking it on the label well. */
-    static void label(GameTestHelper h, BlockPos pod, int compartment, Item item) {
-        MenuPlayer player = open(h, pod);
-        player.containerMenu.setCarried(stack(item, 1));
-        player.containerMenu.clicked(LABELS + compartment, 0, ClickType.PICKUP, player);
-        player.closeContainer();
-        h.assertTrue(stockOf(h, pod).mark(compartment).label().is(item), "labelled " + item);
     }
 
     static int reserveOf(GameTestHelper h, BlockPos pod, int compartment) {
@@ -902,7 +801,7 @@ public final class LarderTests {
         h.assertTrue(kept.equals(before), "and exactly its stock, labels and reserves");
         h.assertValueEqual(dropped.getMaxStackSize(), 1, "a Larder with stock does not stack");
         h.assertValueEqual(items(h, ROOT).getSlots(), slots - 3, "the tree goes on without its compartments");
-        Player builder = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.LARDER_ITEM.get(), 1);
+        Player builder = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.LARDER_ITEM.get(), 1);
         builder.setItemInHand(InteractionHand.MAIN_HAND, dropped.copy());
         h.placeAt(builder, builder.getMainHandItem(), pod.relative(facing.getOpposite()), facing);
         h.assertTrue(
@@ -939,7 +838,7 @@ public final class LarderTests {
                 for (int z = 0; z < 16; z++)
                     if (h.getBlockState(new BlockPos(x, y, z)).is(StorageModule.CAPSULE_STEM.get())) cells++;
         // a Creative player breaking one gets it back whole
-        Player creative = EcologyTests.holding(h, GameType.CREATIVE, Items.AIR, 1);
+        Player creative = TestPlayers.holding(h, GameType.CREATIVE, Items.AIR, 1);
         BlockPos first = pods.get(0);
         h.getBlockState(first)
                 .getBlock()

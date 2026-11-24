@@ -28,7 +28,6 @@ import org.jd.infestusfrontier.processing.BatchOrganBlock;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.processing.api.BatchOrganContents;
 import org.jd.infestusfrontier.processing.api.PalmContents;
-import org.jd.infestusfrontier.testmod.WorkshopAdvancementTests.Worker;
 
 /**
  * An organ menu belongs to the block entity it was opened on. Breaking an organ and putting the same block back before
@@ -75,12 +74,12 @@ public final class OrganMenuLifecycleTests {
     }
 
     private static int palmHolds(GameTestHelper h, Item item) {
-        return count(ShapingPalmTests.grid(h, ShapingPalmTests.AT).grid(), item);
+        return count(PalmGrid.grid(h, PalmGrid.AT).grid(), item);
     }
 
     /** What the player has: the inventory and the cursor. */
     private static int carried(Worker player, Item item) {
-        return ShapingPalmTests.total(player, item);
+        return PalmGrid.total(player, item);
     }
 
     /** What lies dropped near {@code at}: loose items and what a dropped organ carries inside. */
@@ -197,11 +196,11 @@ public final class OrganMenuLifecycleTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aPalmMenuOfABrokenAndReplacedPalmCannotMoveItems(GameTestHelper h) {
-        BlockPos at = ShapingPalmTests.palm(h);
+        BlockPos at = PalmGrid.palm(h);
         Worker viewer = new Worker(h, "old_palm_viewer");
         AbstractContainerMenu old = viewer.open(h, at);
         old.setCarried(new ItemStack(Items.OAK_PLANKS, 5));
-        click(viewer, old, ShapingPalmTests.CELL, ClickType.PICKUP);
+        click(viewer, old, PalmGrid.CELL, ClickType.PICKUP);
         h.assertValueEqual(palmHolds(h, Items.OAK_PLANKS), 5, "the planks are in the Palm's grid");
         give(viewer, old, Items.OAK_PLANKS, 4, 2);
         int firstInventory = old.slots.size() - 36;
@@ -211,10 +210,10 @@ public final class OrganMenuLifecycleTests {
         h.assertFalse(old.stillValid(viewer), "a Palm of the same type is not the Palm the screen was opened on");
         h.assertValueEqual(dropped(h, at, Items.OAK_PLANKS), 5, "the broken Palm carries its planks");
 
-        click(viewer, old, ShapingPalmTests.CELL, ClickType.QUICK_MOVE);
+        click(viewer, old, PalmGrid.CELL, ClickType.QUICK_MOVE);
         click(viewer, old, firstInventory, ClickType.QUICK_MOVE);
-        click(viewer, old, ShapingPalmTests.CELL + 1, ClickType.PICKUP);
-        click(viewer, old, ShapingPalmTests.CELL + 1, ClickType.PICKUP);
+        click(viewer, old, PalmGrid.CELL + 1, ClickType.PICKUP);
+        click(viewer, old, PalmGrid.CELL + 1, ClickType.PICKUP);
 
         h.assertValueEqual(carried(viewer, Items.OAK_PLANKS), 6, "the viewer keeps exactly what they brought");
         h.assertValueEqual(dropped(h, at, Items.OAK_PLANKS), 5, "the drop is not copied from or added to");
@@ -224,7 +223,7 @@ public final class OrganMenuLifecycleTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aMenuOpenedOnTheReplacementPalmWorks(GameTestHelper h) {
-        BlockPos at = ShapingPalmTests.palm(h);
+        BlockPos at = PalmGrid.palm(h);
         Worker viewer = new Worker(h, "palm_old");
         AbstractContainerMenu old = viewer.open(h, at);
         h.getLevel().destroyBlock(h.absolutePos(at), true);
@@ -236,7 +235,7 @@ public final class OrganMenuLifecycleTests {
         next.getInventory().items.set(9, new ItemStack(Items.COBBLESTONE, 7));
         click(next, fresh, fresh.slots.size() - 36, ClickType.QUICK_MOVE);
         h.assertValueEqual(palmHolds(h, Items.COBBLESTONE), 7, "the new screen fills the replacement");
-        click(next, fresh, ShapingPalmTests.CELL, ClickType.QUICK_MOVE);
+        click(next, fresh, PalmGrid.CELL, ClickType.QUICK_MOVE);
         h.assertValueEqual(palmHolds(h, Items.COBBLESTONE), 0, "and empties it");
         h.assertValueEqual(carried(next, Items.COBBLESTONE), 7, "back to the viewer");
         h.succeed();

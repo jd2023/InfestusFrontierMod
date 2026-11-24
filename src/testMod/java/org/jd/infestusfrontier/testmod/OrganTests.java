@@ -35,7 +35,7 @@ public final class OrganTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void budPlacesOnlyOnLivingSubstrate(GameTestHelper h) {
         h.setBlock(GROUND, Blocks.STONE);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, OrganModule.ORGAN_BUD_ITEM.get(), 1);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, OrganModule.ORGAN_BUD_ITEM.get(), 1);
         h.placeAt(player, player.getMainHandItem(), GROUND, Direction.UP);
         h.assertBlockPresent(Blocks.AIR, BUD);
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "bud still in hand");
@@ -58,8 +58,8 @@ public final class OrganTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void organsAreHardToBreakAndTheBladeCutsThemFast(GameTestHelper h) {
         BlockPos at = h.absolutePos(BUD);
-        Player hand = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-        Player surgeon = EcologyTests.holding(h, GameType.SURVIVAL, InteractionModule.SURGICAL_BLADE.get(), 1);
+        Player hand = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player surgeon = TestPlayers.holding(h, GameType.SURVIVAL, InteractionModule.SURGICAL_BLADE.get(), 1);
         hand.setOnGround(true);
         surgeon.setOnGround(true);
         List<Block> organs = new ArrayList<>();
@@ -133,7 +133,7 @@ public final class OrganTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void ironABoneAndASheetMakeTheBlade(GameTestHelper h) {
-        ItemStack blade = M1RouteTests.craft(
+        ItemStack blade = TestCrafting.craft(
                 h,
                 List.of(
                         new ItemStack(Items.IRON_INGOT),

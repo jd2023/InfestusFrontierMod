@@ -32,9 +32,9 @@ public final class InteractionTests {
     public static void organsStepAsideForTheProbe(GameTestHelper h) {
         h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
         h.setBlock(TARGET, ProcessingModule.CULTURE_BOWL.get());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, InteractionModule.SYNAPTIC_PROBE.get(), 1);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, InteractionModule.SYNAPTIC_PROBE.get(), 1);
         h.assertValueEqual(
-                EcologyTests.useHeld(h, player, TARGET, Direction.UP),
+                TestPlayers.useHeld(h, player, TARGET, Direction.UP),
                 ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
                 "the bowl leaves the probe to its own use");
         BlockPos absolute = h.absolutePos(TARGET);
@@ -52,7 +52,7 @@ public final class InteractionTests {
         h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
         h.setBlock(TARGET, ProcessingModule.DIGESTIVE_SAC.get());
         h.assertValueEqual(probe(h), InteractionResult.CONSUME, "the probe acts on a sac");
-        h.assertValueEqual(ProcessingTests.handler(h, TARGET).tank().stored(), Biomass.ZERO, "tank unchanged");
+        h.assertValueEqual(TestCapabilities.biomassHandler(h, TARGET).tank().stored(), Biomass.ZERO, "tank unchanged");
         h.succeed();
     }
 
@@ -64,7 +64,7 @@ public final class InteractionTests {
     }
 
     private static InteractionResult probe(GameTestHelper h) {
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, InteractionModule.SYNAPTIC_PROBE.get(), 1);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, InteractionModule.SYNAPTIC_PROBE.get(), 1);
         BlockPos absolute = h.absolutePos(TARGET);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(absolute), Direction.UP, absolute, false);
         ItemStack stack = player.getMainHandItem();

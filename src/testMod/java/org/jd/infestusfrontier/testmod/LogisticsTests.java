@@ -1,5 +1,7 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.TestCapabilities.biomassIn;
+
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -45,16 +47,16 @@ public final class LogisticsTests {
         BlockPos mature = new BlockPos(3, Y, 1);
         BlockPos covered = new BlockPos(5, Y, 1);
         h.setBlock(basic, EcologyModule.LIVING_SUBSTRATE.get());
-        h.setBlock(mature, EcologyTests.mature());
-        h.setBlock(covered, EcologyTests.mature());
+        h.setBlock(mature, TestSubstrate.mature());
+        h.setBlock(covered, TestSubstrate.mature());
         h.setBlock(covered.above(), Blocks.STONE);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, LogisticsModule.CAPILLARY_GEL.get(), 3);
-        EcologyTests.use(h, player, basic, Direction.UP);
-        EcologyTests.use(h, player, covered, Direction.NORTH);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, LogisticsModule.CAPILLARY_GEL.get(), 3);
+        TestPlayers.use(h, player, basic, Direction.UP);
+        TestPlayers.use(h, player, covered, Direction.NORTH);
         h.assertBlockPresent(EcologyModule.LIVING_SUBSTRATE.get(), basic);
         h.assertBlockPresent(EcologyModule.LIVING_SUBSTRATE.get(), covered);
         h.assertValueEqual(player.getMainHandItem().getCount(), 3, "nothing spent on a basic or a covered cell");
-        EcologyTests.use(h, player, mature, Direction.UP);
+        TestPlayers.use(h, player, mature, Direction.UP);
         h.assertBlockPresent(LogisticsModule.BIOMASS_VEIN.get(), mature);
         h.assertValueEqual(player.getMainHandItem().getCount(), 2, "one gel spent");
         h.setBlock(mature.east(), LogisticsModule.BIOMASS_VEIN.get());
@@ -70,7 +72,7 @@ public final class LogisticsTests {
     public static void aJunctionPumpsABladderThroughVeinsIntoALoomAndOnToABladder(GameTestHelper h) {
         // ground row at y=1 from x=1 to x=6; the source bladder at x=1, the junction at x=2, veins under x=2..5, the
         // loom on x=4, a tank on x=5
-        for (int x = 1; x <= 6; x++) h.setBlock(new BlockPos(x, Y, 1), EcologyTests.mature());
+        for (int x = 1; x <= 6; x++) h.setBlock(new BlockPos(x, Y, 1), TestSubstrate.mature());
         BlockPos source = new BlockPos(1, Y + 1, 1);
         BlockPos junction = new BlockPos(2, Y + 1, 1);
         BlockPos loom = new BlockPos(4, Y + 1, 1);
@@ -88,9 +90,12 @@ public final class LogisticsTests {
         h.setBlock(loom, ProcessingModule.BONE_LOOM.get());
         h.setBlock(sink, StorageModule.BIOMASS_BLADDER.get());
         h.runAfterDelay(150, () -> {
-            int loomHas = ProcessingTests.handler(h, loom).tank().stored().units();
-            int sinkHas = ProcessingTests.handler(h, sink).tank().stored().units();
-            int sourceHas = ProcessingTests.handler(h, source).tank().stored().units();
+            int loomHas =
+                    TestCapabilities.biomassHandler(h, loom).tank().stored().units();
+            int sinkHas =
+                    TestCapabilities.biomassHandler(h, sink).tank().stored().units();
+            int sourceHas =
+                    TestCapabilities.biomassHandler(h, source).tank().stored().units();
             h.assertValueEqual(loomHas, 1000, "the loom on the vein filled first, to its capacity");
             h.assertTrue(sinkHas > 0, "the rest flows on to the tank at the end");
             int inTransit = 0;
@@ -154,9 +159,19 @@ public final class LogisticsTests {
                             "the fork took the transfer"));
         h.runAtTickTime(80, () -> {
             h.assertValueEqual(
-                    ProcessingTests.handler(h, north.above()).tank().stored().units(), 500, "north half");
+                    TestCapabilities.biomassHandler(h, north.above())
+                            .tank()
+                            .stored()
+                            .units(),
+                    500,
+                    "north half");
             h.assertValueEqual(
-                    ProcessingTests.handler(h, south.above()).tank().stored().units(), 500, "south half");
+                    TestCapabilities.biomassHandler(h, south.above())
+                            .tank()
+                            .stored()
+                            .units(),
+                    500,
+                    "south half");
             h.succeed();
         });
     }
@@ -187,7 +202,8 @@ public final class LogisticsTests {
                 250,
                 "one transfer in");
         h.runAtTickTime(60, () -> {
-            h.assertValueEqual(ProcessingTests.handler(h, tank).tank().stored().units(), 250, "the transfer came down");
+            h.assertValueEqual(
+                    TestCapabilities.biomassHandler(h, tank).tank().stored().units(), 250, "the transfer came down");
             h.succeed();
         });
     }
@@ -223,22 +239,22 @@ public final class LogisticsTests {
         BlockState sealedVein =
                 LogisticsModule.FLUID_VEIN.get().defaultBlockState().setValue(VeinBlock.SEALED, true);
         h.setBlock(junctionGround, sealedVein);
-        h.setBlock(vein, EcologyTests.mature());
+        h.setBlock(vein, TestSubstrate.mature());
         h.setBlock(bowlGround, sealedVein);
         h.setBlock(bowl, ProcessingModule.CULTURE_BOWL.get());
-        Player grafter = EcologyTests.holding(h, GameType.SURVIVAL, LogisticsModule.FILTER_MEMBRANE.get(), 1);
-        EcologyTests.use(h, grafter, vein, Direction.UP);
+        Player grafter = TestPlayers.holding(h, GameType.SURVIVAL, LogisticsModule.FILTER_MEMBRANE.get(), 1);
+        TestPlayers.use(h, grafter, vein, Direction.UP);
         h.assertBlockPresent(LogisticsModule.FLUID_VEIN.get(), vein);
         h.assertFalse(h.getBlockState(vein).getValue(VeinBlock.SEALED), "unsealed at first");
         IFluidHandler unsealed =
                 h.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, h.absolutePos(vein), Direction.UP);
         h.assertTrue(unsealed == null, "an unsealed vein exposes no network access");
-        Player sealer = EcologyTests.holding(h, GameType.SURVIVAL, LogisticsModule.SEALING_RESIN.get(), 1);
-        EcologyTests.use(h, sealer, vein, Direction.UP);
+        Player sealer = TestPlayers.holding(h, GameType.SURVIVAL, LogisticsModule.SEALING_RESIN.get(), 1);
+        TestPlayers.use(h, sealer, vein, Direction.UP);
         h.assertTrue(h.getBlockState(vein).getValue(VeinBlock.SEALED), "sealed");
         h.assertTrue(sealer.getMainHandItem().isEmpty(), "the resin is spent");
-        Player sealAgain = EcologyTests.holding(h, GameType.SURVIVAL, LogisticsModule.SEALING_RESIN.get(), 1);
-        EcologyTests.use(h, sealAgain, vein, Direction.UP);
+        Player sealAgain = TestPlayers.holding(h, GameType.SURVIVAL, LogisticsModule.SEALING_RESIN.get(), 1);
+        TestPlayers.use(h, sealAgain, vein, Direction.UP);
         h.assertValueEqual(sealAgain.getMainHandItem().getCount(), 1, "a sealed vein takes no second resin");
         IFluidHandler sealed =
                 h.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, h.absolutePos(vein), Direction.UP);
@@ -289,7 +305,7 @@ public final class LogisticsTests {
         h.getLevel()
                 .getCapability(Capabilities.FluidHandler.BLOCK, h.absolutePos(cell), Direction.UP)
                 .fill(BiomassFluids.of(Biomass.of(200)), IFluidHandler.FluidAction.EXECUTE);
-        Player creative = EcologyTests.holding(h, GameType.CREATIVE, Items.AIR, 0);
+        Player creative = TestPlayers.holding(h, GameType.CREATIVE, Items.AIR, 0);
         BlockState state = h.getBlockState(cell);
         state.getBlock().playerWillDestroy(h.getLevel(), h.absolutePos(cell), state, creative);
         h.getLevel().removeBlock(h.absolutePos(cell), false);
@@ -303,23 +319,23 @@ public final class LogisticsTests {
     public static void theProbeCyclesAJunctionPortAndSneakingReadsIt(GameTestHelper h) {
         BlockPos ground = new BlockPos(1, Y, 1);
         BlockPos junction = ground.above();
-        h.setBlock(ground, EcologyTests.mature());
+        h.setBlock(ground, TestSubstrate.mature());
         h.setBlock(junction, LogisticsModule.VASCULAR_JUNCTION.get());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, InteractionModule.SYNAPTIC_PROBE.get(), 1);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, InteractionModule.SYNAPTIC_PROBE.get(), 1);
         var north = VascularJunctionBlock.PORT.get(Direction.NORTH);
         h.assertValueEqual(h.getBlockState(junction).getValue(north), Port.CLOSED, "closed at first");
-        EcologyTests.use(h, player, junction, Direction.NORTH);
+        TestPlayers.use(h, player, junction, Direction.NORTH);
         h.assertValueEqual(h.getBlockState(junction).getValue(north), Port.INTAKE, "then intake");
-        EcologyTests.use(h, player, junction, Direction.NORTH);
+        TestPlayers.use(h, player, junction, Direction.NORTH);
         h.assertValueEqual(h.getBlockState(junction).getValue(north), Port.OUTLET, "then outlet");
-        EcologyTests.use(h, player, junction, Direction.NORTH);
+        TestPlayers.use(h, player, junction, Direction.NORTH);
         h.assertValueEqual(h.getBlockState(junction).getValue(north), Port.CLOSED, "then closed again");
         h.assertValueEqual(
                 h.getBlockState(junction).getValue(VascularJunctionBlock.PORT.get(Direction.UP)),
                 Port.CLOSED,
                 "other faces untouched");
         player.setShiftKeyDown(true);
-        EcologyTests.use(h, player, junction, Direction.NORTH);
+        TestPlayers.use(h, player, junction, Direction.NORTH);
         h.assertValueEqual(h.getBlockState(junction).getValue(north), Port.CLOSED, "sneaking reads, it does not cycle");
         IFluidHandler byHand =
                 h.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, h.absolutePos(junction), null);
@@ -345,15 +361,5 @@ public final class LogisticsTests {
                 h.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, h.absolutePos(tank), Direction.UP);
         h.assertValueEqual(
                 handler.fill(BiomassFluids.of(Biomass.of(mb)), IFluidHandler.FluidAction.EXECUTE), mb, "filled " + mb);
-    }
-
-    static int biomassIn(GameTestHelper h, BlockPos pos) {
-        IFluidHandler handler = h.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, h.absolutePos(pos), null);
-        if (handler == null) return 0;
-        int total = 0;
-        for (int tank = 0; tank < handler.getTanks(); tank++)
-            if (BiomassFluids.isBiomass(handler.getFluidInTank(tank)))
-                total += handler.getFluidInTank(tank).getAmount();
-        return total;
     }
 }

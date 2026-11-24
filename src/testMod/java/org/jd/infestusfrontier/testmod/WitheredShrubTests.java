@@ -72,19 +72,19 @@ public final class WitheredShrubTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = BATCH)
     public static void cultureWithersEverySupportedPlantAndKeepsItsIdentity(GameTestHelper h) {
-        Player player = EcologyTests.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), 1);
+        Player player = TestPlayers.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), 1);
         int x = 1;
         for (BlockState plant : LIVING) {
             BlockPos ground = new BlockPos(x, 1, 1 + (x & 1));
             h.setBlock(ground, Blocks.GRASS_BLOCK);
             h.setBlock(ground.above(), plant);
-            EcologyTests.use(h, player, ground, Direction.UP);
-            EcologyTests.assertStage(h, ground, SubstrateStage.BASIC);
+            TestPlayers.use(h, player, ground, Direction.UP);
+            TestSubstrate.assertStage(h, ground, SubstrateStage.BASIC);
             h.assertValueEqual(h.getBlockState(ground.above()), dead(plant), "the dead form of " + plant);
             x++;
         }
         h.runAfterDelay(5, () -> {
-            WitheredFlowerTests.assertNoItems(h);
+            TestDrops.assertNoItems(h);
             h.succeed();
         });
     }
@@ -93,33 +93,33 @@ public final class WitheredShrubTests {
     public static void cultureIsUsedUpOnAShrub(GameTestHelper h) {
         h.setBlock(GROUND, Blocks.GRASS_BLOCK);
         h.setBlock(PLANT, berry(3));
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
-        EcologyTests.use(h, player, GROUND, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        TestPlayers.use(h, player, GROUND, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 0, "the culture was used");
         h.assertValueEqual(h.getBlockState(PLANT), deadBerry(3), "the bush keeps its age");
         h.runAfterDelay(5, () -> {
-            WitheredFlowerTests.assertNoItems(h);
+            TestDrops.assertNoItems(h);
             h.succeed();
         });
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = BATCH, timeoutTicks = 100)
     public static void theWaveWithersTheShrubsItReaches(GameTestHelper h) {
-        h.setBlock(CENTER, EcologyTests.mature());
+        h.setBlock(CENTER, TestSubstrate.mature());
         h.setBlock(CENTER.north(), Blocks.OAK_PLANKS);
         h.setBlock(CENTER.south(), Blocks.OAK_PLANKS);
         h.setBlock(CENTER.east(), Blocks.DIRT);
         h.setBlock(CENTER.east().above(), berry(2));
         h.setBlock(CENTER.west(), Blocks.GRASS_BLOCK);
         h.setBlock(CENTER.west().above(), Blocks.SPRUCE_SAPLING);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.BONE_MEAL, 1);
-        EcologyTests.use(h, player, CENTER, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.BONE_MEAL, 1);
+        TestPlayers.use(h, player, CENTER, Direction.UP);
         h.runAfterDelay(LivingSubstrateBlock.GROWTH_DELAY_TICKS + 2, () -> {
-            EcologyTests.assertStage(h, CENTER.east(), SubstrateStage.BASIC);
-            EcologyTests.assertStage(h, CENTER.west(), SubstrateStage.BASIC);
+            TestSubstrate.assertStage(h, CENTER.east(), SubstrateStage.BASIC);
+            TestSubstrate.assertStage(h, CENTER.west(), SubstrateStage.BASIC);
             h.assertValueEqual(h.getBlockState(CENTER.east().above()), deadBerry(2), "the bush");
             h.assertValueEqual(h.getBlockState(CENTER.west().above()), sapling(SaplingSource.SPRUCE), "the sapling");
-            WitheredFlowerTests.assertNoItems(h);
+            TestDrops.assertNoItems(h);
             h.succeed();
         });
     }
@@ -133,7 +133,7 @@ public final class WitheredShrubTests {
                 Blocks.CHERRY_SAPLING,
                 Blocks.BROWN_MUSHROOM,
                 Blocks.MANGROVE_PROPAGULE);
-        Player culture = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), excluded.size());
+        Player culture = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), excluded.size());
         int x = 1;
         for (Block plant : excluded) {
             BlockPos ground = new BlockPos(x, 1, 1 + (x & 1));
@@ -143,7 +143,7 @@ public final class WitheredShrubTests {
                             h.absolutePos(ground.above()),
                             plant.defaultBlockState(),
                             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-            EcologyTests.use(h, culture, ground, Direction.UP);
+            TestPlayers.use(h, culture, ground, Direction.UP);
             x++;
         }
         h.assertValueEqual(culture.getMainHandItem().getCount(), excluded.size(), "culture is refused, none used up");
@@ -155,7 +155,7 @@ public final class WitheredShrubTests {
             x++;
         }
         h.runAfterDelay(5, () -> {
-            WitheredFlowerTests.assertNoItems(h);
+            TestDrops.assertNoItems(h);
             h.succeed();
         });
     }
@@ -167,16 +167,16 @@ public final class WitheredShrubTests {
         h.setBlock(PLANT, Blocks.WHEAT);
         h.setBlock(GROUND.east(2), Blocks.GRASS_BLOCK);
         h.setBlock(PLANT.east(2), Blocks.POTTED_OAK_SAPLING);
-        Player culture = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 2);
-        EcologyTests.use(h, culture, GROUND, Direction.UP);
+        Player culture = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 2);
+        TestPlayers.use(h, culture, GROUND, Direction.UP);
         h.assertBlockPresent(Blocks.FARMLAND, GROUND);
         h.assertBlockPresent(Blocks.WHEAT, PLANT);
-        EcologyTests.use(h, culture, GROUND.east(2), Direction.UP);
+        TestPlayers.use(h, culture, GROUND.east(2), Direction.UP);
         h.assertBlockPresent(Blocks.GRASS_BLOCK, GROUND.east(2));
         h.assertBlockPresent(Blocks.POTTED_OAK_SAPLING, PLANT.east(2));
         h.assertValueEqual(culture.getMainHandItem().getCount(), 2, "no culture used");
         h.runAfterDelay(5, () -> {
-            WitheredFlowerTests.assertNoItems(h);
+            TestDrops.assertNoItems(h);
             h.succeed();
         });
     }
@@ -245,14 +245,14 @@ public final class WitheredShrubTests {
     public static void aDeadBerryBushCannotBePickedGrownOrFed(GameTestHelper h) {
         for (int age = 0; age < 4; age++) {
             standDead(h, berry(age));
-            Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
-            EcologyTests.use(h, player, PLANT, Direction.UP);
-            Player boneMeal = EcologyTests.holding(h, GameType.SURVIVAL, Items.BONE_MEAL, 3);
-            EcologyTests.use(h, boneMeal, PLANT, Direction.UP);
-            EcologyTests.use(h, boneMeal, GROUND, Direction.UP);
+            Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            TestPlayers.use(h, player, PLANT, Direction.UP);
+            Player boneMeal = TestPlayers.holding(h, GameType.SURVIVAL, Items.BONE_MEAL, 3);
+            TestPlayers.use(h, boneMeal, PLANT, Direction.UP);
+            TestPlayers.use(h, boneMeal, GROUND, Direction.UP);
             h.assertValueEqual(boneMeal.getMainHandItem().getCount(), 3, "bone meal is kept");
             h.assertValueEqual(h.getBlockState(PLANT), deadBerry(age), "no berries picked, none grown");
-            WitheredFlowerTests.assertNoItems(h);
+            TestDrops.assertNoItems(h);
         }
         h.succeed();
     }
@@ -345,7 +345,7 @@ public final class WitheredShrubTests {
     /** A creative player's break goes through the block's own hook and the removal after it: no drop at all. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = BATCH)
     public static void aCreativeBreakDropsNothing(GameTestHelper h) {
-        Player creative = EcologyTests.holding(h, GameType.CREATIVE, Items.AIR, 0);
+        Player creative = TestPlayers.holding(h, GameType.CREATIVE, Items.AIR, 0);
         for (BlockState plant : LIVING) {
             standDead(h, plant);
             BlockPos at = h.absolutePos(PLANT);
@@ -392,11 +392,11 @@ public final class WitheredShrubTests {
     /** Neither bone meal nor time makes a Withered Sapling a tree. */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = BATCH, timeoutTicks = 150)
     public static void aWitheredSaplingNeverGrowsATree(GameTestHelper h) {
-        h.setBlock(GROUND, EcologyTests.mature());
+        h.setBlock(GROUND, TestSubstrate.mature());
         for (Direction side : Direction.Plane.HORIZONTAL) h.setBlock(GROUND.relative(side), Blocks.OAK_PLANKS);
         h.setBlock(PLANT, sapling(SaplingSource.OAK));
-        Player boneMeal = EcologyTests.holding(h, GameType.SURVIVAL, Items.BONE_MEAL, 4);
-        for (int i = 0; i < 4; i++) EcologyTests.use(h, boneMeal, PLANT, Direction.UP);
+        Player boneMeal = TestPlayers.holding(h, GameType.SURVIVAL, Items.BONE_MEAL, 4);
+        for (int i = 0; i < 4; i++) TestPlayers.use(h, boneMeal, PLANT, Direction.UP);
         h.assertValueEqual(boneMeal.getMainHandItem().getCount(), 4, "bone meal is kept");
         ServerLevel level = h.getLevel();
         for (int i = 0; i < 40; i++) {
@@ -415,43 +415,43 @@ public final class WitheredShrubTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = BATCH)
     public static void repeatedTreatmentOfADeadShrubYieldsNothing(GameTestHelper h) {
-        h.setBlock(GROUND, EcologyTests.mature());
+        h.setBlock(GROUND, TestSubstrate.mature());
         for (Direction side : Direction.Plane.HORIZONTAL) h.setBlock(GROUND.relative(side), Blocks.OAK_PLANKS);
         for (BlockState plant : List.of(deadBerry(3), sapling(SaplingSource.BIRCH))) {
             standDeadOn(h, plant);
-            Player culture = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 2);
-            EcologyTests.use(h, culture, PLANT, Direction.UP);
-            EcologyTests.use(h, culture, GROUND, Direction.UP);
+            Player culture = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 2);
+            TestPlayers.use(h, culture, PLANT, Direction.UP);
+            TestPlayers.use(h, culture, GROUND, Direction.UP);
             h.assertValueEqual(culture.getMainHandItem().getCount(), 2, "culture is kept");
-            Player boneMeal = EcologyTests.holding(h, GameType.SURVIVAL, Items.BONE_MEAL, 2);
-            EcologyTests.use(h, boneMeal, GROUND, Direction.UP);
+            Player boneMeal = TestPlayers.holding(h, GameType.SURVIVAL, Items.BONE_MEAL, 2);
+            TestPlayers.use(h, boneMeal, GROUND, Direction.UP);
             h.assertValueEqual(boneMeal.getMainHandItem().getCount(), 2, "bone meal is kept");
             h.assertValueEqual(h.getBlockState(PLANT), plant, "the dead plant is unchanged");
-            EcologyTests.assertStage(h, GROUND, SubstrateStage.MATURE);
-            EcologyTests.assertVigor(h, GROUND, 0);
+            TestSubstrate.assertStage(h, GROUND, SubstrateStage.MATURE);
+            TestSubstrate.assertVigor(h, GROUND, 0);
         }
         h.runAfterDelay(5, () -> {
-            WitheredFlowerTests.assertNoItems(h);
+            TestDrops.assertNoItems(h);
             h.succeed();
         });
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = BATCH, timeoutTicks = 150)
     public static void dormantSubstrateLeavesALaterShrubAlone(GameTestHelper h) {
-        h.setBlock(GROUND, EcologyTests.mature());
+        h.setBlock(GROUND, TestSubstrate.mature());
         h.setBlock(GROUND.east(), Blocks.GRASS_BLOCK);
         h.setBlock(PLANT.east(), berry(3));
         h.runAfterDelay(100, () -> {
             h.assertBlockPresent(Blocks.GRASS_BLOCK, GROUND.east());
             h.assertValueEqual(h.getBlockState(PLANT.east()), berry(3), "the living bush stands");
-            EcologyTests.assertVigor(h, GROUND, 0);
+            TestSubstrate.assertVigor(h, GROUND, 0);
             h.succeed();
         });
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = BATCH)
     public static void pickBlockGivesThePlantItWas(GameTestHelper h) {
-        h.setBlock(GROUND, EcologyTests.mature());
+        h.setBlock(GROUND, TestSubstrate.mature());
         for (BlockState plant : LIVING) {
             standDead(h, plant);
             BlockState state = h.getBlockState(PLANT);
@@ -466,7 +466,7 @@ public final class WitheredShrubTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = BATCH)
     public static void aDeadShrubBurnsAsReadilyAsTheLivingOne(GameTestHelper h) {
-        h.setBlock(GROUND, EcologyTests.mature());
+        h.setBlock(GROUND, TestSubstrate.mature());
         BlockPos at = h.absolutePos(PLANT);
         for (BlockState plant : LIVING) {
             standDead(h, plant);
@@ -485,7 +485,7 @@ public final class WitheredShrubTests {
         int x = 1;
         for (BlockState plant : LIVING) {
             BlockPos ground = new BlockPos(x, 1, 3);
-            h.setBlock(ground, EcologyTests.mature());
+            h.setBlock(ground, TestSubstrate.mature());
             h.setBlock(ground.above(), dead(plant));
             x++;
         }
@@ -608,12 +608,12 @@ public final class WitheredShrubTests {
                             chest.countItem(EcologyModule.SPORE_CULTURE.get()) >= LIVING.size(),
                             "culture for every plant");
                     h.assertTrue(chest.countItem(Items.SHEARS) >= 1, "shears for the undergrowth");
-                    Player gardener = EcologyTests.holding(
-                            h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), LIVING.size());
+                    Player gardener =
+                            TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), LIVING.size());
                     for (int i = 0; i < LIVING.size(); i++) {
                         BlockPos plant = yard.at(new BlockPos(FIRST_X + i, -60, LIVING_Z));
                         h.assertValueEqual(level.getBlockState(plant), LIVING.get(i), "the living plant " + i);
-                        EcologyTests.useCulture(level, gardener, plant.below());
+                        TestPlayers.useCulture(level, gardener, plant.below());
                         h.assertValueEqual(level.getBlockState(plant), dead(LIVING.get(i)), "its dead form " + i);
                         h.assertTrue(
                                 level.getBlockState(plant.below()).is(EcologyModule.LIVING_SUBSTRATE.get()),
@@ -624,11 +624,11 @@ public final class WitheredShrubTests {
                                 "the exhibit's dead twin " + i);
                     }
                     h.assertValueEqual(gardener.getMainHandItem().getCount(), 0, "one culture a plant");
-                    Player spare = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+                    Player spare = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
                     for (int i = 0; i < EXCLUDED_PLANTS.size(); i++) {
                         BlockPos plant = yard.at(new BlockPos(FIRST_X + i, -60, EXCLUDED_Z));
                         h.assertTrue(level.getBlockState(plant).is(EXCLUDED_PLANTS.get(i)), "excluded plant " + i);
-                        EcologyTests.useCulture(level, spare, plant.below());
+                        TestPlayers.useCulture(level, spare, plant.below());
                         h.assertTrue(level.getBlockState(plant).is(EXCLUDED_PLANTS.get(i)), "it stands, untouched");
                         h.assertFalse(
                                 level.getBlockState(plant.below()).is(EcologyModule.LIVING_SUBSTRATE.get()),
@@ -723,7 +723,7 @@ public final class WitheredShrubTests {
 
     /** The dead form of {@code plant}, or {@code plant} itself when it is already dead, on mature ground. */
     private static void standDead(GameTestHelper h, BlockState plant) {
-        h.setBlock(GROUND, EcologyTests.mature());
+        h.setBlock(GROUND, TestSubstrate.mature());
         standDeadOn(h, plant);
     }
 

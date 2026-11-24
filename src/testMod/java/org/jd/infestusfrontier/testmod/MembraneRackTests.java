@@ -47,7 +47,7 @@ public final class MembraneRackTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void rackPlacesOnlyOnLivingSubstrate(GameTestHelper h) {
         h.setBlock(GROUND, Blocks.STONE);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, ProcessingModule.MEMBRANE_RACK_ITEM.get(), 1);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, ProcessingModule.MEMBRANE_RACK_ITEM.get(), 1);
         h.placeAt(player, player.getMainHandItem(), GROUND, Direction.UP);
         h.assertBlockPresent(Blocks.AIR, RACK);
         h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
@@ -62,7 +62,7 @@ public final class MembraneRackTests {
         load(h, RACK, Items.ROTTEN_FLESH, 1);
         load(h, RACK, Items.STRING, 1);
         load(h, RACK, Items.WATER_BUCKET, 1);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         BatchOrganMenu menu = menu(h, RACK, player);
         h.assertValueEqual(menu.ingredientSlots(), 2, "two ingredient wells");
         h.assertValueEqual(menu.waterCapacity(), 1000, "a small water tank");
@@ -99,8 +99,8 @@ public final class MembraneRackTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void rackTakesNoBiomass(GameTestHelper h) {
         placeRack(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, player, RACK, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, player, RACK, Direction.UP);
         h.assertTrue(player.getMainHandItem().is(StorageModule.BIOMASS_BUCKET.get()), "the bucket stays full");
         h.assertTrue(contents(h, RACK).biomass().capacity().isZero(), "no biomass tank");
         h.assertValueEqual(
@@ -187,8 +187,8 @@ public final class MembraneRackTests {
     public static void aSlotTakesOnlyWhatOneBatchCanUseWithTheRest(GameTestHelper h) {
         placeRack(h);
         load(h, RACK, Items.ROTTEN_FLESH, 1);
-        Player leather = EcologyTests.holding(h, GameType.SURVIVAL, Items.LEATHER, 1);
-        EcologyTests.use(h, leather, RACK, Direction.UP);
+        Player leather = TestPlayers.holding(h, GameType.SURVIVAL, Items.LEATHER, 1);
+        TestPlayers.use(h, leather, RACK, Direction.UP);
         h.assertValueEqual(leather.getMainHandItem().getCount(), 1, "leather stays in hand beside flesh");
         h.assertTrue(contents(h, RACK).ingredients().get(1).isEmpty(), "no recipe takes flesh and leather together");
         load(h, RACK, Items.STRING, 1);

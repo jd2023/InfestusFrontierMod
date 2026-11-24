@@ -1,8 +1,8 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.id;
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.id;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.player;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.stored;
 
 import com.klikli_dev.modonomicon.book.page.BookCraftingRecipePage;
@@ -90,7 +90,7 @@ public final class DnaBankTests {
     private static Site site(GameTestHelper h, int slot) {
         Site site =
                 Site.of(h, new BlockPos(300008, TOP, 300008), slot, new BlockPos(-4, -2, -4), new BlockPos(4, 3, 4));
-        site.level().setBlockAndUpdate(site.start().below(), EcologyTests.mature());
+        site.level().setBlockAndUpdate(site.start().below(), TestSubstrate.mature());
         site.level()
                 .setBlockAndUpdate(site.start(), GeneticsModule.DNA_BANK.get().defaultBlockState());
         return site;
@@ -336,7 +336,7 @@ public final class DnaBankTests {
             tag.put("job", job(PIG_POINTS, PIG_TICKS, 40));
         });
         CompoundTag held = saved(site);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         List<ItemStack> drops = Block.getDrops(
                 site.level().getBlockState(site.start()),
                 site.level(),
@@ -359,7 +359,7 @@ public final class DnaBankTests {
         site.level().removeBlockEntity(site.start());
         site.level().setBlock(site.start(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         BlockPos elsewhere = site.start().offset(2, 0, 2);
-        site.level().setBlockAndUpdate(elsewhere.below(), EcologyTests.mature());
+        site.level().setBlockAndUpdate(elsewhere.below(), TestSubstrate.mature());
         player.setItemInHand(InteractionHand.MAIN_HAND, carried);
         carried.useOn(new UseOnContext(
                 player,
@@ -528,7 +528,7 @@ public final class DnaBankTests {
         int loaded = 50;
         Site site = site(h, 4);
         load(site, tag -> tag.put("job", job(PIG_POINTS, PIG_TICKS, loaded)));
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         DnaBankMenu menu = menu(site, player);
         List<Integer> paused = new ArrayList<>();
         h.startSequence()
@@ -550,7 +550,7 @@ public final class DnaBankTests {
                             saved(site).getCompound("job").getInt("elapsed"), paused.get(0), "paused where it was");
                     h.assertValueEqual(pigPoints(saved(site)), 0, "nothing added");
                     h.assertValueEqual(menu.stopKey(), Optional.of(key(Genetics.UNROOTED)), "still named");
-                    site.level().setBlockAndUpdate(site.start().below(), EcologyTests.mature());
+                    site.level().setBlockAndUpdate(site.start().below(), TestSubstrate.mature());
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(menu.stopKey(), Optional.empty(), "the stop clears"))
                 .thenExecute(() -> {
@@ -601,11 +601,11 @@ public final class DnaBankTests {
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void recipesMakeTheNeedleAndTheBankAndTheGuideTeachesThem(GameTestHelper h) {
-        M1RouteTests.craft(
+        TestCrafting.craft(
                 h,
                 List.of(new ItemStack(Items.IRON_NUGGET), new ItemStack(Items.BONE), new ItemStack(Items.GLASS_BOTTLE)),
                 GeneticsModule.SAMPLING_NEEDLE.get());
-        M1RouteTests.craft(
+        TestCrafting.craft(
                 h,
                 List.of(
                         new ItemStack(OrganModule.ORGAN_BUD_ITEM.get()),

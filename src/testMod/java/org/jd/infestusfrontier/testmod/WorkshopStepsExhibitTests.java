@@ -1,6 +1,6 @@
 package org.jd.infestusfrontier.testmod;
 
-import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.done;
+import static org.jd.infestusfrontier.testmod.TestAdvancements.done;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +20,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jd.infestusfrontier.discovery.PendingCredits;
 import org.jd.infestusfrontier.processing.ShapingPalmMenu;
-import org.jd.infestusfrontier.testmod.WorkshopAdvancementTests.Worker;
 
 /**
  * The Workshop steps exhibit of the default demo ({@code captures/demo.json}, south of row C at x 84 to 112): an ore row

@@ -141,9 +141,9 @@ public final class WashingKidneyTests {
                 h.assertFalse(ports.isItemValid(0, taken), metal.id() + ": the Kidney refuses the washed parcel");
                 h.assertValueEqual(
                         ports.insertItem(0, taken, true).getCount(), 1, metal.id() + ": no way back in for 3 units");
-                Player hand = EcologyTests.holding(h, GameType.SURVIVAL, MineralModule.MINERAL_TAILINGS.get(), 1);
+                Player hand = TestPlayers.holding(h, GameType.SURVIVAL, MineralModule.MINERAL_TAILINGS.get(), 1);
                 hand.getMainHandItem().set(MineralModule.PARCEL.get(), rule.remaining());
-                EcologyTests.use(h, hand, at, Direction.UP);
+                TestPlayers.use(h, hand, at, Direction.UP);
                 h.assertValueEqual(hand.getMainHandItem().getCount(), 1, metal.id() + ": it stays in the hand");
                 h.assertValueEqual(
                         contents(h, at).ingredients().get(0).getCount(),
@@ -190,8 +190,8 @@ public final class WashingKidneyTests {
                 5,
                 "gold waits while the slot holds iron");
         // by hand a refused item opens the screen and stays in the hand
-        Player hand = EcologyTests.holding(h, GameType.SURVIVAL, Items.RAW_COPPER, 5);
-        EcologyTests.use(h, hand, at, Direction.UP);
+        Player hand = TestPlayers.holding(h, GameType.SURVIVAL, Items.RAW_COPPER, 5);
+        TestPlayers.use(h, hand, at, Direction.UP);
         h.assertValueEqual(hand.getMainHandItem().getCount(), 5, "raw copper stays in the hand");
         h.succeed();
     }
@@ -576,7 +576,7 @@ public final class WashingKidneyTests {
     public static void theKidneyIsCraftedFromABudTwoSheetsSandAndABottle(GameTestHelper h) {
         Item bud = OrganModule.ORGAN_BUD_ITEM.get();
         Item sheet = ProcessingModule.MEMBRANE_SHEET.get();
-        MineralWorkshopTests.craft(
+        TestCrafting.craft(
                 h,
                 List.of(
                         new ItemStack(bud),
@@ -585,7 +585,7 @@ public final class WashingKidneyTests {
                         new ItemStack(Items.SAND),
                         new ItemStack(Items.GLASS_BOTTLE)),
                 Optional.of(new ItemStack(ProcessingModule.WASHING_KIDNEY_ITEM.get())));
-        MineralWorkshopTests.craft(
+        TestCrafting.craft(
                 h,
                 List.of(
                         new ItemStack(bud),
@@ -658,13 +658,13 @@ public final class WashingKidneyTests {
         h.assertTrue(
                 h.getBlockEntity(kidney).collectComponents().get(OrganModule.UNREADABLE_SAVE.get()) != null,
                 "1001 mB cannot be a Kidney's dirty water");
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, MineralModule.MINERAL_TAILINGS.get(), 1);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, MineralModule.MINERAL_TAILINGS.get(), 1);
         player.getMainHandItem().set(MineralModule.PARCEL.get(), Parcel.ground(Metal.IRON));
-        EcologyTests.use(h, player, kidney, Direction.UP);
+        TestPlayers.use(h, player, kidney, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "an unreadable Kidney takes nothing");
 
         BlockPos bowl = new BlockPos(3, Y + 1, 1);
-        h.setBlock(bowl.below(), EcologyTests.mature());
+        h.setBlock(bowl.below(), TestSubstrate.mature());
         h.setBlock(bowl, ProcessingModule.CULTURE_BOWL.get());
         BlockEntity culture = h.getBlockEntity(bowl);
         CompoundTag saved = culture.saveWithoutMetadata(registries);
@@ -703,7 +703,7 @@ public final class WashingKidneyTests {
             h.assertTrue(carried != null, "carrying its contents");
             h.assertValueEqual(carried, before, "the batch, the Tailings, the water and the dirty water as they were");
             drops.get(0).discard();
-            Player placer = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player placer = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             placer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, dropped.copy());
             h.placeAt(placer, placer.getMainHandItem(), at.below(), Direction.UP);
             h.assertBlockPresent(ProcessingModule.WASHING_KIDNEY.get(), at);
@@ -731,7 +731,7 @@ public final class WashingKidneyTests {
         int tailings = 8;
         int biomassNeeded = tailings * WASH_BU + 2 * SETTLE_BU;
         BlockPos kidney = new BlockPos(3, Y + 1, 4);
-        h.setBlock(kidney.below(), EcologyTests.mature());
+        h.setBlock(kidney.below(), TestSubstrate.mature());
         h.setBlock(kidney, ProcessingModule.WASHING_KIDNEY.get());
         // tailings: chest, hopper, Kidney
         h.setBlock(kidney.above(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
@@ -743,13 +743,13 @@ public final class WashingKidneyTests {
         BlockPos westPump = kidney.west();
         h.setBlock(westSource.below(), Blocks.STONE);
         h.setBlock(westSource, Blocks.WATER);
-        h.setBlock(westPump.below(), EcologyTests.mature());
+        h.setBlock(westPump.below(), TestSubstrate.mature());
         h.setBlock(westPump, junction(Direction.WEST, Direction.EAST));
         BlockPos northSource = kidney.north(2);
         BlockPos northPump = kidney.north();
         h.setBlock(northSource.below(), Blocks.STONE);
         h.setBlock(northSource, Blocks.WATER);
-        h.setBlock(northPump.below(), EcologyTests.mature());
+        h.setBlock(northPump.below(), TestSubstrate.mature());
         h.setBlock(northPump, junction(Direction.NORTH, Direction.SOUTH));
         for (BlockPos wall : List.of(
                 westSource.north(),
@@ -761,8 +761,8 @@ public final class WashingKidneyTests {
         // biomass: a Reservoir holding exactly the run's cost, a Junction between it and the Kidney
         BlockPos pump = kidney.east();
         BlockPos reservoir = kidney.east(2);
-        h.setBlock(pump.below(), EcologyTests.mature());
-        h.setBlock(reservoir.below(), EcologyTests.mature());
+        h.setBlock(pump.below(), TestSubstrate.mature());
+        h.setBlock(reservoir.below(), TestSubstrate.mature());
         h.setBlock(pump, junction(Direction.EAST, Direction.WEST));
         h.setBlock(reservoir, StorageModule.RESERVOIR_CELL.get());
         h.assertValueEqual(
@@ -773,7 +773,7 @@ public final class WashingKidneyTests {
         // the yield: a lobe south of the Kidney on an output Mouth, veins east, an intake Mouth under a sink chest
         BlockPos lobe = kidney.south();
         mouth(h, lobe.below(), MouthMode.OUTPUT);
-        MineralWorkshopTests.lobe(h, lobe, Direction.NORTH);
+        BatchOrgans.lobe(h, lobe, Direction.NORTH);
         for (int x = 1; x <= 4; x++) h.setBlock(lobe.below().east(x), LogisticsModule.ITEM_VEIN.get());
         BlockPos sink = lobe.east(5);
         mouth(h, sink.below(), MouthMode.INTAKE);
@@ -907,7 +907,7 @@ public final class WashingKidneyTests {
         BlockPos at = new BlockPos((origin.getX() & ~15) + 240002, 80, (origin.getZ() & ~15) + 240008);
         ChunkPos chunk = new ChunkPos(at);
         TestChunks.force(level, chunk);
-        level.setBlockAndUpdate(at.below(), EcologyTests.mature());
+        level.setBlockAndUpdate(at.below(), TestSubstrate.mature());
         level.setBlockAndUpdate(at, ProcessingModule.WASHING_KIDNEY.get().defaultBlockState());
         level.getCapability(Capabilities.ItemHandler.BLOCK, at, Direction.UP)
                 .insertItem(0, tailings(Metal.COPPER, Grinding.TAILINGS_UNITS, 2), false);
@@ -968,7 +968,7 @@ public final class WashingKidneyTests {
     /** A Kidney at (x, 2, 1) on substrate with {@code water} mB and {@code biomass} BU. */
     private static BlockPos kidney(GameTestHelper h, int x, int water, int biomass) {
         BlockPos at = new BlockPos(x, Y + 1, 1);
-        h.setBlock(at.below(), EcologyTests.mature());
+        h.setBlock(at.below(), TestSubstrate.mature());
         h.setBlock(at, ProcessingModule.WASHING_KIDNEY.get());
         if (water > 0) fluid(h, at).fill(new FluidStack(Fluids.WATER, water), IFluidHandler.FluidAction.EXECUTE);
         if (biomass > 0)
@@ -979,7 +979,7 @@ public final class WashingKidneyTests {
     }
 
     private static ItemStack tailings(Metal metal, int units, int count) {
-        return MineralWorkshopTests.withCount(MineralModule.tailings(new Parcel(metal, units)), count);
+        return TestStacks.withCount(MineralModule.tailings(new Parcel(metal, units)), count);
     }
 
     private static Item raw(Metal metal) {
@@ -1024,14 +1024,14 @@ public final class WashingKidneyTests {
             List<ItemStack> ingredients,
             List<ItemStack> outputs,
             Optional<OrganBatch> batch) {
-        MineralWorkshopTests.preset(h, at, like, ingredients, outputs, batch);
+        BatchOrgans.preset(h, at, like, ingredients, outputs, batch);
     }
 
     private static IItemHandler ports(GameTestHelper h, BlockPos at) {
-        return MineralWorkshopTests.ports(h, at);
+        return TestCapabilities.items(h, at);
     }
 
     private static void mouth(GameTestHelper h, BlockPos at, MouthMode mode) {
-        MineralWorkshopTests.mouth(h, at, mode);
+        PalmNet.mouth(h, at, mode);
     }
 }

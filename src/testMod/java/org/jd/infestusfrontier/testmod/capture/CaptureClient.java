@@ -18,6 +18,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
@@ -44,6 +45,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
 /**
@@ -56,6 +58,13 @@ final class CaptureClient {
     private static final int WIDTH = 1280;
     private static final int HEIGHT = 720;
     private static final int STAGE_TIMEOUT_TICKS = 800;
+    /**
+     * The most client ticks a stage adds to its deadline for an integrated server that runs no tick while it is not
+     * paused. A host that other builds share has held the server thread for two minutes while the client ticked on;
+     * the views wait on the world, so that time is not theirs. A server held longer than this has hung.
+     */
+    private static final int STALLED_SERVER_TICKS = 20 * 60 * 15;
+
     private static final int SETTLE_TICKS = 40;
     private static final int MOVE_TICKS = 10;
     /**
@@ -106,6 +115,12 @@ final class CaptureClient {
     private int ticksInStage;
     /** How many commands the current command stage started with; its deadline allows one tick each. */
     private int commandsInStage;
+    /** Ticks the integrated server has run, counted on its own thread. */
+    private final AtomicInteger serverTicks = new AtomicInteger();
+    /** The server's tick count at the client's previous tick. */
+    private int serverTicksSeen;
+    /** Client ticks of the current stage in which the integrated server, not paused, ran no tick. */
+    private int stalledTicksInStage;
 
     private int scenarioIndex;
     private int viewIndex;
@@ -134,17 +149,29 @@ final class CaptureClient {
         this.outputDir = outputDir;
         this.scenarios = scenarios;
         NeoForge.EVENT_BUS.addListener(this::onTick);
+        NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onLevelRendered);
         NeoForge.EVENT_BUS.addListener(this::onFrame);
+    }
+
+    private void onServerTick(ServerTickEvent.Post event) {
+        serverTicks.incrementAndGet();
     }
 
     private void onTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         try {
+            int ran = serverTicks.get();
+            if (ran == serverTicksSeen && minecraft.getSingleplayerServer() != null && !minecraft.isPaused())
+                stalledTicksInStage++;
+            serverTicksSeen = ran;
             // the command stage sends one command a tick, so its deadline grows with the scenario
-            int deadline = STAGE_TIMEOUT_TICKS + (stage == Stage.COMMANDS ? commandsInStage : 0);
+            int deadline = STAGE_TIMEOUT_TICKS
+                    + (stage == Stage.COMMANDS ? commandsInStage : 0)
+                    + Math.min(stalledTicksInStage, STALLED_SERVER_TICKS);
             if (++ticksInStage > deadline && stage != Stage.DONE) {
-                throw new IllegalStateException("Timed out in stage " + stage + where(minecraft));
+                throw new IllegalStateException("Timed out in stage " + stage + " with the server stalled for "
+                        + stalledTicksInStage + " of " + ticksInStage + " ticks" + where(minecraft));
             }
             if (stage != Stage.DONE) commands.check(); // a view's trigger command can fail too
             switch (stage) {
@@ -672,6 +699,7 @@ final class CaptureClient {
     private void enter(Stage next) {
         stage = next;
         ticksInStage = 0;
+        stalledTicksInStage = 0;
     }
 
     private static float wrap(float degrees) {

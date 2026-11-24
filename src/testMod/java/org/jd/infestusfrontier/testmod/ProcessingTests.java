@@ -1,5 +1,11 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.StarterOrgans.GROUND;
+import static org.jd.infestusfrontier.testmod.StarterOrgans.feedRepeatedly;
+import static org.jd.infestusfrontier.testmod.StarterOrgans.placeSac;
+import static org.jd.infestusfrontier.testmod.StarterOrgans.tank;
+import static org.jd.infestusfrontier.testmod.TestCapabilities.biomassHandler;
+
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,22 +35,19 @@ import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.processing.DigestiveSacBlock;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.StorageModule;
-import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
-import org.jd.infestusfrontier.storage.api.BiomassHandler;
 
 /** The Digestive Sac: feeding, reservation, pause, buckets, output to a neighbor and the state carried on its item. */
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
 public final class ProcessingTests {
-    private static final BlockPos GROUND = new BlockPos(1, 1, 1);
-    private static final BlockPos SAC = GROUND.above();
+    private static final BlockPos SAC = StarterOrgans.ORGAN;
     private static final int FLESH_TICKS = 160;
     private static final int WHEAT_TICKS = 40;
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void sacPlacesOnlyOnLivingSubstrate(GameTestHelper h) {
         h.setBlock(GROUND, Blocks.STONE);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, ProcessingModule.DIGESTIVE_SAC_ITEM.get(), 1);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, ProcessingModule.DIGESTIVE_SAC_ITEM.get(), 1);
         h.placeAt(player, player.getMainHandItem(), GROUND, Direction.UP);
         h.assertBlockPresent(Blocks.AIR, SAC);
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "sac still in hand");
@@ -58,8 +61,8 @@ public final class ProcessingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 300)
     public static void fleshBecomesFiftyBiomassAfterEightSeconds(GameTestHelper h) {
         placeSac(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.ROTTEN_FLESH, 2);
-        EcologyTests.use(h, player, SAC, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.ROTTEN_FLESH, 2);
+        TestPlayers.use(h, player, SAC, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "one flesh taken");
         h.assertValueEqual(tank(h).reserved(), Biomass.of(50), "yield reserved up front");
         h.assertValueEqual(tank(h).stored(), Biomass.ZERO, "nothing stored yet");
@@ -74,9 +77,9 @@ public final class ProcessingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void sacRefusesASecondItemWhileWorking(GameTestHelper h) {
         placeSac(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT, 2);
-        EcologyTests.use(h, player, SAC, Direction.UP);
-        EcologyTests.use(h, player, SAC, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT, 2);
+        TestPlayers.use(h, player, SAC, Direction.UP);
+        TestPlayers.use(h, player, SAC, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "second wheat kept");
         h.assertValueEqual(tank(h).reserved(), Biomass.of(100), "one yield reserved");
         h.succeed();
@@ -85,12 +88,12 @@ public final class ProcessingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void sacOpensItsScreenForAnyHeldItem(GameTestHelper h) {
         placeSac(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.STONE, 2);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.STONE, 2);
         h.assertValueEqual(
-                EcologyTests.useHeld(h, player, SAC, Direction.UP),
+                TestPlayers.useHeld(h, player, SAC, Direction.UP),
                 ItemInteractionResult.CONSUME,
                 "the sac answers a held stone itself");
-        EcologyTests.use(h, player, SAC, Direction.UP);
+        TestPlayers.use(h, player, SAC, Direction.UP);
         h.assertBlockPresent(Blocks.AIR, SAC.above());
         h.assertValueEqual(
                 player.getMainHandItem().getCount(), 2, "the stone stays in hand: the use opened the screen");
@@ -100,16 +103,16 @@ public final class ProcessingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 600)
     public static void fullSacRefusesFeedAndAnEmptyBucketTakesAThousand(GameTestHelper h) {
         placeSac(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT, 12);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT, 12);
         feedRepeatedly(h, player, 10, WHEAT_TICKS + 2, () -> {
             h.assertValueEqual(tank(h).stored(), Biomass.of(1000), "ten wheat fill the sac");
-            EcologyTests.use(h, player, SAC, Direction.UP);
+            TestPlayers.use(h, player, SAC, Direction.UP);
             h.assertValueEqual(player.getMainHandItem().getCount(), 2, "eleventh wheat refused");
-            Player carrier = EcologyTests.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
-            EcologyTests.use(h, carrier, SAC, Direction.UP);
+            Player carrier = TestPlayers.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
+            TestPlayers.use(h, carrier, SAC, Direction.UP);
             h.assertTrue(carrier.getMainHandItem().is(StorageModule.BIOMASS_BUCKET.get()), "bucket filled");
             h.assertValueEqual(tank(h).stored(), Biomass.ZERO, "sac emptied");
-            EcologyTests.use(h, player, SAC, Direction.UP);
+            TestPlayers.use(h, player, SAC, Direction.UP);
             h.assertValueEqual(player.getMainHandItem().getCount(), 1, "wheat accepted again");
             h.succeed();
         });
@@ -118,8 +121,8 @@ public final class ProcessingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void bucketRefusesWhenLessThanAThousandStored(GameTestHelper h) {
         placeSac(h);
-        Player carrier = EcologyTests.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
-        EcologyTests.use(h, carrier, SAC, Direction.UP);
+        Player carrier = TestPlayers.holding(h, GameType.SURVIVAL, Items.BUCKET, 1);
+        TestPlayers.use(h, carrier, SAC, Direction.UP);
         h.assertTrue(carrier.getMainHandItem().is(Items.BUCKET), "bucket unchanged");
         h.succeed();
     }
@@ -127,8 +130,8 @@ public final class ProcessingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void biomassBucketIsRefusedBySac(GameTestHelper h) {
         placeSac(h);
-        Player carrier = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, carrier, SAC, Direction.UP);
+        Player carrier = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, carrier, SAC, Direction.UP);
         h.assertTrue(carrier.getMainHandItem().is(StorageModule.BIOMASS_BUCKET.get()), "biomass kept");
         h.assertValueEqual(tank(h).stored(), Biomass.ZERO, "sac takes nothing in");
         h.succeed();
@@ -138,8 +141,8 @@ public final class ProcessingTests {
     public static void sacShowsWorkingOnlyWhileABatchExists(GameTestHelper h) {
         placeSac(h);
         assertWorking(h, false);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT, 1);
-        EcologyTests.use(h, player, SAC, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT, 1);
+        TestPlayers.use(h, player, SAC, Direction.UP);
         assertWorking(h, true);
         h.runAfterDelay(WHEAT_TICKS + 2, () -> {
             assertWorking(h, false);
@@ -191,11 +194,11 @@ public final class ProcessingTests {
         BlockPos bladder = SAC.east();
         h.setBlock(GROUND.east(), EcologyModule.LIVING_SUBSTRATE.get());
         h.setBlock(bladder, StorageModule.BIOMASS_BLADDER.get());
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT, 1);
-        EcologyTests.use(h, player, SAC, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT, 1);
+        TestPlayers.use(h, player, SAC, Direction.UP);
         h.runAfterDelay(WHEAT_TICKS + 2, () -> {
             h.assertValueEqual(tank(h).stored(), Biomass.ZERO, "the sac handed its yield on");
-            h.assertValueEqual(handler(h, bladder).tank().stored(), Biomass.of(100), "the bladder holds it");
+            h.assertValueEqual(biomassHandler(h, bladder).tank().stored(), Biomass.of(100), "the bladder holds it");
             h.succeed();
         });
     }
@@ -203,8 +206,8 @@ public final class ProcessingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 300)
     public static void sacPausesWithoutSubstrateAndResumes(GameTestHelper h) {
         placeSac(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT, 1);
-        EcologyTests.use(h, player, SAC, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT, 1);
+        TestPlayers.use(h, player, SAC, Direction.UP);
         h.runAfterDelay(10, () -> h.setBlock(GROUND, Blocks.STONE));
         h.runAfterDelay(WHEAT_TICKS + 20, () -> {
             h.assertValueEqual(tank(h).stored(), Biomass.ZERO, "paused batch did not finish");
@@ -219,9 +222,9 @@ public final class ProcessingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 300)
     public static void brokenSacCarriesItsBiomassAndBatchToTheNewPlace(GameTestHelper h) {
         placeSac(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT, 3);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT, 3);
         feedRepeatedly(h, player, 2, WHEAT_TICKS + 2, () -> {
-            EcologyTests.use(h, player, SAC, Direction.UP);
+            TestPlayers.use(h, player, SAC, Direction.UP);
             h.assertValueEqual(tank(h).stored(), Biomass.of(200), "two batches stored");
             h.getLevel().destroyBlock(h.absolutePos(SAC), true);
             h.runAfterDelay(2, () -> {
@@ -235,14 +238,16 @@ public final class ProcessingTests {
                 drops.get(0).discard();
                 BlockPos ground2 = GROUND.east(2);
                 h.setBlock(ground2, EcologyModule.LIVING_SUBSTRATE.get());
-                Player placer = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+                Player placer = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
                 placer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, dropped.copy());
                 h.placeAt(placer, placer.getMainHandItem(), ground2, Direction.UP);
-                BiomassTank placed = handler(h, ground2.above()).tank();
+                BiomassTank placed = biomassHandler(h, ground2.above()).tank();
                 h.assertValueEqual(placed.stored(), Biomass.of(200), "placed sac keeps 200 BU");
                 h.runAfterDelay(WHEAT_TICKS + 2, () -> {
                     h.assertValueEqual(
-                            handler(h, ground2.above()).tank().stored(), Biomass.of(300), "carried batch finished");
+                            biomassHandler(h, ground2.above()).tank().stored(),
+                            Biomass.of(300),
+                            "carried batch finished");
                     h.succeed();
                 });
             });
@@ -259,8 +264,8 @@ public final class ProcessingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void batchWithoutReservationIsUnreadable(GameTestHelper h) {
         var registries = unreadableSac(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT, 2);
-        EcologyTests.use(h, player, SAC, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT, 2);
+        TestPlayers.use(h, player, SAC, Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 2, "an unreadable sac takes no feed");
         h.runAfterDelay(WHEAT_TICKS + 2, () -> {
             CompoundTag kept = h.getBlockEntity(SAC).saveWithoutMetadata(registries);
@@ -283,14 +288,14 @@ public final class ProcessingTests {
                 carried != null && carried.getCompound("batch").getInt("yield") == 100, "the drop carries the bytes");
         h.assertTrue(dropped.get(StorageModule.TANK.get()) == null, "no rebuilt tank beside them");
         drops.get(0).discard();
-        Player placer = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player placer = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         placer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, dropped.copy());
         h.placeAt(placer, placer.getMainHandItem(), GROUND, Direction.UP);
         h.assertBlockPresent(ProcessingModule.DIGESTIVE_SAC.get(), SAC);
         CompoundTag again = h.getBlockEntity(SAC).saveWithoutMetadata(registries);
         h.assertValueEqual(again.getCompound("batch").getInt("yield"), 100, "placed back with its bytes intact");
-        Player feeder = EcologyTests.holding(h, GameType.SURVIVAL, Items.WHEAT, 1);
-        EcologyTests.use(h, feeder, SAC, Direction.UP);
+        Player feeder = TestPlayers.holding(h, GameType.SURVIVAL, Items.WHEAT, 1);
+        TestPlayers.use(h, feeder, SAC, Direction.UP);
         h.assertValueEqual(feeder.getMainHandItem().getCount(), 1, "still unreadable, still refusing");
         h.succeed();
     }
@@ -298,7 +303,7 @@ public final class ProcessingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void unreadableSacRefusesFeedThroughItsSlot(GameTestHelper h) {
         unreadableSac(h);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         MenuProvider provider = (MenuProvider) h.getBlockEntity(SAC);
         var menu = provider.createMenu(1, player.getInventory(), player);
         h.assertFalse(menu.slots.get(0).mayPlace(new ItemStack(Items.WHEAT)), "the feed slot refuses");
@@ -325,30 +330,6 @@ public final class ProcessingTests {
         tag.put("batch", batch);
         sac.loadWithComponents(tag, registries);
         return registries;
-    }
-
-    static void placeSac(GameTestHelper h) {
-        h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
-        h.setBlock(SAC, ProcessingModule.DIGESTIVE_SAC.get());
-    }
-
-    static BiomassHandler handler(GameTestHelper h, BlockPos pos) {
-        BiomassHandler handler = h.getLevel().getCapability(BiomassCapabilities.BLOCK, h.absolutePos(pos), null);
-        if (handler == null) h.fail("no biomass capability", pos);
-        return handler;
-    }
-
-    static BiomassTank tank(GameTestHelper h) {
-        return handler(h, SAC).tank();
-    }
-
-    /** Feeds the held item {@code times} times, waiting {@code gap} ticks after each, then runs {@code then}. */
-    static void feedRepeatedly(GameTestHelper h, Player player, int times, int gap, Runnable then) {
-        for (int i = 0; i < times; i++) {
-            final int round = i;
-            h.runAfterDelay((long) round * gap, () -> EcologyTests.use(h, player, SAC, Direction.UP));
-        }
-        h.runAfterDelay((long) times * gap, then);
     }
 
     static ItemStack stackOf(Item item, int count) {

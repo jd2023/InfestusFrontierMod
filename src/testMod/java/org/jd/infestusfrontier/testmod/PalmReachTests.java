@@ -1,5 +1,14 @@
 package org.jd.infestusfrontier.testmod;
 
+import static org.jd.infestusfrontier.testmod.PalmGrid.cell;
+import static org.jd.infestusfrontier.testmod.PalmGrid.fillInventory;
+import static org.jd.infestusfrontier.testmod.PalmGrid.grid;
+import static org.jd.infestusfrontier.testmod.PalmGrid.held;
+import static org.jd.infestusfrontier.testmod.PalmGrid.loose;
+import static org.jd.infestusfrontier.testmod.PalmGrid.open;
+import static org.jd.infestusfrontier.testmod.PalmGrid.palm;
+import static org.jd.infestusfrontier.testmod.PalmGrid.put;
+import static org.jd.infestusfrontier.testmod.PalmGrid.result;
 import static org.jd.infestusfrontier.testmod.PalmNet.ACCESS;
 import static org.jd.infestusfrontier.testmod.PalmNet.PALM;
 import static org.jd.infestusfrontier.testmod.PalmNet.REFUSAL;
@@ -12,16 +21,7 @@ import static org.jd.infestusfrontier.testmod.PalmNet.reach;
 import static org.jd.infestusfrontier.testmod.PalmNet.rig;
 import static org.jd.infestusfrontier.testmod.PalmNet.use;
 import static org.jd.infestusfrontier.testmod.PalmNet.veins;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.cell;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.fillInventory;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.grid;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.held;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.loose;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.open;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.palm;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.put;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.result;
-import static org.jd.infestusfrontier.testmod.ShapingPalmTests.stack;
+import static org.jd.infestusfrontier.testmod.TestStacks.stack;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -389,23 +389,23 @@ public final class PalmReachTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 200)
     public static void aCapsuleTreeWithBulkCrawAndLarderPodsSuppliesThePalmAndKeepsItsReserve(GameTestHelper h) {
-        LarderTests.plant(h, LarderTests.FORKING);
-        mouth(h, LarderTests.ROOT.below(), MouthMode.BOTH, null);
-        LarderTests.growAll(h);
-        List<BlockPos> pods = LarderTests.pods(h);
+        CapsuleTrees.plant(h, CapsuleTrees.FORKING);
+        mouth(h, CapsuleTrees.ROOT.below(), MouthMode.BOTH, null);
+        CapsuleTrees.growAll(h);
+        List<BlockPos> pods = CapsuleTrees.pods(h);
         BlockPos craw = pods.get(1);
         BlockPos larder = pods.get(2);
-        LarderTests.treat(h, craw, LarderTests.gel(1)).closeContainer();
-        LarderTests.treat(h, larder, LarderTests.gel(1)).closeContainer();
-        LarderTests.treat(h, larder, LarderTests.resin(1)).closeContainer();
-        LarderTests.label(h, larder, 0, Items.IRON_INGOT);
-        ItemStore tree = LarderTests.store(h, LarderTests.ROOT);
+        CapsuleTrees.treat(h, craw, CapsuleTrees.gel(1)).closeContainer();
+        CapsuleTrees.treat(h, larder, CapsuleTrees.gel(1)).closeContainer();
+        CapsuleTrees.treat(h, larder, CapsuleTrees.resin(1)).closeContainer();
+        CapsuleTrees.label(h, larder, 0, Items.IRON_INGOT);
+        ItemStore tree = TestCapabilities.store(h, CapsuleTrees.ROOT);
         h.assertTrue(tree.insert(stack(Items.IRON_INGOT, 40), false).isEmpty(), "the tree took 40 iron");
         h.assertTrue(tree.insert(stack(Items.OAK_PLANKS, 30), false).isEmpty(), "and 30 planks");
-        LarderTests.reserve(h, larder, 0, 16);
+        CapsuleTrees.reserve(h, larder, 0, 16);
         BlockPos at = new BlockPos(2, 2, 8);
         PalmNet.palm(h, at, MouthMode.BOTH);
-        veins(h, at.below().east(), LarderTests.ROOT.below().west());
+        veins(h, at.below().east(), CapsuleTrees.ROOT.below().west());
         later(h, () -> {
             MenuPlayer player = open(h, at);
             put(player, 0, stack(Items.IRON_INGOT, 1));
@@ -431,12 +431,12 @@ public final class PalmReachTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aLarderReserveStaysInTheLarderWhateverTheGridAsks(GameTestHelper h) {
-        BlockPos larder = LarderTests.aloneLarder(h, 0);
+        BlockPos larder = CapsuleTrees.aloneLarder(h, 0);
         mouth(h, larder.below(), MouthMode.BOTH, null);
-        LarderTests.label(h, larder, 0, Items.IRON_INGOT);
-        ItemStore store = (ItemStore) LarderTests.items(h, larder);
+        CapsuleTrees.label(h, larder, 0, Items.IRON_INGOT);
+        ItemStore store = (ItemStore) TestCapabilities.items(h, larder);
         h.assertTrue(store.insert(stack(Items.IRON_INGOT, 60), false).isEmpty(), "the Larder took 60 iron");
-        LarderTests.reserve(h, larder, 0, 16);
+        CapsuleTrees.reserve(h, larder, 0, 16);
         BlockPos at = new BlockPos(2, 2, 8);
         PalmNet.palm(h, at, MouthMode.BOTH);
         veins(h, at.below().east(), larder.below().west());

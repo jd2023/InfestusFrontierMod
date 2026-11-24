@@ -1859,7 +1859,7 @@
     "setblock 216 -60 15 oak_sign[rotation=0]{is_waxed:1b,front_text:{messages:['\"NETHER HEART\"','\"This one is cold.\"','\"Build it in Nether\"','\"with lava below fin\"']}}",
     "setblock 214 -60 20 oak_sign[rotation=0]{is_waxed:1b,front_text:{messages:['\"STEAM DRIVER\"','\"This supplied jaw\"','\"can cut diamond.\"','\"Refill through pipes\"']}}",
     "forceload add 220 22 228 29",
-    "execute in minecraft:the_nether run forceload add 16 0 47 31",
+    "execute in minecraft:the_nether run forceload add 0 -16 63 47",
     "execute in minecraft:the_nether run function infestusfrontier_tests:nether_power_demo",
     "setblock 200 -60 18 oak_sign[rotation=0]{is_waxed:1b,front_text:{messages:['\"VIGIL GROWTH\"','\"One egg + 8,000 BU\"','\"Rest keeps injuries\"','\"Starvation kills\"']}}"
   ],

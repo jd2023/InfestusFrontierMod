@@ -45,8 +45,8 @@ public final class WallTests {
     public static void sneakingWithBoneMealOnAMatureCellStartsAWall(GameTestHelper h) {
         BlockPos cell = new BlockPos(2, Y, 2);
         BlockPos plain = new BlockPos(5, Y, 2);
-        h.setBlock(cell, EcologyTests.mature());
-        h.setBlock(plain, EcologyTests.mature());
+        h.setBlock(cell, TestSubstrate.mature());
+        h.setBlock(plain, TestSubstrate.mature());
         FakePlayer player = gardener(h, 3);
         use(h, player, plain, Direction.UP, false);
         h.assertBlockPresent(Blocks.AIR, plain.above());
@@ -55,7 +55,7 @@ public final class WallTests {
         use(h, player, cell, Direction.UP, true);
         h.assertBlockPresent(EcologyModule.LIVING_WALL.get(), cell.above());
         h.assertValueEqual(player.getMainHandItem().getCount(), 2, "one bone meal a block");
-        EcologyTests.assertStage(h, cell, org.jd.infestusfrontier.ecology.SubstrateStage.MATURE);
+        TestSubstrate.assertStage(h, cell, org.jd.infestusfrontier.ecology.SubstrateStage.MATURE);
         h.succeed();
     }
 
@@ -69,7 +69,7 @@ public final class WallTests {
                         .get()
                         .defaultBlockState()
                         .setValue(LivingSubstrateBlock.STAGE, SubstrateStage.YOUNG));
-        h.setBlock(mature, EcologyTests.mature());
+        h.setBlock(mature, TestSubstrate.mature());
         FakePlayer player = gardener(h, 3);
         use(h, player, young, Direction.UP, true);
         use(h, player, mature, Direction.NORTH, true);
@@ -83,8 +83,8 @@ public final class WallTests {
     public static void spectatorsAndAdventurersGrowNoWall(GameTestHelper h) {
         BlockPos cell = new BlockPos(2, Y, 2);
         BlockPos wall = new BlockPos(5, Y + 1, 2);
-        h.setBlock(cell, EcologyTests.mature());
-        h.setBlock(wall.below(), EcologyTests.mature());
+        h.setBlock(cell, TestSubstrate.mature());
+        h.setBlock(wall.below(), TestSubstrate.mature());
         h.setBlock(wall, EcologyModule.LIVING_WALL.get());
         for (GameType mode : List.of(GameType.ADVENTURE, GameType.SPECTATOR)) {
             FakePlayer player = gardener(h, 2);
@@ -102,15 +102,15 @@ public final class WallTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void creativeSpendsNeitherBoneMealNorGrafts(GameTestHelper h) {
         BlockPos cell = new BlockPos(2, Y, 2);
-        h.setBlock(cell, EcologyTests.mature());
+        h.setBlock(cell, TestSubstrate.mature());
         FakePlayer player = gardener(h, 1);
         player.setGameMode(GameType.CREATIVE);
         use(h, player, cell, Direction.UP, true);
         h.assertBlockPresent(EcologyModule.LIVING_WALL.get(), cell.above());
         h.assertValueEqual(player.getMainHandItem().getCount(), 1, "the bone meal is kept");
         player.setGameMode(GameType.SURVIVAL);
-        var hand = EcologyTests.holding(h, GameType.CREATIVE, EcologyModule.SKELETAL_GRAFT.get(), 1);
-        EcologyTests.use(h, hand, cell.above(), Direction.NORTH);
+        var hand = TestPlayers.holding(h, GameType.CREATIVE, EcologyModule.SKELETAL_GRAFT.get(), 1);
+        TestPlayers.use(h, hand, cell.above(), Direction.NORTH);
         h.assertBlockPresent(EcologyModule.RIBBED_WALL.get(), cell.above());
         h.assertValueEqual(hand.getMainHandItem().getCount(), 1, "the graft is kept");
         h.succeed();
@@ -119,7 +119,7 @@ public final class WallTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void boneMealOnAWallsTopGrowsItAndItsSideDoesNot(GameTestHelper h) {
         BlockPos wall = new BlockPos(2, Y + 1, 2);
-        h.setBlock(wall.below(), EcologyTests.mature());
+        h.setBlock(wall.below(), TestSubstrate.mature());
         h.setBlock(wall, EcologyModule.LIVING_WALL.get());
         FakePlayer player = gardener(h, 4);
         use(h, player, wall, Direction.NORTH, false);
@@ -137,7 +137,7 @@ public final class WallTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void aWallNeverGrowsIntoSomeoneStandingThere(GameTestHelper h) {
         BlockPos wall = new BlockPos(2, Y + 1, 2);
-        h.setBlock(wall.below(), EcologyTests.mature());
+        h.setBlock(wall.below(), TestSubstrate.mature());
         h.setBlock(wall, EcologyModule.LIVING_WALL.get());
         h.spawn(EntityType.PIG, wall.above());
         FakePlayer player = gardener(h, 1);
@@ -151,17 +151,17 @@ public final class WallTests {
     public static void graftsHardenAWallOneTierAtATime(GameTestHelper h) {
         BlockPos wall = new BlockPos(2, Y + 1, 2);
         h.setBlock(wall, EcologyModule.LIVING_WALL.get());
-        var hand = EcologyTests.holding(
+        var hand = TestPlayers.holding(
                 h, net.minecraft.world.level.GameType.SURVIVAL, EcologyModule.CALCIFYING_GRAFT.get(), 1);
-        EcologyTests.use(h, hand, wall, Direction.NORTH);
+        TestPlayers.use(h, hand, wall, Direction.NORTH);
         h.assertBlockPresent(EcologyModule.LIVING_WALL.get(), wall);
         h.assertValueEqual(hand.getMainHandItem().getCount(), 1, "a Calcifying Graft needs a Ribbed Wall");
         hand.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(EcologyModule.SKELETAL_GRAFT.get()));
-        EcologyTests.use(h, hand, wall, Direction.NORTH);
+        TestPlayers.use(h, hand, wall, Direction.NORTH);
         h.assertBlockPresent(EcologyModule.RIBBED_WALL.get(), wall);
         h.assertTrue(hand.getMainHandItem().isEmpty(), "the Skeletal Graft is spent");
         hand.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(EcologyModule.CALCIFYING_GRAFT.get()));
-        EcologyTests.use(h, hand, wall, Direction.NORTH);
+        TestPlayers.use(h, hand, wall, Direction.NORTH);
         h.assertBlockPresent(EcologyModule.CALCIFIED_WALL.get(), wall);
         h.succeed();
     }

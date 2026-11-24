@@ -66,9 +66,9 @@ public final class LivingFangTests {
         h.setBlock(ORGAN, ProcessingModule.AWAKENING_CRADLE.get());
         ItemStack worn = new ItemStack(EquipmentModule.DORMANT_FANG.get());
         worn.setDamageValue(3);
-        Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         loader.setItemInHand(InteractionHand.MAIN_HAND, worn);
-        EcologyTests.use(h, loader, ORGAN, Direction.UP);
+        TestPlayers.use(h, loader, ORGAN, Direction.UP);
         load(h, ORGAN, EcologyModule.SPORE_CULTURE.get(), 1);
         load(h, ORGAN, StorageModule.BIOMASS_BUCKET.get(), 1);
         h.runAtTickTime(AWAKENING_TICKS + 2, () -> {
@@ -102,9 +102,9 @@ public final class LivingFangTests {
         ItemStack fang = new ItemStack(EquipmentModule.LIVING_FANG.get());
         fang.set(EquipmentModule.TOOL_MUTATION.get(), ToolMutation.GRASPING);
         fill(fang, 12);
-        Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         loader.setItemInHand(InteractionHand.MAIN_HAND, fang);
-        EcologyTests.use(h, loader, ORGAN, Direction.UP);
+        TestPlayers.use(h, loader, ORGAN, Direction.UP);
         h.assertValueEqual(loader.getMainHandItem().getCount(), 1, "the fang stays in the hand");
         h.assertValueEqual(
                 contents(h, ORGAN).ingredients().stream()
@@ -139,7 +139,7 @@ public final class LivingFangTests {
         ItemStack fang = new ItemStack(EquipmentModule.LIVING_FANG.get());
         fang.set(EquipmentModule.TOOL_MUTATION.get(), ToolMutation.GRASPING);
         fill(fang, 3);
-        Player hunter = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player hunter = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         hunter.setItemInHand(InteractionHand.MAIN_HAND, fang);
         float health = prey.getHealth();
         fang.getItem().postHurtEnemy(fang, prey, hunter); // what vanilla calls after the blade has cut
@@ -169,7 +169,7 @@ public final class LivingFangTests {
         ItemStack fang = new ItemStack(EquipmentModule.LIVING_FANG.get());
         fang.set(EquipmentModule.TOOL_MUTATION.get(), ToolMutation.GRASPING);
         fill(fang, 14);
-        Player hunter = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player hunter = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         hunter.setItemInHand(InteractionHand.MAIN_HAND, fang);
         int slow = LivingTool.GRIP_LEVEL;
         prey.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 1000, slow + 1));

@@ -44,7 +44,7 @@ public final class SpineSentryTests {
         prey.setHealth(Sentry.DAMAGE); // one lash
         Sheep bystander = h.spawn(EntityType.SHEEP, new BlockPos(1, 2, 4));
         bystander.setNoAi(true);
-        Player visitor = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player visitor = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         visitor.setPos(h.absolutePos(new BlockPos(4, 2, 7)).getCenter());
         h.runAfterDelay(
                 5,
@@ -235,7 +235,7 @@ public final class SpineSentryTests {
         sentry.loadWithComponents(saved, registries);
         h.assertValueEqual(stored(h).size(), Sentry.STORE_SLOTS, "the runtime store remains bounded");
         h.assertValueEqual(sentry.saveWithoutMetadata(registries).getCompound("items"), items, "raw store preserved");
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         h.assertTrue(
                 ((net.minecraft.world.MenuProvider) sentry).createMenu(1, player.getInventory(), player) == null,
                 "an invalid save cannot open an unsafe menu");

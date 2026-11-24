@@ -95,10 +95,10 @@ public final class TreeInfectionTests {
         ServerLevel level = h.getLevel();
         floor(h);
         Tree oak = oak(level, h.absolutePos(new BlockPos(7, 2, 7)));
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
-        EcologyTests.useCulture(level, gardener, h.absolutePos(new BlockPos(6, 1, 7)));
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        TestPlayers.useCulture(level, gardener, h.absolutePos(new BlockPos(6, 1, 7)));
         h.assertValueEqual(gardener.getMainHandItem().getCount(), 0, "the culture converted the ground");
-        EcologyTests.assertStage(h, new BlockPos(6, 1, 7), SubstrateStage.BASIC);
+        TestSubstrate.assertStage(h, new BlockPos(6, 1, 7), SubstrateStage.BASIC);
         h.assertTrue(snapshot(h).works(oak.logs().getFirst()), "a job on the oak's root");
         h.startSequence()
                 .thenWaitUntil(() -> assertConverted(h, oak))
@@ -126,17 +126,17 @@ public final class TreeInfectionTests {
         h.setBlock(new BlockPos(3, 1, 7), Blocks.SANDSTONE);
         h.setBlock(new BlockPos(4, 1, 7), EcologyModule.LIVING_SUBSTRATE.get());
         Tree oak = oak(level, h.absolutePos(new BlockPos(7, 2, 7)));
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.BONE_MEAL, 1);
-        EcologyTests.use(h, player, new BlockPos(4, 1, 7), Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.BONE_MEAL, 1);
+        TestPlayers.use(h, player, new BlockPos(4, 1, 7), Direction.UP);
         h.assertValueEqual(player.getMainHandItem().getCount(), 0, "the bone meal was used");
         h.startSequence()
                 .thenExecuteAfter(STEP + 2, () -> {
-                    EcologyTests.assertStage(h, new BlockPos(5, 1, 7), SubstrateStage.BASIC);
+                    TestSubstrate.assertStage(h, new BlockPos(5, 1, 7), SubstrateStage.BASIC);
                     h.assertFalse(snapshot(h).works(oak.logs().getFirst()), "the wave has not reached the trunk yet");
                     assertUntouched(h, oak);
                 })
                 .thenExecuteAfter(STEP, () -> {
-                    EcologyTests.assertStage(h, new BlockPos(6, 1, 7), SubstrateStage.BASIC);
+                    TestSubstrate.assertStage(h, new BlockPos(6, 1, 7), SubstrateStage.BASIC);
                     h.assertTrue(snapshot(h).works(oak.logs().getFirst()), "the cell beside the trunk touched it");
                 })
                 .thenWaitUntil(() -> assertConverted(h, oak))
@@ -167,19 +167,19 @@ public final class TreeInfectionTests {
                 TestTrees.BRANCH.get().defaultBlockState(),
                 TestTrees.ENTITY_LOG.get().defaultBlockState());
         Player gardener =
-                EcologyTests.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), notRoots.size() + 1);
+                TestPlayers.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), notRoots.size() + 1);
         for (int i = 0; i < notRoots.size(); i++) {
             BlockPos trunk = notRoot(i);
             h.setBlock(trunk, notRoots.get(i));
             h.setBlock(trunk.above(), notRoots.get(i));
-            EcologyTests.useCulture(level, gardener, h.absolutePos(trunk.below().north()));
-            EcologyTests.assertStage(h, trunk.below().north(), SubstrateStage.BASIC);
+            TestPlayers.useCulture(level, gardener, h.absolutePos(trunk.below().north()));
+            TestSubstrate.assertStage(h, trunk.below().north(), SubstrateStage.BASIC);
             h.assertValueEqual(h.getBlockState(trunk), notRoots.get(i), "stands as it was: " + notRoots.get(i));
         }
         // an upright oak log on sandstone is not rooted
         h.setBlock(new BlockPos(2, 1, 13), Blocks.SANDSTONE);
         h.setBlock(new BlockPos(2, 2, 13), Blocks.OAK_LOG);
-        EcologyTests.useCulture(level, gardener, h.absolutePos(new BlockPos(1, 1, 13)));
+        TestPlayers.useCulture(level, gardener, h.absolutePos(new BlockPos(1, 1, 13)));
         h.runAfterDelay(10, () -> {
             for (TreeInfectionSnapshot.Job job : snapshot(h).jobs())
                 h.assertFalse(h.getBounds().contains(job.root().getCenter()), "a job on a trunk here: " + job);
@@ -218,9 +218,9 @@ public final class TreeInfectionTests {
                 tree(level, yard.at(6, 1, 8), Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES, 5, List.of(2, 3), 4),
                 tree(level, yard.at(20, 1, 8), TestTrees.LOG.get(), TestTrees.LEAVES.get(), 5, List.of(2, 3), 4),
                 tree(level, yard.at(34, 1, 8), TestTrees.INCLUDED_LOG.get(), Blocks.OAK_LEAVES, 5, List.of(2, 3), 4));
-        Player gardener = EcologyTests.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), trees.size());
+        Player gardener = TestPlayers.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), trees.size());
         for (Tree tree : trees) {
-            EcologyTests.useCulture(
+            TestPlayers.useCulture(
                     level, gardener, tree.logs().getFirst().below().west());
             h.assertValueEqual(
                     job(h, tree.logs().getFirst()).log(),
@@ -280,12 +280,12 @@ public final class TreeInfectionTests {
                         && level.getBlockState(shared.west()).getValue(LeavesBlock.DISTANCE) == 1,
                 "the other tree's leaf stands where the oak's gradient goes on");
         Tree[] trees = {new Tree(grown.logBlock(), grown.leafBlock(), grown.logs(), oakLeaves), other};
-        Player gardener = EcologyTests.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), 2);
+        Player gardener = TestPlayers.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), 2);
         h.startSequence()
                 .thenExecuteAfter(4, () -> {
                     trees[0] = settled(level, trees[0]);
                     trees[1] = settled(level, trees[1]);
-                    EcologyTests.useCulture(level, gardener, h.absolutePos(new BlockPos(3, 1, 7)));
+                    TestPlayers.useCulture(level, gardener, h.absolutePos(new BlockPos(3, 1, 7)));
                 })
                 .thenWaitUntil(() -> assertConverted(h, trees[0]))
                 .thenWaitUntil(
@@ -293,7 +293,7 @@ public final class TreeInfectionTests {
                 .thenExecute(() -> {
                     assertUntouched(h, trees[1]);
                     assertNothingSpawned(h);
-                    EcologyTests.useCulture(level, gardener, h.absolutePos(new BlockPos(9, 1, 7)));
+                    TestPlayers.useCulture(level, gardener, h.absolutePos(new BlockPos(9, 1, 7)));
                 })
                 .thenWaitUntil(() -> assertConverted(h, trees[1]))
                 .thenExecute(() -> {
@@ -326,11 +326,11 @@ public final class TreeInfectionTests {
         Map<BlockPos, Integer> rest = new HashMap<>(grown.leaves());
         kept.keySet().forEach(rest::remove);
         Tree[] standing = {new Tree(grown.logBlock(), grown.leafBlock(), grown.logs(), rest)};
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
         h.startSequence()
                 .thenExecuteAfter(4, () -> {
                     standing[0] = settled(level, standing[0]);
-                    EcologyTests.useCulture(level, gardener, base.west().below());
+                    TestPlayers.useCulture(level, gardener, base.west().below());
                 })
                 .thenWaitUntil(() -> assertConverted(h, standing[0]))
                 .thenWaitUntil(() -> h.assertFalse(snapshot(h).works(base), "the job is done"))
@@ -361,12 +361,12 @@ public final class TreeInfectionTests {
         Map<BlockPos, Integer> rest = new HashMap<>(oak.leaves());
         built.keySet().forEach(rest::remove);
         Tree[] standing = {new Tree(oak.logBlock(), oak.leafBlock(), oak.logs(), rest)};
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
         h.startSequence()
                 .thenExecuteAfter(4, () -> {
                     // vanilla has settled the leaf distances round the planks by now
                     standing[0] = settled(level, standing[0]);
-                    EcologyTests.useCulture(level, gardener, base.north().below());
+                    TestPlayers.useCulture(level, gardener, base.north().below());
                 })
                 .thenWaitUntil(() -> assertConverted(h, standing[0]))
                 .thenExecute(() -> {
@@ -405,11 +405,11 @@ public final class TreeInfectionTests {
                         .setValue(CocoaBlock.FACING, Direction.NORTH)
                         .setValue(CocoaBlock.AGE, 0));
         pods.forEach((pos, pod) -> level.setBlock(pos, pod, Block.UPDATE_ALL));
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
         h.startSequence()
                 .thenExecuteAfter(2, () -> {
                     pods.forEach((pos, pod) -> h.assertValueEqual(level.getBlockState(pos), pod, "a living pod"));
-                    EcologyTests.useCulture(level, gardener, base.below().west());
+                    TestPlayers.useCulture(level, gardener, base.below().west());
                 })
                 .thenWaitUntil(() -> assertConverted(h, jungle))
                 .thenExecute(() -> {
@@ -466,8 +466,8 @@ public final class TreeInfectionTests {
             pods.add(pod);
         }
         BlockPos root = logs.getFirst();
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
-        EcologyTests.useCulture(level, gardener, root.below().west());
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        TestPlayers.useCulture(level, gardener, root.below().west());
         AABB around = new AABB(root).inflate(20);
         int[] left = {0};
         h.startSequence()
@@ -533,8 +533,8 @@ public final class TreeInfectionTests {
                         && level.getBlockState(far.logs().getFirst().offset(-2, 3, 0))
                                 .is(Blocks.BIRCH_LEAVES),
                 "the crowns stand face to face");
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
-        EcologyTests.useCulture(level, gardener, h.absolutePos(new BlockPos(3, 1, 7)));
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        TestPlayers.useCulture(level, gardener, h.absolutePos(new BlockPos(3, 1, 7)));
         h.startSequence()
                 .thenWaitUntil(() -> assertConverted(h, near))
                 .thenIdle(5)
@@ -553,9 +553,9 @@ public final class TreeInfectionTests {
         ServerLevel level = h.getLevel();
         floor(h);
         Tree darkOak = darkOak(level, h.absolutePos(new BlockPos(6, 2, 6)));
-        Player gardener = EcologyTests.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), 2);
-        EcologyTests.useCulture(level, gardener, h.absolutePos(new BlockPos(5, 1, 6)));
-        EcologyTests.useCulture(level, gardener, h.absolutePos(new BlockPos(8, 1, 7)));
+        Player gardener = TestPlayers.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), 2);
+        TestPlayers.useCulture(level, gardener, h.absolutePos(new BlockPos(5, 1, 6)));
+        TestPlayers.useCulture(level, gardener, h.absolutePos(new BlockPos(8, 1, 7)));
         List<BlockPos> roots = List.of(darkOak.logs().getFirst(), darkOak.logs().get(3));
         h.assertTrue(snapshot(h).works(roots.get(0)) && snapshot(h).works(roots.get(1)), "two touches, two jobs");
         int[] mostJobs = {0};
@@ -588,8 +588,8 @@ public final class TreeInfectionTests {
         BlockPos root = oak.logs().getFirst();
         BlockPos[] stone = {BlockPos.ZERO};
         BlockPos[] gone = {BlockPos.ZERO};
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
-        EcologyTests.useCulture(level, gardener, h.absolutePos(new BlockPos(6, 1, 7)));
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        TestPlayers.useCulture(level, gardener, h.absolutePos(new BlockPos(6, 1, 7)));
         h.startSequence()
                 .thenWaitUntil(() -> {
                     TreeInfectionSnapshot.Job job = job(h, root);
@@ -637,9 +637,9 @@ public final class TreeInfectionTests {
         Map<BlockPos, Integer> rest = new HashMap<>(grown.leaves());
         rest.remove(birchLog);
         Tree oak = new Tree(grown.logBlock(), grown.leafBlock(), grown.logs(), rest);
-        Player gardener = EcologyTests.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), 2);
-        EcologyTests.useCulture(level, gardener, giant.below().north());
-        EcologyTests.useCulture(level, gardener, oak.logs().getFirst().below().north());
+        Player gardener = TestPlayers.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), 2);
+        TestPlayers.useCulture(level, gardener, giant.below().north());
+        TestPlayers.useCulture(level, gardener, oak.logs().getFirst().below().north());
         h.assertTrue(snapshot(h).works(giant) && snapshot(h).works(oak.logs().getFirst()), "both start discovery");
         h.startSequence()
                 .thenWaitUntil(() -> h.assertFalse(
@@ -677,13 +677,13 @@ public final class TreeInfectionTests {
             level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
         Tree oak = oak(level, base);
         level.setChunkForced(east.x, east.z, false);
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(
                         level.hasChunkAt(base) && !level.hasChunkAt(base.east()),
                         "the trunk's chunk stays, the east chunk unloads"))
                 .thenExecute(() -> {
-                    EcologyTests.useCulture(level, gardener, base.below().west());
+                    TestPlayers.useCulture(level, gardener, base.below().west());
                     h.assertTrue(snapshot(h).works(base), "the trunk was touched");
                 })
                 .thenWaitUntil(() -> h.assertFalse(snapshot(h).works(base), "settled"))
@@ -732,9 +732,9 @@ public final class TreeInfectionTests {
         // sandstone each side of the cell: the wave's one host is the ground under the flower
         level.setBlock(lastCell.north(), Blocks.SANDSTONE.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(lastCell.south(), Blocks.SANDSTONE.defaultBlockState(), Block.UPDATE_ALL);
-        Player gardener = EcologyTests.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), JOBS);
+        Player gardener = TestPlayers.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), JOBS);
         for (int i = 0; i < JOBS; i++)
-            EcologyTests.useCulture(
+            TestPlayers.useCulture(
                     level, gardener, trees.get(i).logs().getFirst().below().west());
         for (int i = 0; i < JOBS; i++)
             h.assertTrue(snapshot(h).works(trees.get(i).logs().getFirst()), "a job on tree " + i);
@@ -807,8 +807,8 @@ public final class TreeInfectionTests {
                 List.of(2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18),
                 19);
         BlockPos root = oak.logs().getFirst();
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
-        EcologyTests.useCulture(level, gardener, root.below().west());
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        TestPlayers.useCulture(level, gardener, root.below().west());
         int[] leftWhenPaused = {0};
         h.startSequence()
                 .thenWaitUntil(() -> {
@@ -1119,9 +1119,9 @@ public final class TreeInfectionTests {
         Tree second = oak(level, h.absolutePos(new BlockPos(11, 2, 11)));
         BlockPos firstRoot = first.logs().getFirst();
         BlockPos secondRoot = second.logs().getFirst();
-        Player gardener = EcologyTests.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), 2);
-        EcologyTests.useCulture(level, gardener, firstRoot.below().west());
-        EcologyTests.useCulture(level, gardener, secondRoot.below().west());
+        Player gardener = TestPlayers.holding(h, GameType.CREATIVE, EcologyModule.SPORE_CULTURE.get(), 2);
+        TestPlayers.useCulture(level, gardener, firstRoot.below().west());
+        TestPlayers.useCulture(level, gardener, secondRoot.below().west());
         h.assertTrue(snapshot(h).works(firstRoot) && snapshot(h).works(secondRoot), "two jobs, discovering");
         SavedData restored = saveAndReload(h, EcologyModule.saveTreeInfections(level));
         level.getDataStorage().set(EcologyModule.TREE_INFECTIONS, restored);
@@ -1174,8 +1174,8 @@ public final class TreeInfectionTests {
         BlockPos top = oak.logs().getLast();
         BlockPos[] leaves = new BlockPos[2];
         BlockState[] edited = new BlockState[1];
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
-        EcologyTests.useCulture(level, gardener, root.below().west());
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        TestPlayers.useCulture(level, gardener, root.below().west());
         boolean[] done = {false};
         h.startSequence()
                 // the edits are made in the first tick the job is seen admitted, before another tick's replacements
@@ -1335,8 +1335,8 @@ public final class TreeInfectionTests {
         ServerLevel level = h.getLevel();
         floor(h);
         Tree oak = oak(level, h.absolutePos(new BlockPos(7, 2, 7)));
-        Player gardener = EcologyTests.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
-        EcologyTests.useCulture(level, gardener, h.absolutePos(new BlockPos(6, 1, 7)));
+        Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+        TestPlayers.useCulture(level, gardener, h.absolutePos(new BlockPos(6, 1, 7)));
         h.startSequence()
                 .thenWaitUntil(() -> assertConverted(h, oak))
                 .thenExecute(() -> {
@@ -1390,7 +1390,7 @@ public final class TreeInfectionTests {
                                     && supplies.countItem(Items.IRON_AXE) == 1
                                     && supplies.countItem(Items.SHEARS) == 1,
                             "bone meal, culture, an axe and shears in the chest");
-                    InfectedTimberTests.assertStemStation(
+                    CapsuleTrees.assertStemStation(
                             h, exhibit, new BlockPos(79, -60, -10), new BlockPos(80, -60, -10), false);
                     h.assertTrue(level.getBlockState(root).is(Blocks.OAK_LOG), "a living oak");
                     h.assertTrue(

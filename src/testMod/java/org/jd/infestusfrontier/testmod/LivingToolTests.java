@@ -115,9 +115,9 @@ public final class LivingToolTests {
         h.setBlock(ORGAN, ProcessingModule.AWAKENING_CRADLE.get());
         ItemStack worn = new ItemStack(EquipmentModule.DORMANT_HATCHET.get());
         worn.setDamageValue(6); // half worn
-        Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         loader.setItemInHand(InteractionHand.MAIN_HAND, worn);
-        EcologyTests.use(h, loader, ORGAN, Direction.UP);
+        TestPlayers.use(h, loader, ORGAN, Direction.UP);
         load(h, ORGAN, EcologyModule.SPORE_CULTURE.get(), 1);
         load(h, ORGAN, StorageModule.BIOMASS_BUCKET.get(), 1);
         h.runAfterDelay(
@@ -141,7 +141,7 @@ public final class LivingToolTests {
         ItemStack tool = new ItemStack(EquipmentModule.LIVING_SPADE.get());
         tool.setDamageValue(10);
         fill(tool, 6);
-        Player carrier = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player carrier = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         carrier.setItemInHand(InteractionHand.MAIN_HAND, tool);
         ItemStack idle = new ItemStack(EquipmentModule.LIVING_HOE.get());
         idle.setDamageValue(10);
@@ -160,10 +160,10 @@ public final class LivingToolTests {
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void theBladderFillsALivingTool(GameTestHelper h) {
-        StorageTests.placeBladder(h);
-        Player carrier = EcologyTests.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
-        EcologyTests.use(h, carrier, ORGAN, Direction.UP);
-        Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        StarterOrgans.placeBladder(h);
+        Player carrier = TestPlayers.holding(h, GameType.SURVIVAL, StorageModule.BIOMASS_BUCKET.get(), 1);
+        TestPlayers.use(h, carrier, ORGAN, Direction.UP);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         MenuProvider provider = (MenuProvider) h.getBlockEntity(ORGAN);
         BiomassBladderMenu menu = (BiomassBladderMenu) provider.createMenu(1, player.getInventory(), player);
         h.assertFalse(menu.slots.get(0).mayPlace(new ItemStack(EquipmentModule.DORMANT_PICK.get())), "dormant refused");
@@ -173,7 +173,7 @@ public final class LivingToolTests {
         h.assertTrue(menu.clickMenuButton(player, BiomassBladderMenu.FILL_BUTTON), "fill handled");
         h.assertValueEqual(
                 Reserves.of(menu.slots.get(0).getItem()).orElseThrow().stored(), Biomass.of(40), "40 BU in the tool");
-        h.assertValueEqual(StorageTests.tank(h).stored(), Biomass.of(960), "40 BU out of the Bladder");
+        h.assertValueEqual(StarterOrgans.tank(h).stored(), Biomass.of(960), "40 BU out of the Bladder");
         h.succeed();
     }
 
@@ -184,9 +184,9 @@ public final class LivingToolTests {
         ItemStack tool = new ItemStack(EquipmentModule.LIVING_PICK.get());
         tool.setDamageValue(64);
         fill(tool, 25);
-        Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         loader.setItemInHand(InteractionHand.MAIN_HAND, tool);
-        EcologyTests.use(h, loader, ORGAN, Direction.UP);
+        TestPlayers.use(h, loader, ORGAN, Direction.UP);
         load(h, ORGAN, LogisticsModule.CONTRACTILE_FIBER.get(), 1);
         load(h, ORGAN, StorageModule.BIOMASS_BUCKET.get(), 1);
         h.runAfterDelay(
@@ -215,9 +215,9 @@ public final class LivingToolTests {
             ItemStack grafted = new ItemStack(tool.get());
             grafted.set(EquipmentModule.TOOL_MUTATION.get(), ToolMutation.CONTRACTILE);
             fill(grafted, 25);
-            Player loader = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+            Player loader = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
             loader.setItemInHand(InteractionHand.MAIN_HAND, grafted);
-            EcologyTests.use(h, loader, ORGAN, Direction.UP);
+            TestPlayers.use(h, loader, ORGAN, Direction.UP);
             h.assertValueEqual(loader.getMainHandItem().getCount(), 1, "the tool stays in the hand");
             h.assertTrue(loader.getMainHandItem().is(tool.get()), "the same tool");
             h.assertValueEqual(

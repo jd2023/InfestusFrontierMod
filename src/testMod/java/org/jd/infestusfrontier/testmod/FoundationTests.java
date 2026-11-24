@@ -15,7 +15,7 @@ import org.jd.infestusfrontier.ui.Bounds;
 @PrefixGameTestTemplate(false)
 public final class FoundationTests {
     public FoundationTests(IEventBus modBus) {
-        modBus.addListener(M3RouteTests::registerTickets);
+        modBus.addListener(TestChunks::registerTickets);
         TestItems.register(modBus);
         TestTrees.register(modBus);
     }
