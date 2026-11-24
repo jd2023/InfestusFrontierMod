@@ -50,6 +50,7 @@ Use the simplest evidence that actually proves the claim.
 ./gradlew test                                     # architecture rules
 ./gradlew spotlessApply                            # format
 ./gradlew verifyCaptures -PcaptureOnly=SCENARIO    # one capture scenario
+./gradlew runGameTestServer -PgameTestOnly=MouthTests,LarderTests  # only these GameTest classes
 bash scripts/verify.sh                             # the full check
 ```
 

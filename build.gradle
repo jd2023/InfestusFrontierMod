@@ -37,6 +37,22 @@ configurations {
     testModRuntimeOnly.extendsFrom runtimeOnly
 }
 
+// NeoForge filters GameTests only by template namespace, and every holder shares one. -PgameTestOnly=A,B compiles
+// the test mod without every other @GameTestHolder class, so only A and B register. scripts/verify.sh never passes it.
+def gameTestOnly = providers.gradleProperty('gameTestOnly')
+if (gameTestOnly.isPresent()) {
+    def requested = gameTestOnly.get().split(',')*.trim().findAll { !it.empty } as Set
+    def testModJava = layout.projectDirectory.dir('src/testMod/java')
+    def holders = fileTree(testModJava) { include '**/*.java' }.files.findAll {
+        providers.fileContents(testModJava.file(testModJava.asFile.relativePath(it))).asText.get().contains('@GameTestHolder')
+    }
+    def unknown = requested - holders.collect { it.name - '.java' }
+    if (requested.empty || !unknown.empty)
+        throw new GradleException("-PgameTestOnly names no @GameTestHolder class in src/testMod/java: ${unknown.empty ? '(empty)' : unknown.join(', ')}")
+    sourceSets.testMod.java.exclude(holders.findAll { !requested.contains(it.name - '.java') }
+            .collect { testModJava.asFile.relativePath(it) })
+}
+
 def captureScenarioDir = layout.projectDirectory.dir('src/testMod/resources/captures')
 def captureScenarios = fileTree(captureScenarioDir) { include '*.json' }.files.collect { it.name - '.json' }.sort()
 // -PcaptureOnly=a,b photographs and verifies only those scenarios; scripts/verify.sh runs all.

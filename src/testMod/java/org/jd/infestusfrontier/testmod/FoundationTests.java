@@ -2,24 +2,15 @@ package org.jd.infestusfrontier.testmod;
 
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jd.infestusfrontier.core.foundation.TickQuota;
 import org.jd.infestusfrontier.ui.Bounds;
 
-@Mod("infestusfrontier_tests")
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
 public final class FoundationTests {
-    public FoundationTests(IEventBus modBus) {
-        modBus.addListener(TestChunks::registerTickets);
-        TestItems.register(modBus);
-        TestTrees.register(modBus);
-    }
-
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void productionModCoreAndUiLoadTogether(GameTestHelper h) {
         h.assertTrue(ModList.get().isLoaded("infestusfrontier"), "Production mod must load");
