@@ -1020,7 +1020,7 @@ public final class LarderTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "capsule_unload",
+            batch = "storage_unload",
             timeoutTicks = 1200)
     public static void aLarderInATreeKeepsItsReserveThroughItsChunkLeavingAndLendsNothingWhileItIsGone(
             GameTestHelper h) {

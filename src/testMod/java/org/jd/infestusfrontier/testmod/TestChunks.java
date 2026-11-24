@@ -14,10 +14,12 @@ import net.neoforged.neoforge.common.world.chunk.TicketController;
  * a test forces may still be generating on other threads when the test's tick budget runs out. {@link #force} loads it
  * and its ring on the server thread, so it ticks within a few ticks however slow the machine is.
  *
- * <p>A chunk is either forced or not, however many tests asked, and the tests of a batch run side by side along one
- * row, 21 blocks apart in x. So each test that forces chunks takes its own z offset, 64 blocks from the others': a
- * test's x-offset chunks reach those of its neighbours in the row, and one that unforces a chunk another is waiting on
- * unloads it under that test.
+ * <p>A chunk is either forced or not, however many tests asked, and a forced chunk keeps the chunks within two of it
+ * loaded. The tests of a batch run side by side, 21 blocks apart in x, eight to a row; a batch that reaches the end of
+ * a row goes on in the next, 22 blocks south. So each test that forces chunks takes its own z offset, 64 blocks from
+ * the others': a test's x-offset chunks reach those of its neighbours in the row, and one that unforces a chunk
+ * another is waiting on unloads it under that test. An unload batch holds up to ten tests and may go on into the next
+ * rows, so its tests take slots 128 blocks apart or more, which stay more than two chunks apart a row or two south.
  *
  * <p>Every far place a test builds in is a slot of a {@link Region}, from {@link #at}.
  */
@@ -45,9 +47,9 @@ final class TestChunks {
         MOUTH_UNLOAD(192000, 192000, 64, 1),
         /**
          * Capsule trees across an unloaded chunk: Capsule Stem slots 0 to 3, Mixed Craw slot 4. The organ menu's
-         * unloaded chunk shares slot 0, apart only by batch.
+         * unloaded chunk at slot 5.
          */
-        CAPSULE_UNLOAD(192000, 224000, 64, 5),
+        CAPSULE_UNLOAD(192000, 224000, 128, 6),
         /** A Larder tree across an unloaded chunk. */
         LARDER_UNLOAD(192000, 226192, 64, 1),
         /** Leaching Pod yards. */
@@ -76,10 +78,10 @@ final class TestChunks {
         /** Demo exhibits replayed by {@link DemoExhibit}, from the world's origin. */
         DEMO_EXHIBIT(246000, 246000, 64, 73),
         /**
-         * Palm reach stores across an unloaded chunk at slots 0 and 1. The Shaping Palm's unloaded chunk and the
-         * Fracture Jaw's unloaded ground share slot 0, apart only by batch.
+         * Palm reach stores across an unloaded chunk at slots 0 and 1, the Shaping Palm's unloaded chunk at slot 2.
+         * The Fracture Jaw's unloaded ground shares slot 0, apart only by batch.
          */
-        PALM_UNLOAD(248000, 248000, 64, 2),
+        PALM_UNLOAD(248000, 248000, 128, 3),
         /** A Structure Grower route into unloaded ground. */
         GROWER_EDGE(256000, 256000, 64, 1),
         /** Structure Grower yards. */

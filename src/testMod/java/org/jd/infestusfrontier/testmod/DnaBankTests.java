@@ -392,7 +392,7 @@ public final class DnaBankTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "dna_bank_unload",
+            batch = "processing_unload",
             timeoutTicks = 1200)
     public static void theBankKeepsItsResearchAndExtractionThroughASaveToDiskAndAReload(GameTestHelper h) {
         Site site = site(h, 2);

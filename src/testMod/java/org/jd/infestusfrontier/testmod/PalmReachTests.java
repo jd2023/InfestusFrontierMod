@@ -666,7 +666,7 @@ public final class PalmReachTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "palm_reach_unload",
+            batch = "processing_unload",
             timeoutTicks = 1200)
     public static void aStoreInAnUnloadedChunkGivesNothingLoadsNothingAndComesBackWithItsChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
@@ -761,7 +761,7 @@ public final class PalmReachTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "palm_reach_unload",
+            batch = "processing_unload",
             timeoutTicks = 1200)
     public static void aDoubleChestWhoseOtherHalfIsUnloadedGivesNothingAndLoadsNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();

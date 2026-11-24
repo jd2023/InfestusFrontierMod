@@ -419,7 +419,7 @@ public final class MouthTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "mouth_unload",
+            batch = "logistics_unload",
             timeoutTicks = 900)
     public static void aRouteCutByAnUnloadedChunkIsFoundWhenTheChunkLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();

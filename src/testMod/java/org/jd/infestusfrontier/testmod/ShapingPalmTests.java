@@ -489,12 +489,12 @@ public final class ShapingPalmTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "palm_unload",
+            batch = "processing_unload",
             timeoutTicks = 1200)
     public static void aFilledGridInAChunkThatUnloadsComesBackFromTheDiskOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos at = TestChunks.corner(h)
-                .offset(TestChunks.at(Region.PALM_UNLOAD, 0))
+                .offset(TestChunks.at(Region.PALM_UNLOAD, 2))
                 .offset(2, 80, 8);
         ChunkPos chunk = new ChunkPos(at);
         TestChunks.force(level, chunk);

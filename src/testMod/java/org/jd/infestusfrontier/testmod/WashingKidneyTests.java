@@ -900,7 +900,7 @@ public final class WashingKidneyTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "kidney_unload",
+            batch = "processing_unload",
             timeoutTicks = 1200)
     public static void aWashInAChunkThatUnloadsIsKeptAndFinishesOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();

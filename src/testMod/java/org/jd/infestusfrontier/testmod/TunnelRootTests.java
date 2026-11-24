@@ -855,7 +855,7 @@ public final class TunnelRootTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "tunnel_root_unload",
+            batch = "mining_unload",
             timeoutTicks = 1200)
     public static void aHeadKeepsItsStateThroughASaveToDiskAndAReload(GameTestHelper h) {
         savedSteering(h, false);
@@ -865,7 +865,7 @@ public final class TunnelRootTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "tunnel_root_legacy_unload",
+            batch = "mining_unload",
             timeoutTicks = 1200)
     public static void aLegacyHeadKeepsItsSteeringThroughASaveToDiskAndAReload(GameTestHelper h) {
         savedSteering(h, true);

@@ -223,7 +223,7 @@ public final class FreightTests {
      * The Wellspring's chunk unloads: the Gullet's travelled batch waits, names the cause and does not load the chunk
      * however long it asks. When the chunk is loaded again the batch arrives once.
      */
-    @GameTest(template = "empty", batch = "freight_unload", timeoutTicks = 2 * BATCH_TICKS + 1200)
+    @GameTest(template = "empty", batch = "logistics_unload", timeoutTicks = 2 * BATCH_TICKS + 1200)
     public static void anUnloadedWellspringWaitsAndReceivesTheBatchOnce(GameTestHelper h) {
         ServerLevel nether = nether(h);
         BlockPos well = wellspring(nether, 3013);
@@ -266,7 +266,7 @@ public final class FreightTests {
      * progress while unloaded. Broken mid-travel, the core's item carries water, biomass, batch and destination;
      * placed again with its parts, the same batch arrives once.
      */
-    @GameTest(template = "empty", batch = "freight_unload", timeoutTicks = 2 * BATCH_TICKS + 1400)
+    @GameTest(template = "empty", batch = "logistics_unload", timeoutTicks = 2 * BATCH_TICKS + 1400)
     public static void aGulletUnloadedOrBrokenMidTravelKeepsItsBatch(GameTestHelper h) {
         ServerLevel nether = nether(h);
         BlockPos well = wellspring(nether, 3017);

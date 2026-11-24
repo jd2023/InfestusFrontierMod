@@ -250,12 +250,12 @@ public final class OrganMenuLifecycleTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "organ_menu_unload",
+            batch = "storage_unload",
             timeoutTicks = 900)
     public static void aMenuOfAnUnloadedChunkIsInvalidWithoutLoadingIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos far = TestChunks.corner(h)
-                .offset(TestChunks.at(Region.CAPSULE_UNLOAD, 0))
+                .offset(TestChunks.at(Region.CAPSULE_UNLOAD, 5))
                 .offset(0, 80, 0);
         ChunkPos chunk = new ChunkPos(far);
         TestChunks.force(level, chunk);

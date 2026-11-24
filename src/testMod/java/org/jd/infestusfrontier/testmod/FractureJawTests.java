@@ -540,7 +540,7 @@ public final class FractureJawTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "cutting_unload",
+            batch = "mining_unload",
             timeoutTicks = 1200)
     public static void theOrgansKeepTheirStateThroughASaveToDiskAndAReload(GameTestHelper h) {
         Site site = site(h, 5);

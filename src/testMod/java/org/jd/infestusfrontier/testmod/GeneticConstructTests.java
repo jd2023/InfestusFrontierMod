@@ -601,7 +601,7 @@ public final class GeneticConstructTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "construct_unload",
+            batch = "processing_unload",
             timeoutTicks = 1200)
     public static void constructsAndMutationsSurviveASaveToDiskAndAReload(GameTestHelper h) {
         Site site = site(h, 4);

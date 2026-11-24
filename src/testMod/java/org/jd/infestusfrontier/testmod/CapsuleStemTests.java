@@ -446,7 +446,7 @@ public final class CapsuleStemTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "capsule_unload",
+            batch = "storage_unload",
             timeoutTicks = 200)
     public static void aCellBrokenBeforeItsDeathTickAfterItsRootIsGoneShedsItsPodsOnce(GameTestHelper h) {
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
@@ -480,7 +480,7 @@ public final class CapsuleStemTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "capsule_unload",
+            batch = "storage_unload",
             timeoutTicks = 400)
     public static void anUnreadableRootThatLeavesDoesNotStrandItsLoadedCells(GameTestHelper h) {
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
@@ -1175,7 +1175,7 @@ public final class CapsuleStemTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "capsule_unload",
+            batch = "storage_unload",
             timeoutTicks = 900)
     public static void aTreeAcrossAnUnloadedChunkReachesOnlyItsLoadedPods(GameTestHelper h) {
         ServerLevel level = h.getLevel();
@@ -1231,7 +1231,7 @@ public final class CapsuleStemTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "capsule_unload",
+            batch = "storage_unload",
             timeoutTicks = 900)
     public static void aPodWhoseRootIsOutOfReachStandsInAloneUntilTheRootIsBack(GameTestHelper h) {
         ServerLevel level = h.getLevel();
@@ -1292,7 +1292,7 @@ public final class CapsuleStemTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "capsule_unload",
+            batch = "storage_unload",
             timeoutTicks = 1200)
     public static void aCellOutOfReachWhenItsRootBreaksDiesWhenItIsBack(GameTestHelper h) {
         ServerLevel level = h.getLevel();
@@ -1362,7 +1362,7 @@ public final class CapsuleStemTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "capsule_unload",
+            batch = "storage_unload",
             timeoutTicks = 1200)
     public static void aPodOutOfReachWhenItsCellLeavesADeadTreeDropsWhenItsChunkIsBack(GameTestHelper h) {
         ServerLevel level = h.getLevel();

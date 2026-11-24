@@ -379,7 +379,7 @@ public final class ReservoirTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "reservoir_unload",
+            batch = "storage_unload",
             timeoutTicks = 900)
     public static void aBodyAcrossAnUnloadedChunkRefusesAndHealsWhenItLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();

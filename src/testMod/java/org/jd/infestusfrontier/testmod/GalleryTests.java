@@ -578,7 +578,7 @@ public final class GalleryTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "gallery_unload",
+            batch = "mining_unload",
             timeoutTicks = 60 * BLOCK_TICKS)
     public static void unloadingTheMineMidJobLosesAndRepeatsNothing(GameTestHelper h) {
         GalleryRig rig = GalleryRig.of(h, 5);

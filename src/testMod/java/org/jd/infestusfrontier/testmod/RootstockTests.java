@@ -765,7 +765,7 @@ public final class RootstockTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "rootstock_unload",
+            batch = "mining_unload",
             timeoutTicks = 60 * BLOCK_TICKS)
     public static void rebuildingAndRestartingKeepTheCoreAndLoseNothing(GameTestHelper h) {
         Minehead minehead = Minehead.of(h, 5, 3);

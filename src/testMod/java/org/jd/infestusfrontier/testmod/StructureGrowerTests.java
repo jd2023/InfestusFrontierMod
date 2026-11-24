@@ -746,7 +746,7 @@ public final class StructureGrowerTests {
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
-            batch = "grower_unload",
+            batch = "mining_unload",
             timeoutTicks = 30 * WAIT)
     public static void plansAndProgressSurviveASaveToDiskAndAReload(GameTestHelper h) {
         Site site = site(h, 5);

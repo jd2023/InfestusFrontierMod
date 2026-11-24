@@ -198,12 +198,16 @@ public final class RoutingWorkTests {
         return total;
     }
 
-    /** Waits until the Mouth at {@code door} reads its network and has its endpoints, then lets the first pulses pass. */
+    /**
+     * Waits until the Mouth at {@code door} reads its network and has its endpoints, then lets the first pulses pass.
+     * The step after it runs in the same tick with all of the tick's admissions ({@link TestNetworkWork}).
+     */
     private static net.minecraft.gametest.framework.GameTestSequence settled(GameTestHelper h, BlockPos door) {
         ItemAccess access = access(h, door);
         return h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(access.push(List.of(), true).consulted(), "the network is read"))
-                .thenIdle(SETTLE);
+                .thenIdle(SETTLE)
+                .thenExecute(() -> TestNetworkWork.unspent(h.getLevel()));
     }
 
     private static final List<BlockPos> DOORS =
