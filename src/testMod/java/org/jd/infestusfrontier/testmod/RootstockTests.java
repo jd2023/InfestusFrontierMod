@@ -9,7 +9,6 @@ import com.klikli_dev.modonomicon.book.page.BookCraftingRecipePage;
 import com.klikli_dev.modonomicon.data.BookDataManager;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
@@ -20,7 +19,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
@@ -85,9 +83,6 @@ public final class RootstockTests {
     private static final int BLOCK_TICKS = Fracturing.CUT_TICKS + Collecting.SWEEP_TICKS + Surveying.GROW_TICKS;
     /** Ticks the minehead takes to look again and name a change. */
     private static final int LOOK = 2 * Rootstocking.CHECK_TICKS;
-
-    private static final TicketType<ChunkPos> HOLD =
-            TicketType.create("infestusfrontier_rootstock_test", Comparator.comparingLong(ChunkPos::toLong));
 
     // ---- the rig, relative to the head ----
 
@@ -666,19 +661,19 @@ public final class RootstockTests {
      * loaded. Once the chunk is there the jaw cuts at the Rootstock's order. Only the minehead's chunk is held and
      * nothing ticks it, so the test ticks the head and the jaw as the server ticks them in a ticking chunk.
      */
-    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 200)
+    @GameTest(
+            templateNamespace = "infestusfrontier_tests",
+            template = "empty",
+            timeoutTicks = UnloadedNeighbour.TIMEOUT_TICKS)
     public static void unloadedGroundPausesTheMineheadUntilItLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // z ends in 1 and the stairs run north: the first step is in the next chunk
         BlockPos head = new BlockPos((origin.getX() & ~15) + 296008, TOP, (origin.getZ() & ~15) + 296001);
-        ChunkPos home = new ChunkPos(head);
         ChunkPos next = new ChunkPos(head.north(2));
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-        level.getChunkSource().addRegionTicket(HOLD, home, 0, home);
-        level.getChunkSource().addRegionTicket(HOLD, next, 0, next);
-        level.getChunkAt(head);
-        level.getChunkAt(head.north(2));
+        UnloadedNeighbour ground = UnloadedNeighbour.hold(level, head, head.north(2));
+        ground.load();
         for (BlockPos cell : BlockPos.betweenClosed(head.offset(-1, -3, -3), head.offset(2, 3, 3))) {
             level.removeBlockEntity(cell);
             level.setBlock(cell, Blocks.STONE.defaultBlockState(), quiet);
@@ -738,13 +733,13 @@ public final class RootstockTests {
         BlockPos cut = head.north(2).above(2); // the first step's top: the marker's level plus three
         Player player = EcologyTests.holding(h, net.minecraft.world.level.GameType.SURVIVAL, Items.AIR, 0);
         TunnelRootMenu menu = (TunnelRootMenu) ((MenuProvider) rootstock).createMenu(0, player.getInventory(), player);
-        h.startSequence()
-                .thenExecute(() -> {
+        ground.test(
+                h,
+                () -> {
                     level.setBlock(cut, Blocks.STONE.defaultBlockState(), quiet);
-                    level.getChunkSource().removeRegionTicket(HOLD, next, 0, next);
-                })
-                .thenWaitUntil(() -> h.assertFalse(level.hasChunk(next.x, next.z), "the next chunk is not loaded"))
-                .thenExecute(() -> {
+                    ground.unload();
+                },
+                () -> {
                     tick(level, head, rootstock.getType());
                     tick(level, head.south(), jaw.getType());
                     h.assertTrue(menu.minehead(), "a minehead");
@@ -753,8 +748,7 @@ public final class RootstockTests {
                     h.assertFalse(level.hasChunk(next.x, next.z), "and loaded nothing");
                     h.assertValueEqual(
                             jaw.saveWithFullMetadata(level.registryAccess()).getInt("cuts"), 0, "the jaw cut nothing");
-                    level.getChunkSource().addRegionTicket(HOLD, next, 0, next);
-                    level.getChunkAt(head.north(2));
+                    ground.load();
                     h.assertTrue(level.getBlockState(cut).is(Blocks.STONE), "the step is as it was");
                     for (int wait = 0; wait <= Fracturing.RETRY_TICKS + Rootstocking.CHECK_TICKS; wait++) {
                         tick(level, head, rootstock.getType());
@@ -768,10 +762,7 @@ public final class RootstockTests {
                         level.removeBlockEntity(cell);
                         level.setBlock(cell, Blocks.AIR.defaultBlockState(), quiet);
                     }
-                    level.getChunkSource().removeRegionTicket(HOLD, home, 0, home);
-                    level.getChunkSource().removeRegionTicket(HOLD, next, 0, next);
-                })
-                .thenSucceed();
+                });
     }
 
     // ---- rebuilding and restarting ----

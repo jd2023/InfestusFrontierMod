@@ -6,7 +6,6 @@ import static org.jd.infestusfrontier.testmod.StarterAdvancementTests.player;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.stored;
 import static org.jd.infestusfrontier.testmod.TestBlockEntities.tick;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -20,7 +19,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.EntityType;
@@ -698,25 +696,22 @@ public final class TunnelRootTests {
                 List.of());
     }
 
-    /** Holds one chunk loaded and nothing around it: a radius-0 region ticket keeps only that chunk at full status. */
-    private static final TicketType<ChunkPos> HOLD =
-            TicketType.create("infestusfrontier_tunnel_root_test", Comparator.comparingLong(ChunkPos::toLong));
-
     /**
      * The next chunk is not loaded: the head names it and changes nothing, and steps once the chunk is there. Only the
      * head's own chunk is held loaded, and nothing ticks it, so the test ticks the head itself as the server ticks a
      * head in a ticking chunk.
      */
-    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 200)
+    @GameTest(
+            templateNamespace = "infestusfrontier_tests",
+            template = "empty",
+            timeoutTicks = UnloadedNeighbour.TIMEOUT_TICKS)
     public static void unloadedGroundAheadStopsTheHeadUntilItLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // x ends in 14: the cut is at the chunk's edge, and its neighbour in the next chunk, which nothing holds
         BlockPos head = new BlockPos((origin.getX() & ~15) + 240014, TOP, (origin.getZ() & ~15) + 240008);
-        ChunkPos home = new ChunkPos(head);
         ChunkPos next = new ChunkPos(head.east(2));
-        level.getChunkSource().addRegionTicket(HOLD, home, 0, home);
-        level.getChunkAt(head);
+        UnloadedNeighbour ground = UnloadedNeighbour.hold(level, head, head.east(2));
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         for (BlockPos cell : BlockPos.betweenClosed(head.offset(-2, -1, -1), head.offset(1, 2, 1)))
             level.setBlock(cell, Blocks.STONE.defaultBlockState(), quiet);
@@ -744,38 +739,29 @@ public final class TunnelRootTests {
         due.putInt("ticks", Tunnelling.STEP_TICKS);
         entity.loadWithComponents(due, level.registryAccess());
         TunnelRootMenu menu = (TunnelRootMenu) ((MenuProvider) entity).createMenu(0, player.getInventory(), player);
-        h.startSequence()
-                .thenWaitUntil(() -> h.assertFalse(level.hasChunk(next.x, next.z), "the next chunk is not loaded"))
-                .thenExecute(() -> {
-                    h.assertTrue(level.getBlockEntity(head) == entity, "the head's chunk stays");
-                    tick(level, head, entity.getType());
-                    h.assertValueEqual(
-                            menu.stopKey(), Optional.of(key(Tunnelling.UNLOADED)), "it names the unloaded ground");
-                    h.assertTrue(
-                            level.getBlockState(head).is(MiningModule.TUNNEL_ROOT.get()),
-                            "unloaded ground ahead is unknown, not missing: the head lives");
-                    h.assertFalse(level.hasChunk(next.x, next.z), "and loaded nothing");
-                    h.assertTrue(level.getBlockState(head.east()).is(Blocks.STONE), "and cut nothing");
-                    h.assertValueEqual(menu.cells(), 0, "and laid nothing");
-                    level.getChunkSource().addRegionTicket(HOLD, next, 0, next);
-                    level.getChunkAt(head.east(2));
-                    for (int wait = 0;
-                            wait <= Tunnelling.RETRY_TICKS
-                                    && level.getBlockState(head).is(MiningModule.TUNNEL_ROOT.get());
-                            wait++) tick(level, head, entity.getType());
-                    h.assertTrue(
-                            level.getBlockState(head.east()).is(MiningModule.TUNNEL_ROOT.get()), "loaded, it steps");
-                    CompoundTag after = level.getBlockEntity(head.east()).saveWithFullMetadata(level.registryAccess());
-                    h.assertValueEqual(after.getInt("cells"), 1, "one cell");
-                    h.assertValueEqual(segments(after), 3, "one segment");
-                    for (BlockPos cell : BlockPos.betweenClosed(head.offset(-2, -1, -1), head.offset(1, 2, 1))) {
-                        level.removeBlockEntity(cell);
-                        level.setBlock(cell, Blocks.AIR.defaultBlockState(), quiet);
-                    }
-                    level.getChunkSource().removeRegionTicket(HOLD, home, 0, home);
-                    level.getChunkSource().removeRegionTicket(HOLD, next, 0, next);
-                })
-                .thenSucceed();
+        ground.test(h, () -> {
+            h.assertTrue(level.getBlockEntity(head) == entity, "the head's chunk stays");
+            tick(level, head, entity.getType());
+            h.assertValueEqual(menu.stopKey(), Optional.of(key(Tunnelling.UNLOADED)), "it names the unloaded ground");
+            h.assertTrue(
+                    level.getBlockState(head).is(MiningModule.TUNNEL_ROOT.get()),
+                    "unloaded ground ahead is unknown, not missing: the head lives");
+            h.assertFalse(level.hasChunk(next.x, next.z), "and loaded nothing");
+            h.assertTrue(level.getBlockState(head.east()).is(Blocks.STONE), "and cut nothing");
+            h.assertValueEqual(menu.cells(), 0, "and laid nothing");
+            ground.load();
+            for (int wait = 0;
+                    wait <= Tunnelling.RETRY_TICKS && level.getBlockState(head).is(MiningModule.TUNNEL_ROOT.get());
+                    wait++) tick(level, head, entity.getType());
+            h.assertTrue(level.getBlockState(head.east()).is(MiningModule.TUNNEL_ROOT.get()), "loaded, it steps");
+            CompoundTag after = level.getBlockEntity(head.east()).saveWithFullMetadata(level.registryAccess());
+            h.assertValueEqual(after.getInt("cells"), 1, "one cell");
+            h.assertValueEqual(segments(after), 3, "one segment");
+            for (BlockPos cell : BlockPos.betweenClosed(head.offset(-2, -1, -1), head.offset(1, 2, 1))) {
+                level.removeBlockEntity(cell);
+                level.setBlock(cell, Blocks.AIR.defaultBlockState(), quiet);
+            }
+        });
     }
 
     // ---- limits ----

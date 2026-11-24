@@ -7,7 +7,6 @@ import static org.jd.infestusfrontier.testmod.TestBlockEntities.tick;
 import com.klikli_dev.modonomicon.book.page.BookCraftingRecipePage;
 import com.klikli_dev.modonomicon.data.BookDataManager;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -19,7 +18,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.MenuProvider;
@@ -969,25 +967,22 @@ public final class StructureGrowerTests {
                 .thenSucceed();
     }
 
-    /** Holds one chunk loaded and nothing around it: a radius-0 region ticket keeps only that chunk at full status. */
-    private static final TicketType<ChunkPos> HOLD =
-            TicketType.create("infestusfrontier_structure_grower_test", Comparator.comparingLong(ChunkPos::toLong));
-
     /**
      * The next step's neighbours are in a chunk that is not loaded: the grower names it, builds nothing and loads
      * nothing, and builds once the chunk is there. Only the grower's chunk is held, and nothing ticks it, so the test
      * ticks the grower itself as the server ticks one in a ticking chunk.
      */
-    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 200)
+    @GameTest(
+            templateNamespace = "infestusfrontier_tests",
+            template = "empty",
+            timeoutTicks = UnloadedNeighbour.TIMEOUT_TICKS)
     public static void unloadedGroundStopsTheGrowerUntilItLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // z ends in 1 and the route runs north: its first cell is at the chunk's edge, its neighbours in the next chunk
         BlockPos marker = new BlockPos((origin.getX() & ~15) + 256008, TOP, (origin.getZ() & ~15) + 256001);
-        ChunkPos home = new ChunkPos(marker);
         ChunkPos next = new ChunkPos(marker.north(2));
-        level.getChunkSource().addRegionTicket(HOLD, home, 0, home);
-        level.getChunkAt(marker);
+        UnloadedNeighbour ground = UnloadedNeighbour.hold(level, marker, marker.north(2));
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         for (BlockPos cell : BlockPos.betweenClosed(marker.offset(-1, -1, -1), marker.offset(1, 3, 1)))
             level.setBlock(cell, Blocks.STONE.defaultBlockState(), quiet);
@@ -1020,31 +1015,23 @@ public final class StructureGrowerTests {
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         StructureGrowerMenu menu =
                 (StructureGrowerMenu) ((MenuProvider) grower).createMenu(0, player.getInventory(), player);
-        h.startSequence()
-                .thenWaitUntil(() -> h.assertFalse(level.hasChunk(next.x, next.z), "the next chunk is not loaded"))
-                .thenExecute(() -> {
-                    tick(level, marker.above(), grower.getType());
-                    h.assertValueEqual(
-                            menu.stopKey(), Optional.of(key(Surveying.UNLOADED)), "it names the unloaded ground");
-                    h.assertFalse(level.hasChunk(next.x, next.z), "and loaded nothing");
-                    h.assertTrue(level.getBlockState(marker.north()).isAir(), "and built nothing");
-                    level.getChunkSource().addRegionTicket(HOLD, next, 0, next);
-                    level.getChunkAt(marker.north(2));
-                    for (int wait = 0;
-                            wait <= Surveying.RETRY_TICKS
-                                    && level.getBlockState(marker.north()).isAir();
-                            wait++) tick(level, marker.above(), grower.getType());
-                    h.assertTrue(
-                            level.getBlockState(marker.north()).is(MiningModule.ROOT_CELL.get()), "loaded, it builds");
-                    h.assertValueEqual(menu.built(), 1, "one step");
-                    for (BlockPos cell : BlockPos.betweenClosed(marker.offset(-1, -1, -1), marker.offset(1, 3, 1))) {
-                        level.removeBlockEntity(cell);
-                        level.setBlock(cell, Blocks.AIR.defaultBlockState(), quiet);
-                    }
-                    level.getChunkSource().removeRegionTicket(HOLD, home, 0, home);
-                    level.getChunkSource().removeRegionTicket(HOLD, next, 0, next);
-                })
-                .thenSucceed();
+        ground.test(h, () -> {
+            tick(level, marker.above(), grower.getType());
+            h.assertValueEqual(menu.stopKey(), Optional.of(key(Surveying.UNLOADED)), "it names the unloaded ground");
+            h.assertFalse(level.hasChunk(next.x, next.z), "and loaded nothing");
+            h.assertTrue(level.getBlockState(marker.north()).isAir(), "and built nothing");
+            ground.load();
+            for (int wait = 0;
+                    wait <= Surveying.RETRY_TICKS
+                            && level.getBlockState(marker.north()).isAir();
+                    wait++) tick(level, marker.above(), grower.getType());
+            h.assertTrue(level.getBlockState(marker.north()).is(MiningModule.ROOT_CELL.get()), "loaded, it builds");
+            h.assertValueEqual(menu.built(), 1, "one step");
+            for (BlockPos cell : BlockPos.betweenClosed(marker.offset(-1, -1, -1), marker.offset(1, 3, 1))) {
+                level.removeBlockEntity(cell);
+                level.setBlock(cell, Blocks.AIR.defaultBlockState(), quiet);
+            }
+        });
     }
 
     // ---- discovery ----

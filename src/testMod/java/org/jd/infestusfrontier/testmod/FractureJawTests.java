@@ -9,7 +9,6 @@ import static org.jd.infestusfrontier.testmod.TestBlockEntities.tick;
 import com.klikli_dev.modonomicon.book.page.BookCraftingRecipePage;
 import com.klikli_dev.modonomicon.data.BookDataManager;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -24,7 +23,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -678,25 +676,22 @@ public final class FractureJawTests {
                 .thenSucceed();
     }
 
-    /** Holds one chunk loaded and nothing around it: a radius-0 region ticket keeps only that chunk at full status. */
-    private static final TicketType<ChunkPos> HOLD =
-            TicketType.create("infestusfrontier_fracture_jaw_test", Comparator.comparingLong(ChunkPos::toLong));
-
     /**
      * Ground next to the cut is not loaded: the jaw names it and changes nothing, and cuts once the chunk is there.
      * Only the jaw's own chunk is held loaded, and nothing ticks it, so the test ticks the jaw itself as the server
      * ticks one in a ticking chunk.
      */
-    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 200)
+    @GameTest(
+            templateNamespace = "infestusfrontier_tests",
+            template = "empty",
+            timeoutTicks = UnloadedNeighbour.TIMEOUT_TICKS)
     public static void unloadedGroundStopsTheJawUntilItLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // x ends in 14: the cut is at the chunk's edge, and the ground its updates reach is in the next chunk
         BlockPos jaw = new BlockPos((origin.getX() & ~15) + 248014, TOP, (origin.getZ() & ~15) + 248008);
-        ChunkPos home = new ChunkPos(jaw);
         ChunkPos next = new ChunkPos(jaw.east(2));
-        level.getChunkSource().addRegionTicket(HOLD, home, 0, home);
-        level.getChunkAt(jaw);
+        UnloadedNeighbour ground = UnloadedNeighbour.hold(level, jaw, jaw.east(2));
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         for (BlockPos cell : BlockPos.betweenClosed(jaw.offset(-2, -1, -1), jaw.offset(1, 1, 1)))
             level.setBlock(cell, Blocks.STONE.defaultBlockState(), quiet);
@@ -718,31 +713,24 @@ public final class FractureJawTests {
         entity.loadWithComponents(due, level.registryAccess());
         Player player = EcologyTests.holding(h, GameType.SURVIVAL, Items.AIR, 0);
         WorkOrganMenu menu = (WorkOrganMenu) ((MenuProvider) entity).createMenu(0, player.getInventory(), player);
-        h.startSequence()
-                .thenWaitUntil(() -> h.assertFalse(level.hasChunk(next.x, next.z), "the next chunk is not loaded"))
-                .thenExecute(() -> {
-                    h.assertTrue(level.getBlockEntity(jaw) == entity, "the jaw's chunk stays");
-                    tick(level, jaw, entity.getType());
-                    h.assertValueEqual(
-                            menu.stopKey(), Optional.of(key(Fracturing.UNLOADED)), "it names the unloaded ground");
-                    h.assertFalse(level.hasChunk(next.x, next.z), "and loaded nothing");
-                    h.assertTrue(level.getBlockState(jaw.east()).is(Blocks.STONE), "and cut nothing");
-                    level.getChunkSource().addRegionTicket(HOLD, next, 0, next);
-                    level.getChunkAt(jaw.east(2));
-                    for (int wait = 0;
-                            wait <= Fracturing.RETRY_TICKS
-                                    && level.getBlockState(jaw.east()).is(Blocks.STONE);
-                            wait++) tick(level, jaw, entity.getType());
-                    h.assertTrue(level.getBlockState(jaw.east()).isAir(), "loaded, it cuts");
-                    h.assertValueEqual(menu.count(), 1, "one cut");
-                    for (BlockPos cell : BlockPos.betweenClosed(jaw.offset(-2, -1, -1), jaw.offset(1, 1, 1))) {
-                        level.removeBlockEntity(cell);
-                        level.setBlock(cell, Blocks.AIR.defaultBlockState(), quiet);
-                    }
-                    level.getChunkSource().removeRegionTicket(HOLD, home, 0, home);
-                    level.getChunkSource().removeRegionTicket(HOLD, next, 0, next);
-                })
-                .thenSucceed();
+        ground.test(h, () -> {
+            h.assertTrue(level.getBlockEntity(jaw) == entity, "the jaw's chunk stays");
+            tick(level, jaw, entity.getType());
+            h.assertValueEqual(menu.stopKey(), Optional.of(key(Fracturing.UNLOADED)), "it names the unloaded ground");
+            h.assertFalse(level.hasChunk(next.x, next.z), "and loaded nothing");
+            h.assertTrue(level.getBlockState(jaw.east()).is(Blocks.STONE), "and cut nothing");
+            ground.load();
+            for (int wait = 0;
+                    wait <= Fracturing.RETRY_TICKS
+                            && level.getBlockState(jaw.east()).is(Blocks.STONE);
+                    wait++) tick(level, jaw, entity.getType());
+            h.assertTrue(level.getBlockState(jaw.east()).isAir(), "loaded, it cuts");
+            h.assertValueEqual(menu.count(), 1, "one cut");
+            for (BlockPos cell : BlockPos.betweenClosed(jaw.offset(-2, -1, -1), jaw.offset(1, 1, 1))) {
+                level.removeBlockEntity(cell);
+                level.setBlock(cell, Blocks.AIR.defaultBlockState(), quiet);
+            }
+        });
     }
 
     // ---- limits ----
