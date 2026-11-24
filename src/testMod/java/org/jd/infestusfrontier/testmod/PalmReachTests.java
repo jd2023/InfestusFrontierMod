@@ -55,6 +55,7 @@ import org.jd.infestusfrontier.logistics.api.LogisticsCapabilities;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.processing.ShapingPalmMenu;
 import org.jd.infestusfrontier.storage.api.ItemStore;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * The Shaping Palm's reach through its Mouth. The Palm gets Reach from a Contractile
@@ -669,9 +670,9 @@ public final class PalmReachTests {
             timeoutTicks = 1200)
     public static void aStoreInAnUnloadedChunkGivesNothingLoadsNothingAndComesBackWithItsChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        int baseX = (origin.getX() & ~15) + 248000;
-        int z = (origin.getZ() & ~15) + 248008;
+        BlockPos place = TestChunks.corner(h).offset(TestChunks.at(Region.PALM_UNLOAD, 0));
+        int baseX = place.getX();
+        int z = place.getZ() + 8;
         BlockPos at = new BlockPos(baseX + 12, 80, z);
         BlockPos far = new BlockPos(baseX + 17, 79, z);
         ChunkPos palmChunk = new ChunkPos(at);
@@ -764,9 +765,9 @@ public final class PalmReachTests {
             timeoutTicks = 1200)
     public static void aDoubleChestWhoseOtherHalfIsUnloadedGivesNothingAndLoadsNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        int baseX = (origin.getX() & ~15) + 248064;
-        int z = (origin.getZ() & ~15) + 248064;
+        BlockPos place = TestChunks.corner(h).offset(TestChunks.at(Region.PALM_UNLOAD, 1));
+        int baseX = place.getX() + 64;
+        int z = place.getZ();
         BlockPos at = new BlockPos(baseX + 12, 80, z);
         BlockPos near = new BlockPos(baseX + 15, 79, z);
         BlockPos farHalf = near.east();

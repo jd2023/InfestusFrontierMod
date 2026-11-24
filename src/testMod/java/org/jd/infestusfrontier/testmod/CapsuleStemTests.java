@@ -60,6 +60,7 @@ import org.jd.infestusfrontier.storage.StemPart;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.CapsuleStock;
 import org.jd.infestusfrontier.storage.api.ItemStore;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * Capsule Stems: a planted root grows trunk cells and pods from bone meal, dearer each level, never where
@@ -1178,8 +1179,9 @@ public final class CapsuleStemTests {
             timeoutTicks = 900)
     public static void aTreeAcrossAnUnloadedChunkReachesOnlyItsLoadedPods(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos anchor = new BlockPos((origin.getX() & ~15) + 192000, 80, (origin.getZ() & ~15) + 224008);
+        BlockPos anchor = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.CAPSULE_UNLOAD, 0))
+                .offset(0, 80, 8);
         BlockPos root = anchor.east(47); // the last column of its chunk: the first pod grows east into the next
         ChunkPos kept = new ChunkPos(anchor);
         ChunkPos near = new ChunkPos(root);
@@ -1233,8 +1235,9 @@ public final class CapsuleStemTests {
             timeoutTicks = 900)
     public static void aPodWhoseRootIsOutOfReachStandsInAloneUntilTheRootIsBack(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos anchor = new BlockPos((origin.getX() & ~15) + 192000, 80, (origin.getZ() & ~15) + 224072);
+        BlockPos anchor = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.CAPSULE_UNLOAD, 1))
+                .offset(0, 80, 8);
         BlockPos root = anchor.east(47);
         BlockPos east = root.above().east();
         ChunkPos near = new ChunkPos(root);
@@ -1293,8 +1296,9 @@ public final class CapsuleStemTests {
             timeoutTicks = 1200)
     public static void aCellOutOfReachWhenItsRootBreaksDiesWhenItIsBack(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos anchor = new BlockPos((origin.getX() & ~15) + 192000, 80, (origin.getZ() & ~15) + 224136);
+        BlockPos anchor = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.CAPSULE_UNLOAD, 2))
+                .offset(0, 80, 8);
         BlockPos root = anchor.east(47);
         BlockPos branch = root.east().above(3); // seed 7 forks east at tier three, into the next chunk
         ChunkPos kept = new ChunkPos(anchor);
@@ -1362,8 +1366,9 @@ public final class CapsuleStemTests {
             timeoutTicks = 1200)
     public static void aPodOutOfReachWhenItsCellLeavesADeadTreeDropsWhenItsChunkIsBack(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos anchor = new BlockPos((origin.getX() & ~15) + 192000, 80, (origin.getZ() & ~15) + 224200);
+        BlockPos anchor = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.CAPSULE_UNLOAD, 3))
+                .offset(0, 80, 8);
         BlockPos root = anchor.east(47);
         BlockPos east = root.above().east(); // seed 8 grows its first pod east, into the next chunk
         ChunkPos kept = new ChunkPos(anchor);

@@ -44,6 +44,7 @@ import org.jd.infestusfrontier.logistics.VascularJunctionBlock;
 import org.jd.infestusfrontier.logistics.api.LogisticsCapabilities;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * Mouths under chests and organs, joined by Item Veins: routing by filter and priority, amounts, retained remainders through reload and break, a destination that disappears, an organ fed and emptied by one Mouth, the
@@ -380,9 +381,10 @@ public final class MouthTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = "mouth_boundary")
     public static void aDoubleChestAcrossAnUnloadedChunkIsNoStore(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // x ends in 15: the chest's other half would stand in the next chunk, which nothing has loaded
-        BlockPos edge = new BlockPos((origin.getX() & ~15) + 160015, 80, (origin.getZ() & ~15) + 160008);
+        BlockPos edge = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.MOUTH_BOUNDARY, 0))
+                .offset(15, 80, 8);
         level.getChunkAt(edge);
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         for (MouthMode atTheEdge : new MouthMode[] {MouthMode.OUTPUT, MouthMode.INTAKE}) {
@@ -421,8 +423,9 @@ public final class MouthTests {
             timeoutTicks = 900)
     public static void aRouteCutByAnUnloadedChunkIsFoundWhenTheChunkLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos start = new BlockPos((origin.getX() & ~15) + 192002, 80, (origin.getZ() & ~15) + 192008);
+        BlockPos start = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.MOUTH_UNLOAD, 0))
+                .offset(2, 80, 8);
         // the destination stands three chunks east: once only the first chunk is forced, it is not loaded
         BlockPos end = start.east(48);
         ChunkPos first = new ChunkPos(start);

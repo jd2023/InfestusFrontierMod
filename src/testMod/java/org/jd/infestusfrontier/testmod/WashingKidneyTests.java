@@ -55,6 +55,7 @@ import org.jd.infestusfrontier.processing.api.OrganBatchRecipe;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 import org.slf4j.Logger;
 
 /**
@@ -903,8 +904,9 @@ public final class WashingKidneyTests {
             timeoutTicks = 1200)
     public static void aWashInAChunkThatUnloadsIsKeptAndFinishesOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos at = new BlockPos((origin.getX() & ~15) + 240002, 80, (origin.getZ() & ~15) + 240008);
+        BlockPos at = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.IRON_BARS_LINE, 0))
+                .offset(2, 80, 8);
         ChunkPos chunk = new ChunkPos(at);
         TestChunks.force(level, chunk);
         level.setBlockAndUpdate(at.below(), TestSubstrate.mature());

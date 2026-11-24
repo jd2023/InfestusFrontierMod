@@ -23,6 +23,7 @@ import org.jd.infestusfrontier.logistics.Port;
 import org.jd.infestusfrontier.logistics.VascularJunctionBlock;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /** The Filter Valve: a Junction drains a Bladder through it down to the reserve, a stick sets the reserve, filling goes through, and an unloaded store is no store. */
 @GameTestHolder("infestusfrontier_tests")
@@ -91,8 +92,9 @@ public final class FilterValveTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = "valve_boundary")
     public static void aValveAtAChunkEdgeNeverLoadsItsStoresChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos edge = new BlockPos((origin.getX() & ~15) + 224015, 80, (origin.getZ() & ~15) + 224008);
+        BlockPos edge = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.VALVE_BOUNDARY, 0))
+                .offset(15, 80, 8);
         level.getChunkAt(edge);
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         level.setBlock(edge.below(), Blocks.STONE.defaultBlockState(), quiet);

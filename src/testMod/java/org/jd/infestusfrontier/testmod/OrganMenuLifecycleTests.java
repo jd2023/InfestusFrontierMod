@@ -28,6 +28,7 @@ import org.jd.infestusfrontier.processing.BatchOrganBlock;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.processing.api.BatchOrganContents;
 import org.jd.infestusfrontier.processing.api.PalmContents;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * An organ menu belongs to the block entity it was opened on. Breaking an organ and putting the same block back before
@@ -253,8 +254,9 @@ public final class OrganMenuLifecycleTests {
             timeoutTicks = 900)
     public static void aMenuOfAnUnloadedChunkIsInvalidWithoutLoadingIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos far = new BlockPos((origin.getX() & ~15) + 192000, 80, (origin.getZ() & ~15) + 224000);
+        BlockPos far = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.CAPSULE_UNLOAD, 0))
+                .offset(0, 80, 0);
         ChunkPos chunk = new ChunkPos(far);
         TestChunks.force(level, chunk);
         level.setBlockAndUpdate(

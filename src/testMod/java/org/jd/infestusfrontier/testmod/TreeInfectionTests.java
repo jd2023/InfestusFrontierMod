@@ -56,6 +56,7 @@ import org.jd.infestusfrontier.ecology.InfectedLogBlock;
 import org.jd.infestusfrontier.ecology.LivingSubstrateBlock;
 import org.jd.infestusfrontier.ecology.SubstrateStage;
 import org.jd.infestusfrontier.ecology.api.TreeInfectionSnapshot;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * Standing trees infected by substrate growth. Trees here are built as the demo
@@ -74,10 +75,7 @@ public final class TreeInfectionTests {
     private static final int JOBS = 16;
     private static final int REPLACEMENTS_PER_TICK = 16;
     private static final int STEP = LivingSubstrateBlock.GROWTH_DELAY_TICKS;
-    /** The far yard: unloaded until a test forces it, 64 blocks along z per slot. */
-    private static final int YARD_X = 230000;
-
-    private static final int YARD_Z = 230000;
+    /** The height of the far yard: unloaded until a test forces it, one slot of its region per test. */
     private static final int YARD_Y = 80;
 
     /** A tree as placed: its log and leaf blocks, the trunk and the leaves with their distances. */
@@ -1510,7 +1508,7 @@ public final class TreeInfectionTests {
         private final List<ChunkPos> chunks = new ArrayList<>();
 
         Yard(GameTestHelper h, int slot, int width, int depth) {
-            this.origin = new BlockPos(YARD_X, YARD_Y, YARD_Z + 64 * slot);
+            this.origin = TestChunks.at(Region.TREE_YARD, slot).atY(YARD_Y);
             this.width = width;
             this.depth = depth;
             for (int x = origin.getX() >> 4; x <= (origin.getX() + width - 1) >> 4; x++)

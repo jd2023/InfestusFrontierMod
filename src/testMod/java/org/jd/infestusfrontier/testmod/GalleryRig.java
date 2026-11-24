@@ -34,6 +34,7 @@ import org.jd.infestusfrontier.core.mining.PlanStep;
 import org.jd.infestusfrontier.core.mining.Surveying;
 import org.jd.infestusfrontier.core.mining.Turn;
 import org.jd.infestusfrontier.mining.TunnelRootMenu;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * A minehead whose two-deep staircase is finished, and the gallery faces at its landing, in a yard of stone far from
@@ -121,8 +122,9 @@ final class GalleryRig {
 
     /** A yard in its own forced chunks: tests that share a batch take different {@code slot}s. */
     static GalleryRig of(GameTestHelper h, int slot) {
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        return at(h, new BlockPos((origin.getX() & ~15) + 330008, 100, (origin.getZ() & ~15) + 350408 + slot * 64));
+        return at(
+                h,
+                TestChunks.corner(h).offset(TestChunks.at(Region.GALLERY, slot)).offset(8, 100, 8));
     }
 
     /** A yard at a fixed place, for a run that must find it again after the server restarts. */

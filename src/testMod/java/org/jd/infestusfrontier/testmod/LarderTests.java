@@ -71,6 +71,7 @@ import org.jd.infestusfrontier.storage.ItemCapsulePodMenu;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.CapsuleStock;
 import org.jd.infestusfrontier.storage.api.ItemStore;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * The Larder: an empty Mixed Craw turned by one Sealing Resin into three labelled compartments that each keep a
@@ -1024,8 +1025,9 @@ public final class LarderTests {
     public static void aLarderInATreeKeepsItsReserveThroughItsChunkLeavingAndLendsNothingWhileItIsGone(
             GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos anchor = new BlockPos((origin.getX() & ~15) + 192000, 80, (origin.getZ() & ~15) + 226200);
+        BlockPos anchor = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.LARDER_UNLOAD, 0))
+                .offset(0, 80, 8);
         BlockPos root = anchor.east(47);
         BlockPos east = root.above().east();
         ChunkPos kept = new ChunkPos(anchor);

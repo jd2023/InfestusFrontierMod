@@ -67,6 +67,7 @@ import org.jd.infestusfrontier.mining.RootCellBlock;
 import org.jd.infestusfrontier.mining.TunnelRootMenu;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * MINE-3, the Descending Rootstock: a Tunnel Root head with Stairs set before an approved staircase, with a Fracture
@@ -121,8 +122,9 @@ public final class RootstockTests {
         static Minehead of(GameTestHelper h, int slot, int depth) {
             Site site = Site.spanning(
                     h,
-                    new BlockPos(280008, TOP, 310408),
+                    Region.ROOTSTOCK,
                     slot,
+                    TOP,
                     new BlockPos(-4, -depth - 6, -depth - REACH),
                     new BlockPos(REACH, 6, REACH));
             return new Minehead(h, site, depth);
@@ -652,9 +654,10 @@ public final class RootstockTests {
             timeoutTicks = UnloadedNeighbour.TIMEOUT_TICKS)
     public static void unloadedGroundPausesTheMineheadUntilItLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // z ends in 1 and the stairs run north: the first step is in the next chunk
-        BlockPos head = new BlockPos((origin.getX() & ~15) + 296008, TOP, (origin.getZ() & ~15) + 296001);
+        BlockPos head = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.ROOTSTOCK_EDGE, 0))
+                .offset(8, TOP, 1);
         ChunkPos next = new ChunkPos(head.north(2));
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         UnloadedNeighbour ground = UnloadedNeighbour.hold(level, head, head.north(2));

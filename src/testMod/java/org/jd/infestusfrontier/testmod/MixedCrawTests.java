@@ -50,6 +50,7 @@ import org.jd.infestusfrontier.storage.ItemCapsulePodMenu;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.CapsuleStock;
 import org.jd.infestusfrontier.storage.api.ItemStore;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * The Mixed Craw: an empty bulk pod turned by one Elastic Gel into four compartments of one kind each at a quarter of
@@ -901,8 +902,9 @@ public final class MixedCrawTests {
             timeoutTicks = 1200)
     public static void aCrawInATreeSurvivesItsChunkLeavingAndComingBack(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos anchor = new BlockPos((origin.getX() & ~15) + 192000, 80, (origin.getZ() & ~15) + 224264);
+        BlockPos anchor = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.CAPSULE_UNLOAD, 4))
+                .offset(0, 80, 8);
         BlockPos root = anchor.east(47);
         BlockPos east = root.above().east();
         ChunkPos kept = new ChunkPos(anchor);

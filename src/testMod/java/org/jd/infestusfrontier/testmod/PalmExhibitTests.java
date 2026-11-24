@@ -38,6 +38,7 @@ import org.jd.infestusfrontier.processing.api.PalmContents;
 import org.jd.infestusfrontier.processing.api.PalmRote;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
 import org.jd.infestusfrontier.storage.api.ItemStore;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * The two Palm supply exhibits of the default demo ({@code captures/demo.json}, south of row C at x 40 to 80): a Capsule
@@ -55,9 +56,8 @@ public final class PalmExhibitTests {
     private static final int MAX_Y = -56;
     private static final int MIN_Z = -22;
     private static final int MAX_Z = -14;
-    private static final int SHIFT_X = 244000;
+    private static final int SHIFT_X = TestChunks.at(Region.PALM_EXHIBIT, 0).getX();
     private static final int SHIFT_Y = 160;
-    private static final int SHIFT_Z = 244000;
 
     private static final int CRAFT_TICKS = PalmRote.TICKS;
     private static final int BARS_A_CRAFT = 16;
@@ -146,7 +146,7 @@ public final class PalmExhibitTests {
         Yard(GameTestHelper h, int slot) {
             this.h = h;
             this.level = h.getLevel();
-            this.shiftZ = SHIFT_Z + 64 * slot;
+            this.shiftZ = TestChunks.at(Region.PALM_EXHIBIT, slot).getZ();
             for (int x = (MIN_X + SHIFT_X) >> 4; x <= (MAX_X + SHIFT_X) >> 4; x++)
                 for (int z = (MIN_Z + shiftZ) >> 4; z <= (MAX_Z + shiftZ) >> 4; z++) chunks.add(new ChunkPos(x, z));
             for (ChunkPos chunk : chunks) TestChunks.force(level, chunk);

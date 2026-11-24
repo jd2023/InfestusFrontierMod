@@ -19,11 +19,12 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * One exhibit of {@code captures/demo.json}, replayed far from the test structures. The exhibit is the box of demo
- * coordinates the test names; its {@code setblock} and {@code fill} commands are shifted into a yard that is
- * {@value #SLOT_Z} blocks further along Z for each slot, so tests in one world never share a yard.
+ * coordinates the test names; its {@code setblock} and {@code fill} commands are shifted into the yard of its slot in
+ * {@link TestChunks.Region#DEMO_EXHIBIT}, so tests in one world never share a yard.
  */
 final class DemoExhibit {
     /** Ticks the entities of a forced chunk take to load from a saved world. */
@@ -33,10 +34,8 @@ final class DemoExhibit {
     private static final Pattern FILL =
             Pattern.compile("^fill (-?\\d+) (-?\\d+) (-?\\d+) (-?\\d+) (-?\\d+) (-?\\d+) (\\S.*)$");
     private static final Pattern ROOT = Pattern.compile("root:\\[I;(-?\\d+),(-?\\d+),(-?\\d+)]");
-    private static final int SHIFT_X = 246000;
+    private static final int SHIFT_X = TestChunks.at(Region.DEMO_EXHIBIT, 0).getX();
     private static final int SHIFT_Y = 160;
-    private static final int SHIFT_Z = 246000;
-    private static final int SLOT_Z = 64;
 
     private final int minX;
     private final int maxX;
@@ -54,7 +53,7 @@ final class DemoExhibit {
         this.maxX = max.getX();
         this.maxY = max.getY();
         this.maxZ = max.getZ();
-        this.shiftZ = SHIFT_Z + slot * SLOT_Z;
+        this.shiftZ = TestChunks.at(Region.DEMO_EXHIBIT, slot).getZ();
     }
 
     /** The demo's {@code setblock} and {@code fill} commands that lie wholly inside the box, as written in the demo. */

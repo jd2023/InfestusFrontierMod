@@ -46,6 +46,7 @@ class ArchitectureTest {
     static void importMod() {
         mod = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .withImportOption(location -> !location.contains("/testMod/")) // the test mod is not the mod
                 .importPackages(ROOT);
     }
 

@@ -62,6 +62,7 @@ import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * GENE-1: a Sampling Needle takes pig DNA samples from pigs as the pig recipe says, and a DNA Bank extracts them into
@@ -88,8 +89,7 @@ public final class DnaBankTests {
 
     /** A bank's yard: the bank at {@code start} on Living Substrate, in the middle of a chunk the yard forces. */
     private static Site site(GameTestHelper h, int slot) {
-        Site site =
-                Site.of(h, new BlockPos(300008, TOP, 300008), slot, new BlockPos(-4, -2, -4), new BlockPos(4, 3, 4));
+        Site site = Site.of(h, Region.DNA_BANK, slot, TOP, new BlockPos(-4, -2, -4), new BlockPos(4, 3, 4));
         site.level().setBlockAndUpdate(site.start().below(), TestSubstrate.mature());
         site.level()
                 .setBlockAndUpdate(site.start(), GeneticsModule.DNA_BANK.get().defaultBlockState());

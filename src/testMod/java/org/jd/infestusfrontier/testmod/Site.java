@@ -20,26 +20,27 @@ import net.minecraft.world.phys.AABB;
 import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * A yard far from the test structures, for a test whose build needs room or whose chunk is unloaded and read back. The
  * test's chunks are forced while it runs (see {@link TestChunks} for why each test takes its own slot) and the yard is
  * cleared to air when it is made and released.
  *
- * <p>{@code start} lies at {@code offset} from the test's chunk corner, plus 64 blocks in z for each slot. {@code low}
- * and {@code high} are the yard's opposite corners relative to {@code start}; offsets given to the other methods are
- * relative to {@code start} too.
+ * <p>{@code start} lies at height {@code y} in the middle of the chunk of the test's slot in its {@link Region}. The
+ * corners {@code low} and {@code high} of the yard are relative to {@code start}, and so are the offsets given to the
+ * other methods.
  */
 record Site(ServerLevel level, BlockPos start, List<ChunkPos> chunks, BlockPos low, BlockPos high) {
     /** A yard in the chunk of its start. */
-    static Site of(GameTestHelper h, BlockPos offset, int slot, BlockPos low, BlockPos high) {
-        BlockPos start = start(h, offset, slot);
+    static Site of(GameTestHelper h, Region region, int slot, int y, BlockPos low, BlockPos high) {
+        BlockPos start = start(h, region, slot, y);
         return made(h, start, List.of(new ChunkPos(start)), low, high);
     }
 
     /** A yard longer than a chunk north to south, in every chunk it crosses along its start's column. */
-    static Site spanning(GameTestHelper h, BlockPos offset, int slot, BlockPos low, BlockPos high) {
-        BlockPos start = start(h, offset, slot);
+    static Site spanning(GameTestHelper h, Region region, int slot, int y, BlockPos low, BlockPos high) {
+        BlockPos start = start(h, region, slot, y);
         List<ChunkPos> chunks = new ArrayList<>();
         int x = SectionPos.blockToSectionCoord(start.getX());
         for (int z = SectionPos.blockToSectionCoord(start.getZ() + low.getZ());
@@ -48,12 +49,8 @@ record Site(ServerLevel level, BlockPos start, List<ChunkPos> chunks, BlockPos l
         return made(h, start, List.copyOf(chunks), low, high);
     }
 
-    private static BlockPos start(GameTestHelper h, BlockPos offset, int slot) {
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        return new BlockPos(
-                (origin.getX() & ~15) + offset.getX(),
-                offset.getY(),
-                (origin.getZ() & ~15) + offset.getZ() + slot * 64);
+    private static BlockPos start(GameTestHelper h, Region region, int slot, int y) {
+        return TestChunks.corner(h).offset(TestChunks.at(region, slot)).offset(8, y, 8);
     }
 
     private static Site made(GameTestHelper h, BlockPos start, List<ChunkPos> chunks, BlockPos low, BlockPos high) {

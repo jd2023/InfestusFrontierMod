@@ -65,6 +65,7 @@ import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * The Fracture Jaw, the Work Bed and the Collection Cilia: a stationary jaw cuts the block in front of it once, at
@@ -88,7 +89,7 @@ public final class FractureJawTests {
      * fed by a Biomass Bladder east of it, can supply the jaw and the cilia.
      */
     private static Site site(GameTestHelper h, int slot) {
-        return Site.of(h, new BlockPos(224008, TOP, 270408), slot, new BlockPos(-6, -3, -6), new BlockPos(6, 4, 6));
+        return Site.of(h, Region.FRACTURE_JAW, slot, TOP, new BlockPos(-6, -3, -6), new BlockPos(6, 4, 6));
     }
 
     private static final BlockPos JAW = BlockPos.ZERO;
@@ -687,9 +688,10 @@ public final class FractureJawTests {
             timeoutTicks = UnloadedNeighbour.TIMEOUT_TICKS)
     public static void unloadedGroundStopsTheJawUntilItLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // x ends in 14: the cut is at the chunk's edge, and the ground its updates reach is in the next chunk
-        BlockPos jaw = new BlockPos((origin.getX() & ~15) + 248014, TOP, (origin.getZ() & ~15) + 248008);
+        BlockPos jaw = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.PALM_UNLOAD, 0))
+                .offset(14, TOP, 8);
         ChunkPos next = new ChunkPos(jaw.east(2));
         UnloadedNeighbour ground = UnloadedNeighbour.hold(level, jaw, jaw.east(2));
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;

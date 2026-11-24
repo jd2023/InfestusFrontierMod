@@ -24,6 +24,7 @@ import org.jd.infestusfrontier.ecology.EcologyModule;
 import org.jd.infestusfrontier.ecology.LivingSubstrateBlock;
 import org.jd.infestusfrontier.ecology.SubstrateStage;
 import org.jd.infestusfrontier.logistics.LogisticsModule;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
@@ -174,9 +175,10 @@ public final class EcologyTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = "substrate_boundary")
     public static void aTileFixUpAtAChunkEdgeNeverLoadsTheNextChunk(GameTestHelper h) {
         var level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // x ends in 15: the next chunk east is one nothing has loaded
-        BlockPos edge = new BlockPos((origin.getX() & ~15) + 208015, 80, (origin.getZ() & ~15) + 208008);
+        BlockPos edge = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.SUBSTRATE_BOUNDARY, 0))
+                .offset(15, 80, 8);
         level.getChunkAt(edge);
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         h.assertFalse(level.hasChunkAt(edge.east()), "the next chunk starts unloaded");

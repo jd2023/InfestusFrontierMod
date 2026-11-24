@@ -33,6 +33,7 @@ import org.jd.infestusfrontier.ecology.EcologyModule;
 import org.jd.infestusfrontier.mining.LeachingPodBlock;
 import org.jd.infestusfrontier.mining.MiningModule;
 import org.jd.infestusfrontier.organ.OrganModule;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * The Leaching Pod, the Leached Rock it leaves and the glowing root it grows down its own column: which ground a pod
@@ -52,8 +53,9 @@ public final class LeachingPodTests {
     private static Site site(GameTestHelper h, int slot) {
         return Site.of(
                 h,
-                new BlockPos(192008, TOP, 230408),
+                Region.LEACHING_POD,
                 slot,
+                TOP,
                 new BlockPos(-BOX - 1, -Leaching.MAX_LAYERS - 3, -BOX - 1),
                 new BlockPos(BOX + 1, 2, BOX + 1));
     }

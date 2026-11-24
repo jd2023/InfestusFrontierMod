@@ -53,6 +53,7 @@ import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.processing.api.PalmContents;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * The Shaping Palm, stage 1: a crafting grid that stays in the organ. Every craft here goes through the menu a player
@@ -492,8 +493,9 @@ public final class ShapingPalmTests {
             timeoutTicks = 1200)
     public static void aFilledGridInAChunkThatUnloadsComesBackFromTheDiskOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos at = new BlockPos((origin.getX() & ~15) + 248002, 80, (origin.getZ() & ~15) + 248008);
+        BlockPos at = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.PALM_UNLOAD, 0))
+                .offset(2, 80, 8);
         ChunkPos chunk = new ChunkPos(at);
         TestChunks.force(level, chunk);
         level.setBlockAndUpdate(at.below(), TestSubstrate.mature());

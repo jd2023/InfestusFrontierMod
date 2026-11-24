@@ -26,6 +26,7 @@ import org.jd.infestusfrontier.logistics.MouthMode;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * Feeding and Yield Lobes beside an organ: a Loom run from chest to chest through lobes on Mouths, one-way handlers,
@@ -117,9 +118,10 @@ public final class LobeTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = "lobe_boundary")
     public static void aLobeAtAChunkEdgeNeverLoadsItsOrgansChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // x ends in 15: the organ the lobe faces would stand in the next chunk, which nothing has loaded
-        BlockPos edge = new BlockPos((origin.getX() & ~15) + 176015, 80, (origin.getZ() & ~15) + 176008);
+        BlockPos edge = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.LOBE_BOUNDARY, 0))
+                .offset(15, 80, 8);
         level.getChunkAt(edge);
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         level.setBlock(edge.below(), Blocks.STONE.defaultBlockState(), quiet); // substrate would look around

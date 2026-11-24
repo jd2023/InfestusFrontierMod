@@ -36,6 +36,7 @@ import org.jd.infestusfrontier.logistics.VeinBlock;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * Septum Crossings and Vascular Stitches: grafting a crossing, two streams through it unmixed, the probe turning it,
@@ -217,8 +218,9 @@ public final class CrossingTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = "crossing_boundary")
     public static void aCrossingOrStitchAtAChunkEdgeNeverLoadsTheFarChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos edge = new BlockPos((origin.getX() & ~15) + 232015, 80, (origin.getZ() & ~15) + 232008);
+        BlockPos edge = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.CROSSING_BOUNDARY, 0))
+                .offset(15, 80, 8);
         level.getChunkAt(edge);
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         level.setBlock(edge, crossing(LogisticsModule.BIOMASS_VEIN.get(), Direction.Axis.Y), quiet);

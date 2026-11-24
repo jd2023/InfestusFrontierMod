@@ -66,6 +66,7 @@ import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * GENE-2: a DNA Bank with the complete pig genome turns supplied Overworld materials and biomass into a Stairs or Wider
@@ -102,8 +103,9 @@ public final class GeneticConstructTests {
     private static Site site(GameTestHelper h, int slot) {
         Site site = Site.of(
                 h,
-                new BlockPos(320008, TOP, 320008),
+                Region.GENETIC_CONSTRUCT,
                 slot,
+                TOP,
                 new BlockPos(-REACH, -2, -REACH),
                 new BlockPos(REACH, 4, REACH));
         ServerLevel level = site.level();

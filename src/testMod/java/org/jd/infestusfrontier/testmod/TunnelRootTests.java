@@ -59,6 +59,7 @@ import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * The Tunnel Root: how a bud grows a head, how the head cuts a level 1x2 tunnel with a turn and lays its root, what
@@ -81,11 +82,7 @@ public final class TunnelRootTests {
     /** A head's yard: rock around {@code start}, the middle of a chunk the yard forces for itself. */
     private static Site site(GameTestHelper h, int slot) {
         return Site.of(
-                h,
-                new BlockPos(208008, TOP, 262408),
-                slot,
-                new BlockPos(-REACH, -2, -REACH),
-                new BlockPos(REACH, 4, REACH));
+                h, Region.TUNNEL_ROOT, slot, TOP, new BlockPos(-REACH, -2, -REACH), new BlockPos(REACH, 4, REACH));
     }
 
     /**
@@ -707,9 +704,10 @@ public final class TunnelRootTests {
             timeoutTicks = UnloadedNeighbour.TIMEOUT_TICKS)
     public static void unloadedGroundAheadStopsTheHeadUntilItLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // x ends in 14: the cut is at the chunk's edge, and its neighbour in the next chunk, which nothing holds
-        BlockPos head = new BlockPos((origin.getX() & ~15) + 240014, TOP, (origin.getZ() & ~15) + 240008);
+        BlockPos head = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.IRON_BARS_LINE, 0))
+                .offset(14, TOP, 8);
         ChunkPos next = new ChunkPos(head.east(2));
         UnloadedNeighbour ground = UnloadedNeighbour.hold(level, head, head.east(2));
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;

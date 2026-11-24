@@ -68,6 +68,7 @@ import org.jd.infestusfrontier.mining.SurveyMenu;
 import org.jd.infestusfrontier.mining.SurveyedTissueBlock;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.processing.ProcessingModule;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * Surveyed Tissue and the Structure Grower: the player shapes a staircase or a level route at the marker, sees it as
@@ -99,8 +100,9 @@ public final class StructureGrowerTests {
     private static Site site(GameTestHelper h, int slot) {
         return Site.of(
                 h,
-                new BlockPos(264008, TOP, 294408),
+                Region.STRUCTURE_GROWER,
                 slot,
+                TOP,
                 new BlockPos(-REACH, -DEPTH, -REACH),
                 new BlockPos(REACH, DEPTH, REACH));
     }
@@ -977,9 +979,10 @@ public final class StructureGrowerTests {
             timeoutTicks = UnloadedNeighbour.TIMEOUT_TICKS)
     public static void unloadedGroundStopsTheGrowerUntilItLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
         // z ends in 1 and the route runs north: its first cell is at the chunk's edge, its neighbours in the next chunk
-        BlockPos marker = new BlockPos((origin.getX() & ~15) + 256008, TOP, (origin.getZ() & ~15) + 256001);
+        BlockPos marker = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.GROWER_EDGE, 0))
+                .offset(8, TOP, 1);
         ChunkPos next = new ChunkPos(marker.north(2));
         UnloadedNeighbour ground = UnloadedNeighbour.hold(level, marker, marker.north(2));
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;

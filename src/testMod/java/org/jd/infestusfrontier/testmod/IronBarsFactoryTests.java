@@ -51,6 +51,7 @@ import org.jd.infestusfrontier.processing.api.PalmContents;
 import org.jd.infestusfrontier.processing.api.PalmRote;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
 import org.jd.infestusfrontier.storage.api.ItemStore;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 import org.slf4j.Logger;
 
 /**
@@ -79,10 +80,9 @@ public final class IronBarsFactoryTests {
     private static final int MIN_Z = -22;
     private static final int MAX_Z = -15;
     /** Where the copy stands: whole chunks away, and above any terrain. */
-    private static final int SHIFT_X = 240000;
+    private static final int SHIFT_X = TestChunks.at(Region.IRON_BARS_LINE, 0).getX();
 
     private static final int SHIFT_Y = 160;
-    private static final int SHIFT_Z = 240000;
 
     private static final int RAW = 15;
     private static final int RESERVE = 3;
@@ -205,7 +205,7 @@ public final class IronBarsFactoryTests {
         Line(GameTestHelper h, int slot) {
             this.h = h;
             this.level = h.getLevel();
-            int shiftZ = SHIFT_Z + 64 * slot;
+            int shiftZ = TestChunks.at(Region.IRON_BARS_LINE, slot).getZ();
             for (int x = (MIN_X + SHIFT_X) >> 4; x <= (MAX_X + SHIFT_X) >> 4; x++)
                 for (int z = (MIN_Z + shiftZ) >> 4; z <= (MAX_Z + shiftZ) >> 4; z++) chunks.add(new ChunkPos(x, z));
             for (ChunkPos chunk : chunks) TestChunks.force(level, chunk);

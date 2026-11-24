@@ -34,6 +34,7 @@ import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.ReservoirCellBlock;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
+import org.jd.infestusfrontier.testmod.TestChunks.Region;
 
 /**
  * Reservoir cells: touching cells form one rectangular body that fills from the bottom and drains from the top; an
@@ -382,8 +383,9 @@ public final class ReservoirTests {
             timeoutTicks = 900)
     public static void aBodyAcrossAnUnloadedChunkRefusesAndHealsWhenItLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(BlockPos.ZERO);
-        BlockPos anchor = new BlockPos((origin.getX() & ~15) + 192000, 80, (origin.getZ() & ~15) + 256008);
+        BlockPos anchor = TestChunks.corner(h)
+                .offset(TestChunks.at(Region.RESERVOIR_UNLOAD, 0))
+                .offset(0, 80, 8);
         // two cells at the east end of the chunk two east of the anchor, two at the west end of the next
         BlockPos west = anchor.east(46);
         ChunkPos kept = new ChunkPos(anchor);
