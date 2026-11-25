@@ -26,6 +26,7 @@ import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.core.foundation.Refusal;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.organ.api.Steward;
@@ -84,6 +85,8 @@ final class ShapingPalmBlockEntity extends BlockEntity
      * is dropped from every tag the Palm reads, keeps and writes, and the rest of the save loads as it was.
      */
     private static final String LEGACY_LINK = "link";
+    /** Kept bytes the item does not carry: the Mouth's share of the grid and the steward stay with the block. */
+    private static final List<String> STAYS_BEHIND = List.of("fetched", "steward");
 
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
     private final NonNullList<ItemStack> grid = NonNullList.withSize(PalmContents.CELLS, ItemStack.EMPTY);
@@ -91,7 +94,12 @@ final class ShapingPalmBlockEntity extends BlockEntity
     private final PalmFetched fetched = new PalmFetched();
 
     private final Steward steward = new Steward();
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Saved> saved = new SavedState<>(
+            SAVED,
+            ShapingPalmBlockEntity::check,
+            OrganModule.UNREADABLE_SAVE.get(),
+            ProcessingModule.LOGGER,
+            "shaping_palm");
     /** Counts every change to the grid, so a menu that is open knows when what it shows is out of date. */
     private int version;
     /** A Contractile Fiber was applied: the Palm may use the Mouth under it. Carried on its item. */
@@ -189,13 +197,13 @@ final class ShapingPalmBlockEntity extends BlockEntity
 
     /** The item handler of a Palm with Rote, and none for a Palm without; hoppers and Lobes use it. */
     @Nullable IItemHandler ports() {
-        return rote && unreadable.isEmpty() ? new PalmPorts(this) : null;
+        return rote && !saved.unreadable() ? new PalmPorts(this) : null;
     }
 
     /** True when {@code stack} is the kind the pattern holds in grid cell {@code cell}. */
     boolean takes(int cell, ItemStack stack) {
         return rote
-                && unreadable.isEmpty()
+                && !saved.unreadable()
                 && pattern.map(p -> {
                             ItemStack kind = p.kind(cell);
                             return !kind.isEmpty() && ItemStack.isSameItemSameComponents(kind, stack);
@@ -205,12 +213,12 @@ final class ShapingPalmBlockEntity extends BlockEntity
 
     /** False while the saved bytes could not be read; the organ then keeps them and takes nothing in. */
     boolean readable() {
-        return unreadable.isEmpty();
+        return !saved.unreadable();
     }
 
     /** Why the organ cannot craft now, or empty when it can. */
     Optional<Refusal> refusal() {
-        if (unreadable.isPresent()) return Optional.of(Persistence.CORRUPT);
+        if (saved.unreadable()) return Optional.of(Persistence.CORRUPT);
         if (level == null || !Organs.hasFoundation(level, worldPosition)) return Optional.of(NO_FOUNDATION);
         return Optional.empty();
     }
@@ -221,7 +229,7 @@ final class ShapingPalmBlockEntity extends BlockEntity
 
     /** Applies Reach once. Refuses a Palm whose save could not be read, and a Palm that already has it. */
     Optional<Refusal> grantReach() {
-        if (unreadable.isPresent()) return Optional.of(Persistence.CORRUPT);
+        if (saved.unreadable()) return Optional.of(Persistence.CORRUPT);
         if (reach) return Optional.of(ALREADY_REACHES);
         reach = true;
         setChanged();
@@ -230,7 +238,7 @@ final class ShapingPalmBlockEntity extends BlockEntity
 
     /** Applies Rote once. Refuses a Palm whose save could not be read, a Palm without Reach, and a Palm that has it. */
     Optional<Refusal> grantRote() {
-        if (unreadable.isPresent()) return Optional.of(Persistence.CORRUPT);
+        if (saved.unreadable()) return Optional.of(Persistence.CORRUPT);
         if (!reach) return Optional.of(ROTE_NEEDS_REACH);
         if (rote) return Optional.of(ALREADY_ROTES);
         rote = true;
@@ -247,7 +255,7 @@ final class ShapingPalmBlockEntity extends BlockEntity
      * recipe, an empty result and more than three kinds of remainder. A refusal changes nothing.
      */
     Optional<Refusal> select() {
-        if (unreadable.isPresent()) return Optional.of(Persistence.CORRUPT);
+        if (saved.unreadable()) return Optional.of(Persistence.CORRUPT);
         if (!rote) return Optional.of(NO_ROTE);
         if (cycle.isPresent()) return Optional.of(CYCLE_RUNNING);
         if (level == null) return Optional.of(PalmPlan.NO_RECIPE);
@@ -276,7 +284,7 @@ final class ShapingPalmBlockEntity extends BlockEntity
     /** Why the Palm is doing what it does: the last judgment of an attempt, or the live fact that overrides it. */
     PalmStatus status() {
         if (!rote) return PalmStatus.NO_ROTE;
-        if (unreadable.isPresent()) return PalmStatus.UNREADABLE;
+        if (saved.unreadable()) return PalmStatus.UNREADABLE;
         if (level == null || !Organs.hasFoundation(level, worldPosition)) return PalmStatus.NO_FOUNDATION;
         if (cycle.isPresent() && !cycle.get().isDone()) return PalmStatus.WORKING;
         if (pattern.isEmpty()) return PalmStatus.NO_PATTERN;
@@ -299,7 +307,7 @@ final class ShapingPalmBlockEntity extends BlockEntity
     }
 
     private Outcome<BiomassTank> apply(Outcome<BiomassTank> change, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!rote) return Outcome.refused(NO_ROTE);
         if (!simulate && change instanceof Outcome.Done<BiomassTank> done) {
             biomass = done.value();
@@ -324,7 +332,7 @@ final class ShapingPalmBlockEntity extends BlockEntity
     static void serverTick(Level level, BlockPos pos, BlockState state, ShapingPalmBlockEntity palm) {
         if (!palm.rote && !state.getValue(ShapingPalmBlock.ROTE)) return;
         palm.show();
-        if (!palm.rote || palm.unreadable.isPresent() || !(level instanceof ServerLevel server)) return;
+        if (!palm.rote || palm.saved.unreadable() || !(level instanceof ServerLevel server)) return;
         if (!Organs.hasFoundation(level, pos)) return;
         if (palm.cycle.isPresent()) palm.work(server);
         else palm.begin(server);
@@ -440,7 +448,7 @@ final class ShapingPalmBlockEntity extends BlockEntity
 
     /** Why the Palm cannot use its Mouth at all now, or empty. */
     private Optional<Refusal> reachRefusal() {
-        if (unreadable.isPresent()) return Optional.of(Persistence.CORRUPT);
+        if (saved.unreadable()) return Optional.of(Persistence.CORRUPT);
         return reach ? Optional.empty() : Optional.of(PalmSupply.NO_REACH);
     }
 
@@ -457,7 +465,7 @@ final class ShapingPalmBlockEntity extends BlockEntity
 
     /** True when the grid is empty and no unreadable bytes are kept. */
     boolean isEmpty() {
-        return unreadable.isEmpty() && !rote && grid.stream().allMatch(ItemStack::isEmpty);
+        return !saved.unreadable() && !rote && grid.stream().allMatch(ItemStack::isEmpty);
     }
 
     PalmContents contents() {
@@ -539,67 +547,58 @@ final class ShapingPalmBlockEntity extends BlockEntity
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<Saved> read = Persistence.read(
-                SAVED, tag, registries, ProcessingModule.LOGGER, "shaping_palm", ShapingPalmBlockEntity::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        read.ifPresent(this::restore);
+        saved.load(withoutLink(tag), registries).ifPresent(this::restore);
         reach = tag.getBoolean(REACH);
         steward.load(tag);
-        unreadable.ifPresent(kept -> kept.remove(LEGACY_LINK));
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, new Saved(contents(), roteState(), fetched.saved()), registries, tag);
+        saved.save(tag, registries, () -> new Saved(contents(), roteState(), fetched.saved()));
+        if (saved.unreadable()) return;
         steward.save(tag);
-        tag.remove(REACH);
-        tag.remove(LEGACY_LINK);
         if (reach) tag.putBoolean(REACH, true);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent()) {
-            CompoundTag kept = unreadable.get().copy();
-            kept.remove(LEGACY_LINK);
-            kept.remove("fetched");
-            kept.remove("steward");
-            components.set(OrganModule.UNREADABLE_SAVE.get(), kept);
-            return;
-        }
-        if (!grid.stream().allMatch(ItemStack::isEmpty))
-            components.set(ProcessingModule.PALM_CONTENTS.get(), contents());
-        if (reach) components.set(ProcessingModule.PALM_REACH.get(), true);
-        roteState().ifPresent(state -> components.set(ProcessingModule.PALM_ROTE.get(), state));
+        saved.collectComponents(
+                components,
+                () -> {
+                    if (!grid.stream().allMatch(ItemStack::isEmpty))
+                        components.set(ProcessingModule.PALM_CONTENTS.get(), contents());
+                    if (reach) components.set(ProcessingModule.PALM_REACH.get(), true);
+                    roteState().ifPresent(state -> components.set(ProcessingModule.PALM_ROTE.get(), state));
+                },
+                STAYS_BEHIND);
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            CompoundTag copy = kept.copy();
-            copy.remove(LEGACY_LINK);
-            unreadable = Optional.of(copy);
-            reach = kept.getBoolean(REACH);
-            return;
-        }
-        if (Boolean.TRUE.equals(input.get(ProcessingModule.PALM_REACH.get()))) reach = true;
-        PalmContents carried = input.get(ProcessingModule.PALM_CONTENTS.get());
-        PalmRote carriedRote = input.get(ProcessingModule.PALM_ROTE.get());
-        if (carried == null && carriedRote == null) return;
-        Saved saved = new Saved(carried == null ? PalmContents.EMPTY : carried, Optional.ofNullable(carriedRote));
-        Optional<String> problem = check(saved);
-        if (problem.isPresent()) {
-            ProcessingModule.LOGGER.warn("shaping_palm keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null ? new CompoundTag() : Persistence.encode(SAVED, saved, level.registryAccess()));
-            return;
-        }
-        restore(saved);
+        CompoundTag bytes = input.get(OrganModule.UNREADABLE_SAVE.get());
+        if (bytes != null) reach = bytes.getBoolean(REACH);
+        else if (Boolean.TRUE.equals(input.get(ProcessingModule.PALM_REACH.get()))) reach = true;
+        saved.applyComponents(type -> withoutLink(input.get(type)), () -> carried(input), level)
+                .ifPresent(this::restore);
+    }
+
+    /** The grid and Rote state the item carries, or empty when it carries neither. */
+    private static Optional<Saved> carried(DataComponentInput input) {
+        PalmContents contents = input.get(ProcessingModule.PALM_CONTENTS.get());
+        PalmRote rote = input.get(ProcessingModule.PALM_ROTE.get());
+        if (contents == null && rote == null) return Optional.empty();
+        return Optional.of(new Saved(contents == null ? PalmContents.EMPTY : contents, Optional.ofNullable(rote)));
+    }
+
+    /** A copy of {@code tag} without the {@link #LEGACY_LINK}; null for none. */
+    private static @Nullable CompoundTag withoutLink(@Nullable CompoundTag tag) {
+        if (tag == null) return null;
+        CompoundTag copy = tag.copy();
+        copy.remove(LEGACY_LINK);
+        return copy;
     }
 
     @Override

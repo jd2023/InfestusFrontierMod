@@ -34,6 +34,7 @@ import org.jd.infestusfrontier.core.genetics.Research;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
 import org.jd.infestusfrontier.foundation.Refusals;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.genetics.api.DnaSampleRecipe;
 import org.jd.infestusfrontier.genetics.api.GeneticConstructRecipe;
 import org.jd.infestusfrontier.genetics.api.GenomeCompletedEvent;
@@ -60,7 +61,7 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
     private final ItemStackHandler samples = new ItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return unreadable.isEmpty() && admits(stack).isEmpty();
+            return !saved.unreadable() && admits(stack).isEmpty();
         }
 
         @Override
@@ -78,7 +79,7 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
     private final ItemStackHandler materials = new ItemStackHandler(Genetics.MATERIAL_SLOTS) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return unreadable.isEmpty() && level != null && GeneticConstructRecipe.usesMaterial(level, stack);
+            return !saved.unreadable() && level != null && GeneticConstructRecipe.usesMaterial(level, stack);
         }
 
         @Override
@@ -103,7 +104,12 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
     private BiomassTank tank = DnaBankContents.EMPTY.tank();
     private Research research = Research.NONE;
     private Optional<Extraction> job = Optional.empty();
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<DnaBankContents> saved = new SavedState<>(
+            DnaBankContents.CODEC,
+            DnaBankContents::problem,
+            OrganModule.UNREADABLE_SAVE.get(),
+            GeneticsModule.LOGGER,
+            "DNA Bank at " + worldPosition);
     private final Steward steward = new Steward();
     /** Why the last try did not start or go on. Not saved: the next try tells again. */
     private Optional<Refusal> stop = Optional.empty();
@@ -214,7 +220,7 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
     }
 
     private Outcome<BiomassTank> apply(Outcome<BiomassTank> change, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!simulate && change instanceof Outcome.Done<BiomassTank> done) {
             tank = done.value();
             supplied();
@@ -226,7 +232,7 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
 
     /** Takes the samples in {@code hand}, whole or as many as fit, or names why it took none. */
     void load(Player player, InteractionHand hand) {
-        if (unreadable.isPresent()) {
+        if (saved.unreadable()) {
             Refusals.show(player, Persistence.CORRUPT);
             return;
         }
@@ -260,7 +266,7 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
     // ---- the work ----
 
     static void serverTick(Level level, BlockPos pos, BlockState state, DnaBankBlockEntity bank) {
-        if (bank.unreadable.isPresent() || !(level instanceof ServerLevel server)) return;
+        if (bank.saved.unreadable() || !(level instanceof ServerLevel server)) return;
         if (bank.job.isPresent()) {
             bank.extract(server, pos, bank.job.get());
             return;
@@ -340,7 +346,7 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
      * is not complete here, too little biomass, or a construct slot the result cannot join. Reads, changes nothing.
      */
     Outcome<GeneticConstructRecipe.Match> production() {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (level == null || !Organs.hasFoundation(level, worldPosition)) return Outcome.refused(Genetics.UNROOTED);
         Optional<GeneticConstructRecipe.Match> match = GeneticConstructRecipe.matching(level, materialStacks());
         if (match.isEmpty()) return Outcome.refused(Genetics.NO_CONSTRUCT);
@@ -415,10 +421,7 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<DnaBankContents> read = Persistence.read(
-                DnaBankContents.CODEC, tag, registries, GeneticsModule.LOGGER, "DNA Bank at " + worldPosition);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        restore(read.orElse(DnaBankContents.EMPTY));
+        restore(saved.load(tag, registries).orElse(DnaBankContents.EMPTY));
         stop = Optional.empty();
         retry = 0;
         steward.load(tag);
@@ -427,40 +430,23 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(DnaBankContents.CODEC, contents(), registries, tag);
-        steward.save(tag);
+        saved.save(tag, registries, this::contents);
+        if (!saved.unreadable()) steward.save(tag);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(GeneticsModule.DNA_BANK_CONTENTS.get(), contents());
+        saved.collectComponents(components, () -> components.set(GeneticsModule.DNA_BANK_CONTENTS.get(), contents()));
     }
 
     /** A carried bank keeps its samples, biomass, research and extraction; carried bytes that fail their check stay. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        DnaBankContents carried = input.get(GeneticsModule.DNA_BANK_CONTENTS.get());
-        if (carried == null) return;
-        Optional<String> problem = carried.problem();
-        if (problem.isPresent()) {
-            GeneticsModule.LOGGER.warn("DNA Bank keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null
-                            ? new CompoundTag()
-                            : Persistence.encode(DnaBankContents.CODEC, carried, level.registryAccess()));
-            return;
-        }
-        restore(carried);
+        saved.applyComponents(
+                        input::get, () -> Optional.ofNullable(input.get(GeneticsModule.DNA_BANK_CONTENTS.get())), level)
+                .ifPresent(this::restore);
     }
 
     @Override

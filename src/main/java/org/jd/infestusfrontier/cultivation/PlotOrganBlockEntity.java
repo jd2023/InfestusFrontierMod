@@ -24,6 +24,7 @@ import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.organ.api.Steward;
@@ -59,9 +60,8 @@ abstract class PlotOrganBlockEntity extends BlockEntity
                     .apply(instance, tank -> tank));
 
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
-    private final String name;
     private final ResourceLocation id;
-    protected Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<BiomassTank> saved;
     protected final ItemStackHandler items;
     private final Steward steward = new Steward();
     private BiomassTank tank = BiomassTank.empty(Biomass.of(CAPACITY_BU));
@@ -70,12 +70,13 @@ abstract class PlotOrganBlockEntity extends BlockEntity
     protected PlotOrganBlockEntity(
             BlockEntityType<?> type, BlockPos pos, BlockState state, String name, ResourceLocation id, int slots) {
         super(type, pos, state);
-        this.name = name;
         this.id = id;
+        this.saved = new SavedState<>(
+                SAVED, PlotOrganBlockEntity::check, OrganModule.UNREADABLE_SAVE.get(), CultivationModule.LOGGER, name);
         this.items = new ItemStackHandler(slots) {
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
-                return unreadable.isEmpty() && slotTakes(slot, stack);
+                return !saved.unreadable() && slotTakes(slot, stack);
             }
 
             @Override
@@ -122,7 +123,7 @@ abstract class PlotOrganBlockEntity extends BlockEntity
 
     static void serverTick(Level level, BlockPos pos, BlockState state, PlotOrganBlockEntity organ) {
         if (organ.nextTry > 0 && --organ.nextTry > 0) return;
-        if (organ.unreadable.isPresent() || !Organs.hasFoundation(level, pos) || !(level instanceof ServerLevel server))
+        if (organ.saved.unreadable() || !Organs.hasFoundation(level, pos) || !(level instanceof ServerLevel server))
             return;
         boolean worked = organ.canPay() && organ.act(server);
         organ.nextTry = worked ? PULSE_TICKS : RETRY_TICKS;
@@ -173,7 +174,7 @@ abstract class PlotOrganBlockEntity extends BlockEntity
      * already counting down, so a Junction topping the tank up cannot hurry the organ.
      */
     private Outcome<BiomassTank> apply(Outcome<BiomassTank> change, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!simulate && change instanceof Outcome.Done<BiomassTank> done) {
             tank = done.value();
             nextTry = Math.min(nextTry, PULSE_TICKS);
@@ -191,19 +192,20 @@ abstract class PlotOrganBlockEntity extends BlockEntity
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<BiomassTank> read =
-                Persistence.read(SAVED, tag, registries, CultivationModule.LOGGER, name, PlotOrganBlockEntity::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        read.ifPresent(saved -> tank = saved);
-        if (tag.contains(ITEMS_TAG)) items.deserializeNBT(registries, tag.getCompound(ITEMS_TAG));
-        steward.load(tag);
+        Optional<BiomassTank> read = saved.load(tag, registries);
+        read.ifPresent(state -> tank = state);
+        // Unreadable, the slots and the steward stay in the kept bytes: the slots hold nothing, so breaking the organ
+        // spills nothing that its item carries too.
+        CompoundTag rest = read.isPresent() ? tag : new CompoundTag();
+        items.deserializeNBT(registries, rest.getCompound(ITEMS_TAG));
+        steward.load(rest);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, tank, registries, tag);
+        saved.save(tag, registries, () -> tank);
+        if (saved.unreadable()) return;
         tag.put(ITEMS_TAG, items.serializeNBT(registries));
         steward.save(tag);
     }
@@ -211,32 +213,14 @@ abstract class PlotOrganBlockEntity extends BlockEntity
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent()) {
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-            return;
-        }
-        components.set(StorageModule.TANK.get(), tank);
+        saved.collectComponents(components, () -> components.set(StorageModule.TANK.get(), tank));
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        BiomassTank carried = input.getOrDefault(StorageModule.TANK.get(), tank);
-        if (check(carried).isPresent()) {
-            CultivationModule.LOGGER.warn(
-                    "{} keeps unreadable carried state: {}",
-                    name,
-                    check(carried).get());
-            unreadable = Optional.of(
-                    level == null ? new CompoundTag() : Persistence.encode(SAVED, carried, level.registryAccess()));
-            return;
-        }
-        tank = carried;
+        saved.applyComponents(input::get, () -> Optional.of(input.getOrDefault(StorageModule.TANK.get(), tank)), level)
+                .ifPresent(carried -> tank = carried);
     }
 
     @Override

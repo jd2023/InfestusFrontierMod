@@ -28,6 +28,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.ecology.EcologyModule;
@@ -314,12 +315,47 @@ public final class ProcessingTests {
         h.succeed();
     }
 
+    /**
+     * A Sac loaded from unreadable bytes saves exactly the bytes it loaded, through a real save and load. Its feed, the
+     * part of it a Mouth delivered and its steward stay in those bytes: a hand that opens the Sac claims nothing in
+     * them, and breaking it spills no feed beside the item that carries them.
+     */
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
+    public static void anUnreadableSacSavesTheBytesItLoaded(GameTestHelper h) {
+        placeSac(h);
+        var registries = h.getLevel().registryAccess();
+        CompoundTag bytes = h.getBlockEntity(SAC).saveWithFullMetadata(registries);
+        bytes.put("batch", batchWithoutReservation());
+        ItemStackHandler feed = new ItemStackHandler(1);
+        feed.setStackInSlot(0, new ItemStack(Items.WHEAT, 3));
+        bytes.put("feed", feed.serializeNBT(registries));
+        bytes.put("delivered", new ItemStack(Items.WHEAT, 2).save(registries));
+        h.getBlockEntity(SAC).loadWithComponents(bytes, registries);
+        TestBlockEntities.reload(h, SAC);
+        TestPlayers.use(h, TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0), SAC, Direction.UP);
+        h.assertValueEqual(
+                h.getBlockEntity(SAC).saveWithFullMetadata(registries), bytes, "it saves the bytes it loaded");
+        h.getLevel().destroyBlock(h.absolutePos(SAC), true);
+        List<ItemEntity> drops = h.getEntities(EntityType.ITEM, SAC, 2.0);
+        h.assertValueEqual(drops.size(), 1, "the Sac alone, no feed beside it");
+        h.assertValueEqual(
+                drops.get(0).getItem().get(OrganModule.UNREADABLE_SAVE.get()), bytes, "its item carries the bytes");
+        h.succeed();
+    }
+
     /** A Sac whose saved batch promises 100 BU while its tank reserves nothing: decodable, but not as a whole. */
     private static net.minecraft.core.HolderLookup.Provider unreadableSac(GameTestHelper h) {
         placeSac(h);
         var registries = h.getLevel().registryAccess();
         BlockEntity sac = h.getBlockEntity(SAC);
         CompoundTag tag = sac.saveWithoutMetadata(registries);
+        tag.put("batch", batchWithoutReservation());
+        sac.loadWithComponents(tag, registries);
+        return registries;
+    }
+
+    /** A wheat batch that promises 100 BU, saved as the Sac saves it. */
+    private static CompoundTag batchWithoutReservation() {
         CompoundTag progress = new CompoundTag();
         progress.putString("recipe", "infestusfrontier:digestion/wheat");
         progress.putInt("ticks_required", WHEAT_TICKS);
@@ -327,9 +363,7 @@ public final class ProcessingTests {
         CompoundTag batch = new CompoundTag();
         batch.put("batch", progress);
         batch.putInt("yield", 100);
-        tag.put("batch", batch);
-        sac.loadWithComponents(tag, registries);
-        return registries;
+        return batch;
     }
 
     static ItemStack stackOf(Item item, int count) {

@@ -2,10 +2,18 @@ package org.jd.infestusfrontier.testmod;
 
 import static org.jd.infestusfrontier.testmod.BatchOrgans.contents;
 
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -17,10 +25,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.cultivation.CultivationModule;
 import org.jd.infestusfrontier.logistics.LogisticsModule;
@@ -28,6 +38,7 @@ import org.jd.infestusfrontier.logistics.MouthBlock;
 import org.jd.infestusfrontier.logistics.MouthMode;
 import org.jd.infestusfrontier.logistics.Port;
 import org.jd.infestusfrontier.logistics.VascularJunctionBlock;
+import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
@@ -274,6 +285,86 @@ public final class CultivationTests {
             h.assertValueEqual(chest.countItem(Items.WHEAT), 1, "the wheat reached the chest");
             h.succeed();
         });
+    }
+
+    /**
+     * A bed placed from an item whose carried fluid is not water keeps that fluid as unreadable bytes instead of
+     * dropping it: it takes no water, saves the lava, and the components it gives when broken carry the bytes alone. A
+     * bed placed from an item made of those components is the same unreadable bed. A broken bed itself drops Dead
+     * Tissue, so the components are the way the engine hands its state back, as for a Creative pick.
+     */
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
+    public static void aBedPlacedWithCarriedLavaKeepsItAsUnreadableBytes(GameTestHelper h) {
+        var registries = h.getLevel().registryAccess();
+        SimpleFluidContent lava = SimpleFluidContent.copyOf(new FluidStack(Fluids.LAVA, 500));
+        Tag lavaBytes = SimpleFluidContent.CODEC
+                .encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), lava)
+                .getOrThrow();
+        ItemStack carrying = new ItemStack(CultivationModule.CULTIVATION_TISSUE_ITEM.get());
+        carrying.set(LogisticsModule.FLUID_CONTENT.get(), lava);
+        placeBed(h, carrying);
+        assertUnreadableBed(h, lavaBytes);
+        DataComponentMap given = h.getBlockEntity(CENTER).collectComponents();
+        h.getLevel().destroyBlock(h.absolutePos(CENTER), false);
+        h.assertTrue(given.get(LogisticsModule.FLUID_CONTENT.get()) == null, "no lava given back as water content");
+        CompoundTag kept = given.get(OrganModule.UNREADABLE_SAVE.get());
+        h.assertTrue(kept != null && lavaBytes.equals(kept.get("water")), "the bytes are given back: " + kept);
+        ItemStack carried = new ItemStack(CultivationModule.CULTIVATION_TISSUE_ITEM.get());
+        carried.applyComponents(given);
+        placeBed(h, carried);
+        assertUnreadableBed(h, lavaBytes);
+        h.succeed();
+    }
+
+    /**
+     * A Corolla loaded from unreadable bytes keeps its slots and its steward in them: it saves the bytes it loaded,
+     * through a real save and load, a hand that opens it claims nothing in them, and breaking it spills nothing beside
+     * the item that carries them.
+     */
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
+    public static void anUnreadableCorollaKeepsItsSlotsInItsBytes(GameTestHelper h) {
+        h.setBlock(CENTER, TestSubstrate.mature());
+        h.setBlock(ORGAN, CultivationModule.HARVEST_COROLLA.get());
+        var registries = h.getLevel().registryAccess();
+        CompoundTag bytes = h.getBlockEntity(ORGAN).saveWithFullMetadata(registries);
+        bytes.getCompound("tank").putInt("capacity", 5000);
+        ItemStackHandler slots = new ItemStackHandler(bytes.getCompound("items").getInt("Size"));
+        slots.setStackInSlot(0, new ItemStack(Items.WHEAT, 5));
+        bytes.put("items", slots.serializeNBT(registries));
+        h.getBlockEntity(ORGAN).loadWithComponents(bytes, registries);
+        TestBlockEntities.reload(h, ORGAN);
+        TestPlayers.use(h, TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0), ORGAN, Direction.UP);
+        h.assertValueEqual(
+                h.getBlockEntity(ORGAN).saveWithFullMetadata(registries), bytes, "it saves the bytes it loaded");
+        h.getLevel().destroyBlock(h.absolutePos(ORGAN), true);
+        List<ItemEntity> drops = h.getEntities(EntityType.ITEM, ORGAN, 2.0);
+        h.assertValueEqual(drops.size(), 1, "the Corolla alone, no wheat beside it");
+        h.assertValueEqual(
+                drops.get(0).getItem().get(OrganModule.UNREADABLE_SAVE.get()), bytes, "its item carries the bytes");
+        h.succeed();
+    }
+
+    /** A survival player places {@code stack} as the bed at {@link #CENTER}. */
+    private static void placeBed(GameTestHelper h, ItemStack stack) {
+        Player placer = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        placer.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        h.placeAt(placer, stack, CENTER.below(), Direction.UP);
+        h.assertBlockPresent(CultivationModule.CULTIVATION_TISSUE.get(), CENTER);
+    }
+
+    /** The bed at {@link #CENTER} takes no water and saves {@code water} as it was carried. */
+    private static void assertUnreadableBed(GameTestHelper h, Tag water) {
+        h.assertValueEqual(
+                TestCapabilities.fluidHandler(h, CENTER)
+                        .fill(new FluidStack(Fluids.WATER, 100), IFluidHandler.FluidAction.EXECUTE),
+                0,
+                "an unreadable bed takes no water");
+        h.assertValueEqual(
+                h.getBlockEntity(CENTER)
+                        .saveWithoutMetadata(h.getLevel().registryAccess())
+                        .get("water"),
+                water,
+                "it saves the carried fluid");
     }
 
     private static BlockState mouth(MouthMode mode) {

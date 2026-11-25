@@ -24,7 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jd.infestusfrontier.cultivation.api.PlantingStock;
-import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
@@ -51,13 +51,18 @@ final class SeedPouchBlockEntity extends BlockEntity implements MenuProvider, Ge
             .apply(instance, Saved::new));
 
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Saved> saved = new SavedState<>(
+            SAVED,
+            SeedPouchBlockEntity::check,
+            OrganModule.UNREADABLE_SAVE.get(),
+            CultivationModule.LOGGER,
+            "Seed Pouch");
     private int reserve = FIRST_RESERVE;
     private final ItemStackHandler stock = new ItemStackHandler(SLOTS) {
         /** One kind a slot: planting stock that no other slot holds. */
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            if (unreadable.isPresent() || !PlantingStock.is(stack)) return false;
+            if (saved.unreadable() || !PlantingStock.is(stack)) return false;
             for (int other = 0; other < SLOTS; other++)
                 if (other != slot && ItemStack.isSameItemSameComponents(getStackInSlot(other), stack)) return false;
             return true;
@@ -129,7 +134,7 @@ final class SeedPouchBlockEntity extends BlockEntity implements MenuProvider, Ge
 
     /** Puts one item of {@code stack} into its slot; false when no slot takes it. */
     boolean insert(ItemStack stack) {
-        if (unreadable.isPresent()) return false;
+        if (saved.unreadable()) return false;
         ItemStack one = stack.copyWithCount(1);
         for (int pass = 0; pass < 2; pass++)
             for (int slot = 0; slot < SLOTS; slot++) {
@@ -143,7 +148,7 @@ final class SeedPouchBlockEntity extends BlockEntity implements MenuProvider, Ge
     }
 
     boolean isEmpty() {
-        if (unreadable.isPresent()) return false;
+        if (saved.unreadable()) return false;
         for (int slot = 0; slot < SLOTS; slot++) if (!stock.getStackInSlot(slot).isEmpty()) return false;
         return true;
     }
@@ -180,7 +185,7 @@ final class SeedPouchBlockEntity extends BlockEntity implements MenuProvider, Ge
         reserve = saved.reserve();
     }
 
-    private Saved saved() {
+    private Saved state() {
         List<ItemStack> held = new java.util.ArrayList<>(SLOTS);
         for (int slot = 0; slot < SLOTS; slot++)
             held.add(stock.getStackInSlot(slot).copy());
@@ -190,31 +195,25 @@ final class SeedPouchBlockEntity extends BlockEntity implements MenuProvider, Ge
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<Saved> read = Persistence.read(
-                SAVED, tag, registries, CultivationModule.LOGGER, "Seed Pouch", SeedPouchBlockEntity::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        read.ifPresent(this::restore);
+        saved.load(tag, registries).ifPresent(this::restore);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, saved(), registries, tag);
+        saved.save(tag, registries, this::state);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
+        saved.collectComponents(components, () -> {});
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) unreadable = Optional.of(kept.copy());
+        saved.applyComponents(input::get, Optional::empty, level);
     }
 
     @Override

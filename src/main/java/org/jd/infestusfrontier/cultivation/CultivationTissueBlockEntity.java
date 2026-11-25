@@ -12,7 +12,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
-import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.logistics.LogisticsModule;
 import org.jd.infestusfrontier.organ.OrganModule;
 
@@ -22,14 +22,18 @@ final class CultivationTissueBlockEntity extends BlockEntity {
     static final int SIP_MB = 5;
     private static final MapCodec<SimpleFluidContent> SAVED = SimpleFluidContent.CODEC.fieldOf("water");
 
-    private Optional<CompoundTag> unreadable = Optional.empty();
-    private final FluidTank water =
-            new FluidTank(CAPACITY_MB, stack -> unreadable.isEmpty() && stack.is(Fluids.WATER)) {
-                @Override
-                protected void onContentsChanged() {
-                    setChanged();
-                }
-            };
+    private final SavedState<SimpleFluidContent> saved = new SavedState<>(
+            SAVED,
+            CultivationTissueBlockEntity::check,
+            OrganModule.UNREADABLE_SAVE.get(),
+            CultivationModule.LOGGER,
+            "Cultivation Tissue");
+    private final FluidTank water = new FluidTank(CAPACITY_MB, stack -> !saved.unreadable() && stack.is(Fluids.WATER)) {
+        @Override
+        protected void onContentsChanged() {
+            setChanged();
+        }
+    };
 
     CultivationTissueBlockEntity(BlockPos pos, BlockState state) {
         super(CultivationModule.CULTIVATION_TISSUE_ENTITY.get(), pos, state);
@@ -56,44 +60,31 @@ final class CultivationTissueBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<SimpleFluidContent> read = Persistence.read(
-                SAVED,
-                tag,
-                registries,
-                CultivationModule.LOGGER,
-                "Cultivation Tissue",
-                CultivationTissueBlockEntity::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        read.ifPresent(saved -> water.setFluid(saved.copy()));
+        saved.load(tag, registries).ifPresent(state -> water.setFluid(state.copy()));
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, SimpleFluidContent.copyOf(water.getFluid()), registries, tag);
+        saved.save(tag, registries, () -> SimpleFluidContent.copyOf(water.getFluid()));
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else if (!water.isEmpty())
-            components.set(LogisticsModule.FLUID_CONTENT.get(), SimpleFluidContent.copyOf(water.getFluid()));
+        saved.collectComponents(components, () -> {
+            if (!water.isEmpty())
+                components.set(LogisticsModule.FLUID_CONTENT.get(), SimpleFluidContent.copyOf(water.getFluid()));
+        });
     }
 
+    /** Carried water that fails its check is kept as unreadable bytes, never dropped. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        SimpleFluidContent carried = input.get(LogisticsModule.FLUID_CONTENT.get());
-        if (carried == null || check(carried).isPresent()) return;
-        water.setFluid(carried.copy());
+        saved.applyComponents(
+                        input::get, () -> Optional.ofNullable(input.get(LogisticsModule.FLUID_CONTENT.get())), level)
+                .ifPresent(carried -> water.setFluid(carried.copy()));
     }
 
     @Override

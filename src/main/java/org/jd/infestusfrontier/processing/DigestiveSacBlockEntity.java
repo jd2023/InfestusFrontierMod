@@ -41,6 +41,7 @@ import org.jd.infestusfrontier.core.processing.Batch;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
 import org.jd.infestusfrontier.foundation.Refusals;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.OrganCodecs;
 import org.jd.infestusfrontier.organ.api.Organs;
@@ -92,7 +93,8 @@ final class DigestiveSacBlockEntity extends BlockEntity
     private BiomassTank tank = BiomassTank.empty(CAPACITY);
     private OrganHistory history = OrganHistory.NONE;
     private Optional<DigestionBatch> batch = Optional.empty();
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Saved> saved = new SavedState<>(
+            SAVED, Saved::check, OrganModule.UNREADABLE_SAVE.get(), ProcessingModule.LOGGER, "Digestive Sac");
     /** A refused feed slot is retried when the tank or the slot changed, else once every {@value #RETRY_TICKS} ticks. */
     private static final int RETRY_TICKS = 20;
 
@@ -104,7 +106,7 @@ final class DigestiveSacBlockEntity extends BlockEntity
     private final ItemStackHandler feed = new ItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return unreadable.isEmpty() && recipeFor(stack).isPresent();
+            return !saved.unreadable() && recipeFor(stack).isPresent();
         }
 
         @Override
@@ -259,7 +261,7 @@ final class DigestiveSacBlockEntity extends BlockEntity
     }
 
     static void serverTick(Level level, BlockPos pos, BlockState state, DigestiveSacBlockEntity sac) {
-        if (sac.unreadable.isPresent() || !Organs.hasFoundation(level, pos)) return;
+        if (sac.saved.unreadable() || !Organs.hasFoundation(level, pos)) return;
         if (sac.batch.isEmpty()) {
             sac.takeFromFeedSlot();
             return;
@@ -343,7 +345,7 @@ final class DigestiveSacBlockEntity extends BlockEntity
     }
 
     private Optional<Refusal> refusalFor(Biomass yield) {
-        if (unreadable.isPresent()) return Optional.of(Persistence.CORRUPT);
+        if (saved.unreadable()) return Optional.of(Persistence.CORRUPT);
         if (batch.isPresent()) return Optional.of(BUSY);
         if (!tank.room().atLeast(yield)) return Optional.of(BiomassTank.FULL);
         return Optional.empty();
@@ -365,7 +367,7 @@ final class DigestiveSacBlockEntity extends BlockEntity
 
     @Override
     public Outcome<BiomassTank> extract(Biomass amount, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         Outcome<BiomassTank> drained = tank.drain(amount);
         if (!simulate && drained instanceof Outcome.Done<BiomassTank> done) {
             tank = done.value();
@@ -377,27 +379,28 @@ final class DigestiveSacBlockEntity extends BlockEntity
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<Saved> read =
-                Persistence.read(SAVED, tag, registries, ProcessingModule.LOGGER, "Digestive Sac", Saved::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        read.ifPresent(saved -> {
-            tank = saved.tank();
-            history = saved.history();
-            batch = saved.batch();
+        Optional<Saved> read = saved.load(tag, registries);
+        read.ifPresent(state -> {
+            tank = state.tank();
+            history = state.history();
+            batch = state.batch();
         });
-        if (tag.contains(FEED_TAG)) feed.deserializeNBT(registries, tag.getCompound(FEED_TAG));
-        delivered = tag.contains(DELIVERED_TAG)
-                ? ItemStack.parseOptional(registries, tag.getCompound(DELIVERED_TAG))
+        // Unreadable, the feed, what a Mouth delivered and the steward stay in the kept bytes: the slot holds nothing,
+        // so breaking the Sac spills nothing that its item carries too.
+        CompoundTag rest = read.isPresent() ? tag : new CompoundTag();
+        feed.deserializeNBT(registries, rest.getCompound(FEED_TAG));
+        delivered = rest.contains(DELIVERED_TAG)
+                ? ItemStack.parseOptional(registries, rest.getCompound(DELIVERED_TAG))
                 : ItemStack.EMPTY;
         clampDelivered();
-        steward.load(tag);
+        steward.load(rest);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, new Saved(tank, history, batch), registries, tag);
+        saved.save(tag, registries, () -> new Saved(tank, history, batch));
+        if (saved.unreadable()) return;
         tag.put(FEED_TAG, feed.serializeNBT(registries));
         if (!delivered.isEmpty()) tag.put(DELIVERED_TAG, delivered.save(registries));
         steward.save(tag);
@@ -406,37 +409,28 @@ final class DigestiveSacBlockEntity extends BlockEntity
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent()) {
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-            return;
-        }
-        components.set(StorageModule.TANK.get(), tank);
-        components.set(OrganModule.HISTORY.get(), history);
-        batch.ifPresent(running -> components.set(ProcessingModule.DIGESTION_BATCH.get(), running));
+        saved.collectComponents(components, () -> {
+            components.set(StorageModule.TANK.get(), tank);
+            components.set(OrganModule.HISTORY.get(), history);
+            batch.ifPresent(running -> components.set(ProcessingModule.DIGESTION_BATCH.get(), running));
+        });
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        Saved carried = new Saved(
-                input.getOrDefault(StorageModule.TANK.get(), tank),
-                input.getOrDefault(OrganModule.HISTORY.get(), history),
-                Optional.ofNullable(input.get(ProcessingModule.DIGESTION_BATCH.get())));
-        Optional<String> problem = carried.check();
-        if (problem.isPresent()) {
-            ProcessingModule.LOGGER.warn("Digestive Sac keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null ? new CompoundTag() : Persistence.encode(SAVED, carried, level.registryAccess()));
-            return;
-        }
-        tank = carried.tank();
-        history = carried.history();
-        batch = carried.batch();
+        saved.applyComponents(
+                        input::get,
+                        () -> Optional.of(new Saved(
+                                input.getOrDefault(StorageModule.TANK.get(), tank),
+                                input.getOrDefault(OrganModule.HISTORY.get(), history),
+                                Optional.ofNullable(input.get(ProcessingModule.DIGESTION_BATCH.get())))),
+                        level)
+                .ifPresent(carried -> {
+                    tank = carried.tank();
+                    history = carried.history();
+                    batch = carried.batch();
+                });
     }
 
     @Override

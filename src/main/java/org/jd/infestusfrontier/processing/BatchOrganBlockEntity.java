@@ -36,6 +36,7 @@ import org.jd.infestusfrontier.core.organ.OrganHistory;
 import org.jd.infestusfrontier.core.processing.Batch;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.processing.api.BatchOrganContents;
@@ -73,7 +74,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
     private static final MapCodec<BatchOrganContents> SAVED = BatchOrganContents.CODEC.fieldOf("contents");
 
     private final BatchOrganKind kind;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<BatchOrganContents> saved;
     private final ItemStackHandler ingredients;
     private final ItemStackHandler output;
     private final FluidTank water;
@@ -101,6 +102,8 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
     BatchOrganBlockEntity(BatchOrganKind kind, BlockPos pos, BlockState state) {
         super(kind.entity().get(), pos, state);
         this.kind = kind;
+        this.saved = new SavedState<>(
+                SAVED, this::check, OrganModule.UNREADABLE_SAVE.get(), ProcessingModule.LOGGER, kind.id());
         this.biomass = BiomassTank.empty(kind.biomassCapacity());
         this.output = new ItemStackHandler(kind.outputs()) {
             @Override
@@ -115,7 +118,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
              */
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
-                if (unreadable.isPresent() || level == null || stack.isEmpty()) return false;
+                if (saved.unreadable() || level == null || stack.isEmpty()) return false;
                 List<ItemStack> others = new ArrayList<>();
                 for (int other = 0; other < getSlots(); other++)
                     if (other != slot && !getStackInSlot(other).isEmpty()) others.add(getStackInSlot(other));
@@ -129,7 +132,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
         };
         this.water =
                 new FluidTank(
-                        kind.waterMb(), stack -> kind.waterMb() > 0 && stack.is(Fluids.WATER) && unreadable.isEmpty()) {
+                        kind.waterMb(), stack -> kind.waterMb() > 0 && stack.is(Fluids.WATER) && !saved.unreadable()) {
                     @Override
                     protected void onContentsChanged() {
                         changed();
@@ -206,7 +209,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
     }
 
     boolean isEmpty() {
-        if (unreadable.isPresent()) return false; // the kept bytes are contents too
+        if (saved.unreadable()) return false; // the kept bytes are contents too
         if (batch.isPresent()
                 || water.getFluidAmount() > 0
                 || dirty > 0
@@ -258,7 +261,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
     static void serverTick(Level level, BlockPos pos, BlockState state, BatchOrganBlockEntity organ) {
         organ.show();
         organ.noticeReload(level);
-        if (organ.unreadable.isPresent() || !Organs.hasFoundation(level, pos)) return;
+        if (organ.saved.unreadable() || !Organs.hasFoundation(level, pos)) return;
         if (organ.batch.isEmpty() && organ.retry) organ.start();
         if (organ.batch.isEmpty()) return;
         organ.batch = OrganWork.tick(organ.batch, finished -> {
@@ -352,7 +355,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
 
     /** Moves one item from {@code stack} into the first slot that holds the same item and has room, else the first empty slot. */
     Optional<Refusal> insert(ItemStack stack) {
-        if (unreadable.isPresent()) return Optional.of(Persistence.CORRUPT);
+        if (saved.unreadable()) return Optional.of(Persistence.CORRUPT);
         ItemStack one = stack.copyWithCount(1);
         for (int pass = 0; pass < 2; pass++) {
             for (int slot = 0; slot < kind.slots(); slot++) {
@@ -407,7 +410,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
     }
 
     private Outcome<BiomassTank> apply(Outcome<BiomassTank> change, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!simulate && change instanceof Outcome.Done<BiomassTank> done) {
             biomass = done.value();
             changed();
@@ -466,47 +469,27 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<BatchOrganContents> read =
-                Persistence.read(SAVED, tag, registries, ProcessingModule.LOGGER, kind.id(), this::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        read.ifPresent(this::restore);
+        saved.load(tag, registries).ifPresent(this::restore);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, contents(), registries, tag);
+        saved.save(tag, registries, this::contents);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent()) {
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-            return;
-        }
-        components.set(ProcessingModule.BATCH_CONTENTS.get(), contents());
+        saved.collectComponents(components, () -> components.set(ProcessingModule.BATCH_CONTENTS.get(), contents()));
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        BatchOrganContents carried = input.get(ProcessingModule.BATCH_CONTENTS.get());
-        if (carried == null) return;
-        Optional<String> problem = check(carried);
-        if (problem.isPresent()) {
-            ProcessingModule.LOGGER.warn("{} keeps unreadable carried state: {}", kind.id(), problem.get());
-            unreadable = Optional.of(
-                    level == null ? new CompoundTag() : Persistence.encode(SAVED, carried, level.registryAccess()));
-            return;
-        }
-        restore(carried);
+        saved.applyComponents(
+                        input::get, () -> Optional.ofNullable(input.get(ProcessingModule.BATCH_CONTENTS.get())), level)
+                .ifPresent(this::restore);
     }
 
     @Override

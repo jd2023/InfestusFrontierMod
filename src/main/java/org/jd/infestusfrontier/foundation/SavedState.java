@@ -1,6 +1,7 @@
 package org.jd.infestusfrontier.foundation;
 
 import com.mojang.serialization.MapCodec;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -64,8 +65,21 @@ public final class SavedState<T> {
 
     /** Puts the kept bytes on the item, and nothing else of the state; with none kept, {@code readable} runs. */
     public void collectComponents(DataComponentMap.Builder components, Runnable readable) {
-        if (kept.isPresent()) components.set(unreadableSave, kept.get().copy());
-        else readable.run();
+        collectComponents(components, readable, List.of());
+    }
+
+    /**
+     * As {@link #collectComponents(DataComponentMap.Builder, Runnable)}, but the item carries the kept bytes without
+     * the keys in {@code stayBehind}: state that stays with the block, as it does when the save is readable.
+     */
+    public void collectComponents(DataComponentMap.Builder components, Runnable readable, List<String> stayBehind) {
+        if (kept.isEmpty()) {
+            readable.run();
+            return;
+        }
+        CompoundTag carried = kept.get().copy();
+        stayBehind.forEach(carried::remove);
+        components.set(unreadableSave, carried);
     }
 
     /**
