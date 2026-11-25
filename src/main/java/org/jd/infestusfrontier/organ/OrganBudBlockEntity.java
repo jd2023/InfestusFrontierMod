@@ -17,7 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
-import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.api.OrganGrowthRecipe;
 import org.slf4j.Logger;
 
@@ -41,7 +41,8 @@ final class OrganBudBlockEntity extends BlockEntity {
 
     private Optional<ResourceLocation> choice = Optional.empty();
     private final List<ItemStack> supplied = new ArrayList<>();
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Saved> saved =
+            new SavedState<>(SAVED, OrganModule.UNREADABLE_SAVE.get(), LOGGER, "Organ Bud at " + worldPosition);
 
     OrganBudBlockEntity(BlockPos pos, BlockState state) {
         super(OrganModule.ORGAN_BUD_ENTITY.get(), pos, state);
@@ -49,7 +50,7 @@ final class OrganBudBlockEntity extends BlockEntity {
 
     /** True when saved data could not be read; the bud keeps it unchanged and refuses every command. */
     boolean unreadable() {
-        return unreadable.isPresent();
+        return saved.unreadable();
     }
 
     Optional<ResourceLocation> choice() {
@@ -180,11 +181,7 @@ final class OrganBudBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) {
-            tag.merge(unreadable.get());
-            return;
-        }
-        Persistence.write(SAVED, new Saved(choice, copies()), registries, tag);
+        saved.save(tag, registries, () -> new Saved(choice, copies()));
     }
 
     @Override
@@ -192,26 +189,21 @@ final class OrganBudBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         choice = Optional.empty();
         supplied.clear();
-        unreadable = Optional.empty();
-        Optional<Saved> saved = Persistence.read(SAVED, tag, registries, LOGGER, "Organ Bud at " + worldPosition);
-        if (saved.isPresent()) {
-            choice = saved.get().choice();
-            supplied.addAll(saved.get().supplied().stream().map(ItemStack::copy).toList());
-        } else {
-            unreadable = Optional.of(tag.copy());
-        }
+        saved.load(tag, registries).ifPresent(read -> {
+            choice = read.choice();
+            supplied.addAll(read.supplied().stream().map(ItemStack::copy).toList());
+        });
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        unreadable.ifPresent(tag -> components.set(OrganModule.UNREADABLE_SAVE.get(), tag.copy()));
+        saved.collectComponents(components, () -> {});
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) unreadable = Optional.of(kept.copy());
+        saved.applyComponents(input::get, Optional::empty, level);
     }
 }

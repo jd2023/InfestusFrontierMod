@@ -19,6 +19,7 @@ import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.core.storage.Box;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.storage.api.BiomassCodecs;
 import org.jd.infestusfrontier.storage.api.BiomassHandler;
@@ -41,7 +42,12 @@ final class ReservoirCellBlockEntity extends BlockEntity implements BiomassHandl
 
     private BiomassTank tank = BiomassTank.empty(CAPACITY);
     private Box body;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Saved> saved = new SavedState<>(
+            SAVED,
+            ReservoirCellBlockEntity::check,
+            OrganModule.UNREADABLE_SAVE.get(),
+            StorageModule.LOGGER,
+            "Reservoir Cell");
 
     ReservoirCellBlockEntity(BlockPos pos, BlockState state) {
         super(StorageModule.RESERVOIR_CELL_ENTITY.get(), pos, state);
@@ -71,11 +77,11 @@ final class ReservoirCellBlockEntity extends BlockEntity implements BiomassHandl
 
     @Override
     public boolean isReadable() {
-        return unreadable.isEmpty();
+        return !saved.unreadable();
     }
 
     boolean isEmpty() {
-        return unreadable.isEmpty() && tank.stored().isZero();
+        return !saved.unreadable() && tank.stored().isZero();
     }
 
     /** The body's balance; this cell's own share while part of the body is out of reach. */
@@ -86,13 +92,13 @@ final class ReservoirCellBlockEntity extends BlockEntity implements BiomassHandl
 
     @Override
     public Outcome<BiomassTank> insert(Biomass amount, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         return Reservoir.insert(this, amount, simulate);
     }
 
     @Override
     public Outcome<BiomassTank> extract(Biomass amount, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         return Reservoir.extract(this, amount, simulate);
     }
 
@@ -118,9 +124,7 @@ final class ReservoirCellBlockEntity extends BlockEntity implements BiomassHandl
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<Saved> read = Persistence.read(
-                SAVED, tag, registries, StorageModule.LOGGER, "Reservoir Cell", ReservoirCellBlockEntity::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
+        Optional<Saved> read = saved.load(tag, registries);
         tank = read.map(Saved::tank).orElse(tank);
         body = read.flatMap(Saved::body)
                 .filter(box -> Bodies.holds(box, worldPosition))
@@ -130,39 +134,25 @@ final class ReservoirCellBlockEntity extends BlockEntity implements BiomassHandl
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else
-            Persistence.write(
-                    SAVED, new Saved(tank, body.single() ? Optional.empty() : Optional.of(body)), registries, tag);
+        saved.save(tag, registries, () -> new Saved(tank, body.single() ? Optional.empty() : Optional.of(body)));
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(StorageModule.TANK.get(), tank);
+        saved.collectComponents(components, () -> components.set(StorageModule.TANK.get(), tank));
     }
 
-    /** A carried share that fails its check is kept as unreadable bytes, never replaced, as the Bladder does. */
+    /** The item carries the share alone; a share that fails its check is kept as unreadable bytes, never replaced. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        BiomassTank carried = input.getOrDefault(StorageModule.TANK.get(), tank);
-        Saved saved = new Saved(carried, Optional.empty());
-        Optional<String> problem = check(saved);
-        if (problem.isPresent()) {
-            StorageModule.LOGGER.warn("Reservoir Cell keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null ? new CompoundTag() : Persistence.encode(SAVED, saved, level.registryAccess()));
-            return;
-        }
-        tank = carried;
+        saved.applyComponents(
+                        input::get,
+                        () -> Optional.of(
+                                new Saved(input.getOrDefault(StorageModule.TANK.get(), tank), Optional.empty())),
+                        level)
+                .ifPresent(carried -> tank = carried.tank());
     }
 
     /** The share travels as a component; the body never leaves its place. */

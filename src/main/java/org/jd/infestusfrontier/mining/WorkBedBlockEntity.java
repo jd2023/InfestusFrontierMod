@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jd.infestusfrontier.core.mining.Counts;
 import org.jd.infestusfrontier.core.mining.Fracturing;
-import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 
 /**
@@ -40,14 +40,19 @@ final class WorkBedBlockEntity extends BlockEntity implements MenuProvider {
     };
 
     private int received;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<WorkBedContents> saved = new SavedState<>(
+            WorkBedContents.CODEC,
+            WorkBedContents::problem,
+            OrganModule.UNREADABLE_SAVE.get(),
+            MiningModule.LOGGER,
+            "Work Bed at " + worldPosition);
 
     WorkBedBlockEntity(BlockPos pos, BlockState state) {
         super(MiningModule.WORK_BED_ENTITY.get(), pos, state);
     }
 
     boolean unreadable() {
-        return unreadable.isPresent();
+        return saved.unreadable();
     }
 
     /** The slots the screen and the cilia take from. */
@@ -63,12 +68,12 @@ final class WorkBedBlockEntity extends BlockEntity implements MenuProvider {
 
     /** The bed with {@code drops} added, or empty when they do not fit or the bed is unreadable. Changes nothing. */
     Optional<WorkBedContents> with(List<ItemStack> drops) {
-        return unreadable.isPresent() ? Optional.empty() : contents().with(drops);
+        return saved.unreadable() ? Optional.empty() : contents().with(drops);
     }
 
     /** Takes {@code taken} items out of {@code slot} for the cilia; they are counted as gone. */
     void remove(int slot, int taken) {
-        if (unreadable.isPresent() || taken <= 0) return;
+        if (saved.unreadable() || taken <= 0) return;
         ItemStack held = slots.getStackInSlot(slot).copy();
         held.shrink(taken);
         slots.setStackInSlot(slot, held);
@@ -98,48 +103,28 @@ final class WorkBedBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<WorkBedContents> read = Persistence.read(
-                WorkBedContents.CODEC, tag, registries, MiningModule.LOGGER, "Work Bed at " + worldPosition);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        restore(read.orElse(WorkBedContents.EMPTY));
+        restore(saved.load(tag, registries).orElse(WorkBedContents.EMPTY));
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(WorkBedContents.CODEC, contents(), registries, tag);
+        saved.save(tag, registries, this::contents);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(MiningModule.WORK_BED_CONTENTS.get(), contents());
+        saved.collectComponents(components, () -> components.set(MiningModule.WORK_BED_CONTENTS.get(), contents()));
     }
 
     /** A carried bed keeps what it held and what it has received; carried bytes that fail their check stay unreadable. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        WorkBedContents carried = input.get(MiningModule.WORK_BED_CONTENTS.get());
-        if (carried == null) return;
-        Optional<String> problem = carried.problem();
-        if (problem.isPresent()) {
-            MiningModule.LOGGER.warn("Work Bed keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null
-                            ? new CompoundTag()
-                            : Persistence.encode(WorkBedContents.CODEC, carried, level.registryAccess()));
-            return;
-        }
-        restore(carried);
+        saved.applyComponents(
+                        input::get, () -> Optional.ofNullable(input.get(MiningModule.WORK_BED_CONTENTS.get())), level)
+                .ifPresent(this::restore);
     }
 
     @Override

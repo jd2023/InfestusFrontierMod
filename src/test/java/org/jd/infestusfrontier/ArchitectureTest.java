@@ -75,6 +75,18 @@ class ArchitectureTest {
                 .check(mod);
     }
 
+    /** Every feature shares {@code foundation}, so it reaches none of them; a feature hands it what it needs. */
+    @Test
+    void foundationReachesNoFeature() {
+        noClasses()
+                .that()
+                .resideInAPackage(ROOT + ".foundation..")
+                .should()
+                .dependOnClassesThat(resideInAPackage(ROOT + "..")
+                        .and(not(resideInAnyPackage(ROOT, ROOT + ".foundation..", ROOT + ".core..", ROOT + ".ui.."))))
+                .check(mod);
+    }
+
     /** True for a class whose top-level class has a name ending with {@code suffix}; nested and anonymous ones count. */
     private static DescribedPredicate<JavaClass> declaredIn(String suffix) {
         return new DescribedPredicate<>("declared in a *" + suffix) {

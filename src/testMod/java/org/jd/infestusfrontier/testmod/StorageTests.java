@@ -5,16 +5,21 @@ import static org.jd.infestusfrontier.testmod.StarterOrgans.placeBladder;
 import static org.jd.infestusfrontier.testmod.StarterOrgans.tank;
 import static org.jd.infestusfrontier.testmod.TestCapabilities.fluidHandler;
 
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -29,12 +34,17 @@ import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jd.infestusfrontier.core.foundation.Biomass;
+import org.jd.infestusfrontier.core.foundation.Outcome;
+import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.ecology.EcologyModule;
+import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.storage.BiomassBladderBlock;
 import org.jd.infestusfrontier.storage.BiomassBladderMenu;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
+import org.jd.infestusfrontier.storage.api.BiomassHandler;
 
 /** The Biomass Bladder: buckets in and out, the fill level, the fluid capability and the screen. */
 @GameTestHolder("infestusfrontier_tests")
@@ -166,6 +176,44 @@ public final class StorageTests {
         CompoundTag kept = h.getBlockEntity(BLADDER).saveWithoutMetadata(registries);
         h.assertValueEqual(kept.getCompound("tank").getInt("capacity"), 5000, "the bytes stay");
         h.succeed();
+    }
+
+    /**
+     * The Bladder keeps unreadable bytes in its {@code SavedState}: a real save and load gives them back unchanged,
+     * breaking carries them on the item and placing it again restores them, and every step refuses as corrupt.
+     */
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
+    public static void unreadableBytesSurviveSavingBreakingAndPlacing(GameTestHelper h) {
+        var registries = unreadableBladder(h, 1000, 0, 5000);
+        CompoundTag bytes = h.getBlockEntity(BLADDER).saveWithFullMetadata(registries);
+        h.assertValueEqual(bytes.getCompound("tank").getInt("capacity"), 5000, "the unreadable tank is kept");
+        assertRefusedAsCorrupt(h);
+        TestBlockEntities.reload(h, BLADDER);
+        h.assertValueEqual(
+                h.getBlockEntity(BLADDER).saveWithFullMetadata(registries), bytes, "a real save and load keeps them");
+        assertRefusedAsCorrupt(h);
+        h.getLevel().destroyBlock(h.absolutePos(BLADDER), true);
+        List<ItemEntity> drops = h.getEntities(EntityType.ITEM, BLADDER, 2.0);
+        h.assertValueEqual(drops.size(), 1, "one Bladder item");
+        ItemStack dropped = drops.get(0).getItem().copy();
+        drops.get(0).discard();
+        h.assertValueEqual(dropped.get(OrganModule.UNREADABLE_SAVE.get()), bytes, "the item carries the bytes");
+        h.assertTrue(dropped.get(StorageModule.TANK.get()) == null, "and no rebuilt tank beside them");
+        Player placer = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        placer.setItemInHand(InteractionHand.MAIN_HAND, dropped);
+        h.placeAt(placer, dropped, GROUND, Direction.UP);
+        h.assertBlockPresent(StorageModule.BIOMASS_BLADDER.get(), BLADDER);
+        h.assertValueEqual(
+                h.getBlockEntity(BLADDER).saveWithFullMetadata(registries), bytes, "placed again, it keeps them");
+        assertRefusedAsCorrupt(h);
+        h.succeed();
+    }
+
+    private static void assertRefusedAsCorrupt(GameTestHelper h) {
+        BiomassHandler bladder = TestCapabilities.biomassHandler(h, BLADDER);
+        Outcome<BiomassTank> refused = Outcome.refused(Persistence.CORRUPT);
+        h.assertValueEqual(bladder.insert(Biomass.BUCKET, false), refused, "biomass in is refused as corrupt");
+        h.assertValueEqual(bladder.extract(Biomass.BUCKET, false), refused, "biomass out is refused as corrupt");
     }
 
     private static HolderLookup.Provider unreadableBladder(GameTestHelper h, int stored, int reserved, int capacity) {
