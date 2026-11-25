@@ -54,7 +54,8 @@ import org.slf4j.Logger;
  * distinct states. A job still discovering saves no targets and discovers again on load. A job an older save names by
  * one of six species reads as that species' vanilla log and leaves, with no states: it checks its targets by block, as
  * that save did. A record is read in exactly one format; a saved list that cannot be read is kept as it was and saved
- * back unchanged. Limits: ENGINEERING.md, "Tree infection".
+ * back unchanged. A record whose kept list and job list are both unreadable is kept whole, saved back unchanged, and
+ * starts and advances no job. Limits: ENGINEERING.md, "Tree infection".
  */
 final class TreeInfections extends SavedData {
     static final String NAME = "infestusfrontier_tree_infections";
@@ -335,6 +336,9 @@ final class TreeInfections extends SavedData {
     private final List<Job> jobs = new ArrayList<>();
     private final ArrayDeque<Refusal> refusals = new ArrayDeque<>();
     private Optional<Tag> unreadable = Optional.empty();
+    /** The whole record as loaded, when its kept list and its job list were both unreadable: no work is done. */
+    private Optional<CompoundTag> whole = Optional.empty();
+
     private int turn;
     /** The server-wide budgets; read from the overworld's instance only. */
     private final TickQuota reads = new TickQuota(READS_PER_TICK);
@@ -368,6 +372,13 @@ final class TreeInfections extends SavedData {
             }
         });
         read.ifError(error -> {
+            if (loaded.unreadable.isPresent()) {
+                LOGGER.warn(
+                        "Tree infections keep a record with two unreadable job lists and do no work: {}",
+                        error.message());
+                loaded.whole = Optional.of(tag.copy());
+                return;
+            }
             LOGGER.warn("Tree infections keep an unreadable job list: {}", error.message());
             loaded.unreadable = Optional.of(tag.get(JOBS_TAG).copy());
         });
@@ -376,6 +387,11 @@ final class TreeInfections extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        if (whole.isPresent()) {
+            for (String key : whole.get().getAllKeys())
+                tag.put(key, whole.get().get(key).copy());
+            return tag;
+        }
         Tag encoded = SavedJob.CODEC
                 .listOf()
                 .encodeStart(
@@ -389,9 +405,11 @@ final class TreeInfections extends SavedData {
 
     /**
      * Starts a job on the tree rooted at {@code root}, unless a job already claims that log, or the dimension holds
-     * its {@value #JOBS} jobs, in which case the players nearby are told and nothing is kept.
+     * its {@value #JOBS} jobs, in which case the players nearby are told and nothing is kept. A record kept whole
+     * starts nothing.
      */
     void request(ServerLevel level, TreeInfection.Root root) {
+        if (whole.isPresent()) return;
         for (Job job : jobs) if (job.claims(root.pos())) return;
         long now = level.getServer().getTickCount();
         if (jobs.size() >= JOBS) {
@@ -404,7 +422,7 @@ final class TreeInfections extends SavedData {
 
     /** One server tick of this dimension's work, out of the server-wide budgets. */
     void advance(ServerLevel level) {
-        if (jobs.isEmpty()) return;
+        if (whole.isPresent() || jobs.isEmpty()) return;
         long now = level.getServer().getTickCount();
         TreeInfections server = get(level.getServer().overworld());
         turn++;

@@ -4,9 +4,13 @@ import com.klikli_dev.modonomicon.book.conditions.BookOrCondition;
 import com.klikli_dev.modonomicon.data.BookDataManager;
 import com.klikli_dev.modonomicon.registry.DataComponentRegistry;
 import com.mojang.authlib.GameProfile;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.advancements.AdvancementHolder;
@@ -29,9 +33,12 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -306,7 +313,7 @@ public final class DiscoveryTests {
                 entry.getPages().get(0) instanceof com.klikli_dev.modonomicon.book.page.BookImagePage,
                 "the first page is the plate");
         h.assertTrue(
-                java.nio.file.Files.isRegularFile(net.neoforged.fml.ModList.get()
+                Files.isRegularFile(net.neoforged.fml.ModList.get()
                         .getModFileById("infestusfrontier")
                         .getFile()
                         .findResource("assets", "infestusfrontier", "textures", "book", "infected_timber_grove.png")),
@@ -654,6 +661,85 @@ public final class DiscoveryTests {
         h.assertValueEqual(saved.getList("credits", Tag.TAG_COMPOUND).size(), 1, "new credits still save");
         h.assertTrue(PendingCredits.load(saved, registries).holds(player, id("biomass_bladder")), "and reload");
         h.succeed();
+    }
+
+    /**
+     * A record whose kept list and credit list are both unreadable is kept whole through a real save and load, other
+     * keys too: it remembers nothing of any kind, awards nothing, and writes back exactly what it read.
+     */
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
+    public static void creditsWithTwoUnreadableListsAreKeptWhole(GameTestHelper h) {
+        var registries = h.getLevel().registryAccess();
+        CompoundTag keptCredit = new CompoundTag();
+        keptCredit.putString("player", "an older bad uuid");
+        ListTag kept = new ListTag();
+        kept.add(keptCredit);
+        CompoundTag liveCredit = new CompoundTag();
+        liveCredit.putString("player", "not a uuid");
+        liveCredit.putString("organ", "infestusfrontier:digestive_sac");
+        ListTag live = new ListTag();
+        live.add(liveCredit);
+        CompoundTag tag = new CompoundTag();
+        tag.put("unreadable_credits", kept);
+        tag.put("credits", live);
+        tag.putInt("other", 7);
+        PendingCredits loaded = saveAndReloadCredits(h, tag);
+        h.assertTrue(loaded.save(new CompoundTag(), registries).equals(tag), "the whole record reads back as it was");
+        UUID uuid = UUID.randomUUID();
+        loaded.remember(uuid, id("digestive_sac"));
+        loaded.remember(uuid, id("digestive_sac"), Optional.of(id("grinding")));
+        loaded.rememberAutomatic(uuid, id("digestive_sac"));
+        loaded.rememberGenome(uuid, id("oak"));
+        h.assertValueEqual(loaded.size(), 0, "nothing is remembered");
+        h.assertFalse(loaded.holds(uuid, id("digestive_sac")), "no batch credit");
+        h.assertFalse(loaded.holdsAutomatic(uuid, id("digestive_sac")), "no automatic credit");
+        h.assertFalse(loaded.holdsGenome(uuid, id("oak")), "no genome credit");
+        ServerPlayer player = new ServerPlayer(
+                h.getLevel().getServer(),
+                h.getLevel(),
+                new GameProfile(uuid, "frozen-credit"),
+                ClientInformation.createDefault());
+        loaded.award(player);
+        AdvancementHolder holder = h.getLevel().getServer().getAdvancements().get(id("contact/digestive_sac"));
+        h.assertTrue(holder != null, "advancement loaded");
+        h.assertFalse(player.getAdvancements().getOrStartProgress(holder).isDone(), "nothing is awarded");
+        CompoundTag saved = loaded.save(new CompoundTag(), registries);
+        h.assertTrue(saved.equals(tag), "written back unchanged: " + saved);
+        h.assertTrue(
+                saveAndReloadCredits(h, saved)
+                        .save(new CompoundTag(), registries)
+                        .equals(tag),
+                "and unchanged through a second save");
+        h.succeed();
+    }
+
+    /** Writes {@code saved} to disk through a data storage of its own and reads it back with another. */
+    private static PendingCredits saveAndReloadCredits(GameTestHelper h, CompoundTag saved) {
+        try {
+            var directory = Files.createTempDirectory("infestus-pending-credits-");
+            try {
+                var registries = h.getLevel().registryAccess();
+                var fixer = h.getLevel().getServer().getFixerUpper();
+                var factory = new SavedData.Factory<>(
+                        () -> PendingCredits.load(new CompoundTag(), registries), PendingCredits::load);
+                var storage = new DimensionDataStorage(directory.toFile(), fixer, registries);
+                PendingCredits data = PendingCredits.load(saved, registries);
+                data.setDirty();
+                storage.set("credits", data);
+                storage.save();
+                IOUtilities.waitUntilIOWorkerComplete();
+                PendingCredits loaded =
+                        new DimensionDataStorage(directory.toFile(), fixer, registries).get(factory, "credits");
+                h.assertTrue(loaded != null, "the file exists and loads");
+                return loaded;
+            } finally {
+                IOUtilities.waitUntilIOWorkerComplete();
+                Files.deleteIfExists(directory.resolve("credits.dat"));
+                Files.delete(directory);
+            }
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
+        }
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")

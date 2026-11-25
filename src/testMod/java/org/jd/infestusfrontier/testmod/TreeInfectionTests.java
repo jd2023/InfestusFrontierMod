@@ -867,6 +867,80 @@ public final class TreeInfectionTests {
     }
 
     /**
+     * A record whose kept list and job list are both unreadable is kept whole: through a real save and load, and again,
+     * it writes back exactly what it read, other keys too.
+     */
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = BATCH + "26")
+    public static void aRecordWithTwoUnreadableJobListsIsKeptWhole(GameTestHelper h) {
+        CompoundTag saved = twiceUnreadable();
+        var registries = h.getLevel().registryAccess();
+        CompoundTag again = saveAndReload(h, saved).save(new CompoundTag(), registries);
+        h.assertValueEqual(again, saved, "the whole record is written back as it was loaded");
+        CompoundTag twice = saveAndReload(h, again).save(new CompoundTag(), registries);
+        h.assertValueEqual(twice, saved, "and again after a second save");
+        h.succeed();
+    }
+
+    /**
+     * While a dimension holds a record kept whole, a culture touching an oak starts no job, refuses nothing and
+     * leaves the tree alone; the record still saves as it was loaded.
+     */
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = BATCH + "27")
+    public static void aRecordKeptWholeStartsNoJob(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var registries = level.registryAccess();
+        DimensionDataStorage storage = level.getDataStorage();
+        SavedData original = storage.computeIfAbsent(
+                new SavedData.Factory<>(
+                        () -> EcologyModule.restoreTreeInfections(new CompoundTag(), registries),
+                        EcologyModule::restoreTreeInfections),
+                EcologyModule.TREE_INFECTIONS);
+        CompoundTag saved = twiceUnreadable();
+        floor(h);
+        Tree oak = oak(level, h.absolutePos(new BlockPos(7, 2, 7)));
+        BlockPos root = oak.logs().getFirst();
+        storage.set(EcologyModule.TREE_INFECTIONS, EcologyModule.restoreTreeInfections(saved, registries));
+        try {
+            Player gardener = TestPlayers.holding(h, GameType.SURVIVAL, EcologyModule.SPORE_CULTURE.get(), 1);
+            TestPlayers.useCulture(level, gardener, h.absolutePos(new BlockPos(6, 1, 7)));
+            h.assertValueEqual(gardener.getMainHandItem().getCount(), 0, "the culture converted the ground");
+            h.assertFalse(snapshot(h).works(root), "no job on the oak's root");
+            h.assertTrue(
+                    snapshot(h).jobs().isEmpty(),
+                    "no job at all: " + snapshot(h).jobs());
+            h.assertTrue(
+                    snapshot(h).refusals().isEmpty(),
+                    "nothing refused: " + snapshot(h).refusals());
+            assertUntouched(h, oak);
+            h.assertValueEqual(EcologyModule.saveTreeInfections(level), saved, "still saved as it was loaded");
+        } finally {
+            // the growing cells would touch the oak again once the dimension's own record is back
+            for (BlockPos log : oak.logs()) level.setBlock(log, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            for (BlockPos leaf : oak.leaves().keySet())
+                level.setBlock(leaf, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            storage.set(EcologyModule.TREE_INFECTIONS, original);
+        }
+        h.succeed();
+    }
+
+    /** A record holding a kept list and a job list that are both unreadable, and a key of its own. */
+    private static CompoundTag twiceUnreadable() {
+        CompoundTag keptJob = new CompoundTag();
+        keptJob.putString("root", "not a position");
+        ListTag kept = new ListTag();
+        kept.add(keptJob);
+        CompoundTag liveJob = new CompoundTag();
+        liveJob.putString("log", "not a resource location!");
+        ListTag live = new ListTag();
+        live.add(liveJob);
+        CompoundTag saved = new CompoundTag();
+        saved.put("unreadable_jobs", kept);
+        saved.put("jobs", live);
+        saved.putInt("other", 7);
+        return saved;
+    }
+
+    /**
      * A chunk and a job saved by the build that told six species apart, as the files were written: Infected Logs and
      * Blighted Leaves with {@code source}, a chest of Infected Logs and Planks, placed planks, and an oak half turned
      * whose job names the species. The chunk is put in the world's storage and loaded by the engine; the blocks keep

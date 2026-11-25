@@ -26,7 +26,8 @@ import org.slf4j.Logger;
  * finished, worked or completed a genome. Held on
  * the overworld, one credit per player, organ and kind and at most {@link #LIMIT} in all: past that a new credit is refused and logged, so no player's
  * credit ever evicts another's and the list we save is always one we can read back. A player's credits fire on
- * login and are forgotten. A credit list that cannot be read is kept as it was.
+ * login and are forgotten. A credit list that cannot be read is kept as it was. A record whose kept list and credit
+ * list are both unreadable is kept whole and saved back unchanged, and remembers and awards nothing.
  */
 public final class PendingCredits extends SavedData {
     /** The most credits held at once; the reader and the writer share it. */
@@ -61,6 +62,8 @@ public final class PendingCredits extends SavedData {
 
     private final List<Credit> credits = new ArrayList<>();
     private Optional<Tag> unreadable = Optional.empty();
+    /** The whole record as loaded, when its kept list and its credit list were both unreadable: no work is done. */
+    private Optional<CompoundTag> whole = Optional.empty();
 
     public static PendingCredits get(ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(FACTORY, NAME);
@@ -75,6 +78,12 @@ public final class PendingCredits extends SavedData {
                 .parse(registries.createSerializationContext(NbtOps.INSTANCE), tag.get(CREDITS));
         read.ifSuccess(loaded.credits::addAll);
         read.ifError(error -> {
+            if (loaded.unreadable.isPresent()) {
+                LOGGER.warn(
+                        "Pending credits keep a record with two unreadable lists and do no work: {}", error.message());
+                loaded.whole = Optional.of(tag.copy());
+                return;
+            }
             LOGGER.warn("Pending credits keep an unreadable list: {}", error.message());
             loaded.unreadable = Optional.of(tag.get(CREDITS).copy());
         });
@@ -101,7 +110,7 @@ public final class PendingCredits extends SavedData {
     }
 
     private void remember(Credit credit) {
-        if (credits.contains(credit)) return;
+        if (whole.isPresent() || credits.contains(credit)) return;
         if (credits.size() >= LIMIT) {
             LOGGER.warn(
                     "Pending credits full ({}); {} loses its credit for {}", LIMIT, credit.player(), credit.organ());
@@ -113,6 +122,7 @@ public final class PendingCredits extends SavedData {
 
     /** Fires every stored credit of {@code player} and forgets them. */
     public void award(ServerPlayer player) {
+        if (whole.isPresent()) return;
         boolean changed = false;
         for (Iterator<Credit> it = credits.iterator(); it.hasNext(); ) {
             Credit credit = it.next();
@@ -158,6 +168,11 @@ public final class PendingCredits extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        if (whole.isPresent()) {
+            for (String key : whole.get().getAllKeys())
+                tag.put(key, whole.get().get(key).copy());
+            return tag;
+        }
         Tag encoded = Credit.CODEC
                 .listOf()
                 .encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), credits)
