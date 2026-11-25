@@ -27,6 +27,7 @@ import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.equipment.api.Reserves;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCodecs;
@@ -59,7 +60,12 @@ final class FuelPapillaBlockEntity extends BlockEntity implements BiomassHandler
     private BiomassTank tank = BiomassTank.empty(Biomass.of(CAPACITY_BU));
     private int pieces = ALL_PIECES;
     private int limit = 100;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Saved> saved = new SavedState<>(
+            SAVED,
+            FuelPapillaBlockEntity::check,
+            OrganModule.UNREADABLE_SAVE.get(),
+            EquipmentModule.LOGGER,
+            "Fuel Papilla");
     private int nextFeed;
 
     FuelPapillaBlockEntity(BlockPos pos, BlockState state) {
@@ -75,17 +81,17 @@ final class FuelPapillaBlockEntity extends BlockEntity implements BiomassHandler
     }
 
     boolean isUnreadable() {
-        return unreadable.isPresent();
+        return saved.unreadable();
     }
 
     void togglePiece(int index) {
-        if (unreadable.isPresent() || index < 0 || index >= ARMOR.size()) return;
+        if (saved.unreadable() || index < 0 || index >= ARMOR.size()) return;
         pieces ^= 1 << index;
         setChanged();
     }
 
     void cycleLimit() {
-        if (unreadable.isPresent()) return;
+        if (saved.unreadable()) return;
         limit = Refuel.nextLimit(limit);
         setChanged();
     }
@@ -93,7 +99,7 @@ final class FuelPapillaBlockEntity extends BlockEntity implements BiomassHandler
     static void serverTick(Level level, BlockPos pos, BlockState state, FuelPapillaBlockEntity papilla) {
         if (--papilla.nextFeed > 0) return;
         papilla.nextFeed = FEED_TICKS;
-        if (papilla.unreadable.isPresent() || papilla.tank.stored().isZero()) return;
+        if (papilla.saved.unreadable() || papilla.tank.stored().isZero()) return;
         List<Player> standing =
                 level.getEntitiesOfClass(Player.class, new AABB(pos.above()), EntitySelector.NO_SPECTATORS);
         for (Player player : standing) {
@@ -138,7 +144,7 @@ final class FuelPapillaBlockEntity extends BlockEntity implements BiomassHandler
     }
 
     private Outcome<BiomassTank> apply(Outcome<BiomassTank> change, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!simulate && change instanceof Outcome.Done<BiomassTank> done) {
             tank = done.value();
             setChanged();
@@ -163,46 +169,30 @@ final class FuelPapillaBlockEntity extends BlockEntity implements BiomassHandler
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<Saved> read = Persistence.read(
-                SAVED, tag, registries, EquipmentModule.LOGGER, "Fuel Papilla", FuelPapillaBlockEntity::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        read.ifPresent(this::restore);
+        saved.load(tag, registries).ifPresent(this::restore);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, new Saved(tank, pieces, limit), registries, tag);
+        saved.save(tag, registries, () -> new Saved(tank, pieces, limit));
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(StorageModule.TANK.get(), tank);
+        saved.collectComponents(components, () -> components.set(StorageModule.TANK.get(), tank));
     }
 
     /** A carried tank that fails its check is kept as unreadable bytes, never replaced, as the Bladder does. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        BiomassTank carried = input.getOrDefault(StorageModule.TANK.get(), tank);
-        Saved saved = new Saved(carried, pieces, limit);
-        Optional<String> problem = check(saved);
-        if (problem.isPresent()) {
-            EquipmentModule.LOGGER.warn("Fuel Papilla keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null ? new CompoundTag() : Persistence.encode(SAVED, saved, level.registryAccess()));
-            return;
-        }
-        tank = carried;
+        saved.applyComponents(
+                        input::get,
+                        () -> Optional.of(new Saved(input.getOrDefault(StorageModule.TANK.get(), tank), pieces, limit)),
+                        level)
+                .ifPresent(carried -> tank = carried.tank());
     }
 
     @Override

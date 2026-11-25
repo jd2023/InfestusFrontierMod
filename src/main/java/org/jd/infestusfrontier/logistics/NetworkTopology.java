@@ -432,20 +432,20 @@ final class NetworkTopology extends SavedData {
         return data;
     }
 
+    /** An unreadable record is saved as the kept bytes, unchanged. */
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        if (unreadable.isPresent()) tag.merge(unreadable.get().copy());
-        else
-            tag.put(
-                    "connections",
-                    Observed.CODEC
-                            .listOf(0, MAX_KNOWN)
-                            .encodeStart(
-                                    NbtOps.INSTANCE,
-                                    known.entrySet().stream()
-                                            .map(e -> new Observed(e.getKey(), e.getValue()))
-                                            .toList())
-                            .getOrThrow());
+        if (unreadable.isPresent()) return unreadable.get().copy();
+        tag.put(
+                "connections",
+                Observed.CODEC
+                        .listOf(0, MAX_KNOWN)
+                        .encodeStart(
+                                NbtOps.INSTANCE,
+                                known.entrySet().stream()
+                                        .map(e -> new Observed(e.getKey(), e.getValue()))
+                                        .toList())
+                        .getOrThrow());
         return tag;
     }
 }

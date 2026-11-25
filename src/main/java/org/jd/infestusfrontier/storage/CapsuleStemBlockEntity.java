@@ -22,7 +22,8 @@ import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jd.infestusfrontier.core.storage.StemPlan;
-import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
+import org.jd.infestusfrontier.organ.OrganModule;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -75,7 +76,8 @@ final class CapsuleStemBlockEntity extends BlockEntity implements MenuProvider {
     /** Bone meal fed toward the next growth. */
     private int fed;
 
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Saved> saved =
+            new SavedState<>(SAVED, OrganModule.UNREADABLE_SAVE.get(), StorageModule.LOGGER, "Capsule Stem");
     private @Nullable CapsuleTree tree;
 
     CapsuleStemBlockEntity(BlockPos pos, BlockState state) {
@@ -103,7 +105,7 @@ final class CapsuleStemBlockEntity extends BlockEntity implements MenuProvider {
 
     /** False for a cell whose saved data did not read: it keeps its bytes, grows nothing and is never judged dead. */
     boolean isReadable() {
-        return unreadable.isEmpty();
+        return !saved.unreadable();
     }
 
     /** The root of this cell's tree, while it stands: this cell, or the one it names. */
@@ -418,8 +420,7 @@ final class CapsuleStemBlockEntity extends BlockEntity implements MenuProvider {
         super.loadAdditional(tag, registries);
         if (tree != null) tree.close();
         tree = null;
-        Optional<Saved> read = Persistence.read(SAVED, tag, registries, StorageModule.LOGGER, "Capsule Stem");
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
+        Optional<Saved> read = saved.load(tag, registries);
         root = read.map(Saved::root).orElse(worldPosition);
         plan = read.flatMap(Saved::plan);
         pending = read.map(Saved::grow).orElse(0);
@@ -429,8 +430,7 @@ final class CapsuleStemBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, new Saved(root, plan, pending, fed), registries, tag);
+        saved.save(tag, registries, () -> new Saved(root, plan, pending, fed));
     }
 
     @Override

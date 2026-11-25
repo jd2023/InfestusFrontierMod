@@ -29,6 +29,7 @@ import org.jd.infestusfrontier.core.storage.Compartments;
 import org.jd.infestusfrontier.core.storage.PodKind;
 import org.jd.infestusfrontier.core.storage.Reserves;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.storage.api.CapsuleStock;
 import org.jetbrains.annotations.Nullable;
@@ -74,7 +75,8 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
 
     private int grade;
     private Optional<BlockPos> root = Optional.empty();
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Saved> saved = new SavedState<>(
+            SAVED, this::check, OrganModule.UNREADABLE_SAVE.get(), StorageModule.LOGGER, "Item Capsule");
     /** The store of the tree while it stands; dropped whenever the tree or the pod's state changes. */
     private @Nullable CapsuleTree store;
 
@@ -202,7 +204,7 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
      * labels, a kind a capsule refuses or a compartment that holds another kind.
      */
     boolean setLabel(int compartment, ItemStack like) {
-        if (!kind.reserves() || unreadable.isPresent() || like.isEmpty() || !Stems.takes(like)) return false;
+        if (!kind.reserves() || saved.unreadable() || like.isEmpty() || !Stems.takes(like)) return false;
         if (!held[compartment].isEmpty() && !holds(compartment, like)) return false;
         labels[compartment] = like.copyWithCount(1);
         reserves[compartment] = Reserves.clamp(reserves[compartment], reserveLimit(compartment));
@@ -212,7 +214,7 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
 
     /** Takes the label off a compartment; only while it is empty. False, changing nothing, otherwise. */
     boolean clearLabel(int compartment) {
-        if (!kind.reserves() || unreadable.isPresent() || !held[compartment].isEmpty()) return false;
+        if (!kind.reserves() || saved.unreadable() || !held[compartment].isEmpty()) return false;
         if (labels[compartment].isEmpty()) return false;
         labels[compartment] = ItemStack.EMPTY;
         reserves[compartment] = Reserves.clamp(reserves[compartment], reserveLimit(compartment));
@@ -222,7 +224,7 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
 
     /** The reserve moves to the next setting, or the one before it. False for a pod that keeps no reserve. */
     boolean stepReserve(int compartment, boolean up) {
-        if (!kind.reserves() || unreadable.isPresent()) return false;
+        if (!kind.reserves() || saved.unreadable()) return false;
         reserves[compartment] = Reserves.next(reserves[compartment], reserveLimit(compartment), up);
         changed();
         return true;
@@ -241,7 +243,7 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
      * rules open one.
      */
     boolean accepts(int compartment, ItemStack stack) {
-        if (unreadable.isPresent() || !Stems.takes(stack) || !labelAllows(compartment, stack)) return false;
+        if (saved.unreadable() || !Stems.takes(stack) || !labelAllows(compartment, stack)) return false;
         if (!held[compartment].isEmpty()) return holds(compartment, stack);
         int limit = Compartments.limit(stacks(), stack.getMaxStackSize());
         for (int other = 0; other < compartments(); other++)
@@ -313,11 +315,11 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
     }
 
     boolean isReadable() {
-        return unreadable.isEmpty();
+        return !saved.unreadable();
     }
 
     boolean isEmpty() {
-        if (unreadable.isPresent()) return false;
+        if (saved.unreadable()) return false;
         for (ItemStack stack : held) if (!stack.isEmpty()) return false;
         return true;
     }
@@ -356,7 +358,7 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
     /** The refusal key of a mutation from {@code from}: {@code notFromKey} for another kind, then why this pod is not ready. */
     private Optional<String> mutable(PodKind from, String notFromKey) {
         if (kind != from) return Optional.of(notFromKey);
-        if (unreadable.isPresent()) return Optional.of("unreadable");
+        if (saved.unreadable()) return Optional.of("unreadable");
         if (!isEmpty()) return Optional.of("not_empty");
         if (level == null || level.isClientSide || isRemoved()) return Optional.of("no_level");
         return Optional.empty();
@@ -451,9 +453,7 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         detach();
-        Optional<Saved> read =
-                Persistence.read(SAVED, tag, registries, StorageModule.LOGGER, "Item Capsule", this::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
+        Optional<Saved> read = saved.load(tag, registries);
         restore(read.map(Saved::stock).orElse(CapsuleStock.EMPTY));
         root = read.flatMap(Saved::root);
     }
@@ -461,8 +461,7 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, new Saved(stock(), root), registries, tag);
+        saved.save(tag, registries, () -> new Saved(stock(), root));
     }
 
     /** Clients get the compartment and grade for the front, never the root or unreadable bytes. */
@@ -470,10 +469,7 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         Persistence.write(
-                SAVED,
-                new Saved(unreadable.isPresent() ? CapsuleStock.EMPTY : stock(), Optional.empty()),
-                registries,
-                tag);
+                SAVED, new Saved(saved.unreadable() ? CapsuleStock.EMPTY : stock(), Optional.empty()), registries, tag);
         return tag;
     }
 
@@ -485,12 +481,11 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else if (!stock().isBare()) {
+        saved.collectComponents(components, () -> {
+            if (stock().isBare()) return;
             components.set(StorageModule.CAPSULE_STOCK.get(), stock());
             components.set(DataComponents.MAX_STACK_SIZE, 1); // each carries its own compartment
-        }
+        });
     }
 
     /** Carried stock that fails its check is kept as unreadable bytes, never replaced. */
@@ -498,21 +493,13 @@ class ItemCapsuleBlockEntity extends BlockEntity implements MenuProvider, GeoBlo
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
         input.get(DataComponents.MAX_STACK_SIZE); // read, so the pod does not keep it: it is set again while it holds
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        CapsuleStock carried = input.getOrDefault(StorageModule.CAPSULE_STOCK.get(), CapsuleStock.EMPTY);
-        Saved saved = new Saved(carried, Optional.empty());
-        Optional<String> problem = check(saved);
-        if (problem.isPresent()) {
-            StorageModule.LOGGER.warn("Item Capsule keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null ? new CompoundTag() : Persistence.encode(SAVED, saved, level.registryAccess()));
-            return;
-        }
-        restore(carried);
+        Optional<Saved> carried = saved.applyComponents(
+                input::get,
+                () -> Optional.of(new Saved(
+                        input.getOrDefault(StorageModule.CAPSULE_STOCK.get(), CapsuleStock.EMPTY), Optional.empty())),
+                level);
+        if (carried.isEmpty()) return;
+        restore(carried.get().stock());
         if (level != null && getBlockState().getValue(ItemCapsuleBlock.GRADE) != grade)
             level.setBlock(worldPosition, getBlockState().setValue(ItemCapsuleBlock.GRADE, grade), Block.UPDATE_ALL);
         if (store != null) store.touch();

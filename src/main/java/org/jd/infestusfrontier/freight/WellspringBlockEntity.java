@@ -22,7 +22,7 @@ import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.core.foundation.Refusal;
 import org.jd.infestusfrontier.core.freight.Freight;
 import org.jd.infestusfrontier.core.freight.Receiver;
-import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 
 /**
@@ -31,7 +31,11 @@ import org.jd.infestusfrontier.organ.OrganModule;
  */
 final class WellspringBlockEntity extends BlockEntity implements MenuProvider {
     private WellspringContents contents = WellspringContents.EMPTY;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<WellspringContents> saved = new SavedState<>(
+            WellspringContents.CODEC,
+            OrganModule.UNREADABLE_SAVE.get(),
+            FreightModule.LOGGER,
+            "Rift Wellspring " + worldPosition);
 
     WellspringBlockEntity(BlockPos pos, BlockState state) {
         super(FreightModule.WELLSPRING_ENTITY.get(), pos, state);
@@ -50,7 +54,7 @@ final class WellspringBlockEntity extends BlockEntity implements MenuProvider {
 
     /** Why this Wellspring cannot take a batch now, or empty when its body is ready. */
     Optional<Refusal> stop() {
-        if (unreadable.isPresent()) return Optional.of(Freight.UNREADABLE);
+        if (saved.unreadable()) return Optional.of(Freight.UNREADABLE);
         if (!live()) return Optional.of(Freight.UNROOTED);
         return RiftBody.of(level, worldPosition) instanceof Outcome.Refused<RiftBody>(Refusal why)
                 ? Optional.of(why)
@@ -62,7 +66,7 @@ final class WellspringBlockEntity extends BlockEntity implements MenuProvider {
      * this core's chunk loaded; every part position is checked loaded here before it is read.
      */
     Optional<Refusal> receive(int amount) {
-        if (unreadable.isPresent()) return Optional.of(Freight.DESTINATION_UNREADABLE);
+        if (saved.unreadable()) return Optional.of(Freight.DESTINATION_UNREADABLE);
         if (!live()) return Optional.of(Freight.NO_WELLSPRING);
         if (stop().isPresent()) return Optional.of(Freight.DESTINATION_INCOMPLETE);
         Outcome<Receiver> next = contents.receiver().receive(amount);
@@ -131,37 +135,29 @@ final class WellspringBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<WellspringContents> read = Persistence.read(
-                WellspringContents.CODEC, tag, registries, FreightModule.LOGGER, "Rift Wellspring " + worldPosition);
-        unreadable = read.isEmpty() ? Optional.of(tag.copy()) : Optional.empty();
-        contents = read.orElse(WellspringContents.EMPTY);
+        contents = saved.load(tag, registries).orElse(WellspringContents.EMPTY);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(WellspringContents.CODEC, contents, registries, tag);
+        saved.save(tag, registries, () -> contents);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(FreightModule.WELLSPRING_CONTENTS.get(), contents);
+        saved.collectComponents(components, () -> components.set(FreightModule.WELLSPRING_CONTENTS.get(), contents));
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag raw = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (raw != null) {
-            unreadable = Optional.of(raw.copy());
-            return;
-        }
-        WellspringContents carried = input.get(FreightModule.WELLSPRING_CONTENTS.get());
-        if (carried != null) contents = carried;
+        saved.applyComponents(
+                        input::get,
+                        () -> Optional.ofNullable(input.get(FreightModule.WELLSPRING_CONTENTS.get())),
+                        level)
+                .ifPresent(carried -> contents = carried);
     }
 
     @Override

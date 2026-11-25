@@ -27,7 +27,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.core.power.PowerStore;
-import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.organ.api.Steward;
@@ -37,7 +37,12 @@ import org.jd.infestusfrontier.power.api.SteamDrive;
 final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider, Stewarded, SteamDrive {
     static final int PULSE_TICKS = 20;
     private PowerStore store = PowerStore.EMPTY;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<PowerContents> saved = new SavedState<>(
+            PowerContents.CODEC,
+            PowerContents::problem,
+            OrganModule.UNREADABLE_SAVE.get(),
+            PowerModule.LOGGER,
+            "Power organ " + worldPosition);
     private boolean discharge;
     private int ticks;
     private int stop;
@@ -61,7 +66,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return live()
-                    && unreadable.isEmpty()
+                    && !saved.unreadable()
                     && !driver()
                     && (slot == 0
                                     && (stack.is(PowerModule.HEAT_CAPSULE.get())
@@ -77,17 +82,17 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            return !live() || unreadable.isPresent() ? stack.copy() : super.insertItem(slot, stack, simulate);
+            return !live() || saved.unreadable() ? stack.copy() : super.insertItem(slot, stack, simulate);
         }
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return !live() || unreadable.isPresent() ? ItemStack.EMPTY : super.extractItem(slot, amount, simulate);
+            return !live() || saved.unreadable() ? ItemStack.EMPTY : super.extractItem(slot, amount, simulate);
         }
 
         @Override
         public void setStackInSlot(int slot, ItemStack stack) {
-            if (live() && unreadable.isEmpty() && stack.getCount() <= 1) super.setStackInSlot(slot, stack.copy());
+            if (live() && !saved.unreadable() && stack.getCount() <= 1) super.setStackInSlot(slot, stack.copy());
         }
 
         @Override
@@ -126,11 +131,11 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     int stop() {
-        return unreadable.isPresent() ? 10 : driver() ? !usable() ? 1 : store.steam() < CUT_STEAM ? 7 : 0 : stop;
+        return saved.unreadable() ? 10 : driver() ? !usable() ? 1 : store.steam() < CUT_STEAM ? 7 : 0 : stop;
     }
 
     void toggle() {
-        if (unreadable.isEmpty() && !driver()) {
+        if (!saved.unreadable() && !driver()) {
             discharge = !discharge;
             setChanged();
         }
@@ -144,7 +149,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     boolean usable() {
-        return unreadable.isEmpty() && live() && Organs.hasFoundation(level, worldPosition);
+        return !saved.unreadable() && live() && Organs.hasFoundation(level, worldPosition);
     }
 
     @Override
@@ -174,7 +179,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     static void tick(Level level, BlockPos pos, BlockState state, ThermalHeartBlockEntity heart) {
-        if (!(level instanceof ServerLevel server) || heart.unreadable.isPresent() || heart.driver()) return;
+        if (!(level instanceof ServerLevel server) || heart.saved.unreadable() || heart.driver()) return;
         if (heart.ticks > 0) {
             heart.ticks--;
             heart.setChanged();
@@ -432,54 +437,28 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<PowerContents> read = Persistence.read(
-                PowerContents.CODEC,
-                tag,
-                registries,
-                PowerModule.LOGGER,
-                "Power organ " + worldPosition,
-                PowerContents::problem);
-        unreadable = Optional.empty();
-        restore(read.orElse(PowerContents.EMPTY));
-        if (read.isEmpty()) unreadable = Optional.of(tag.copy());
+        restore(saved.load(tag, registries).orElse(PowerContents.EMPTY));
         steward.load(tag);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else {
-            Persistence.write(PowerContents.CODEC, contents(), registries, tag);
-            steward.save(tag);
-        }
+        saved.save(tag, registries, this::contents);
+        if (!saved.unreadable()) steward.save(tag);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(PowerModule.CONTENTS.get(), contents());
+        saved.collectComponents(components, () -> components.set(PowerModule.CONTENTS.get(), contents()));
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag raw = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (raw != null) {
-            unreadable = Optional.of(raw.copy());
-            return;
-        }
-        PowerContents carried = input.get(PowerModule.CONTENTS.get());
-        if (carried != null) {
-            if (carried.problem().isPresent())
-                unreadable = Optional.of(
-                        level == null
-                                ? new CompoundTag()
-                                : Persistence.encode(PowerContents.CODEC, carried, level.registryAccess()));
-            else restore(carried);
-        }
+        saved.applyComponents(input::get, () -> Optional.ofNullable(input.get(PowerModule.CONTENTS.get())), level)
+                .ifPresent(this::restore);
     }
 
     @Override

@@ -29,6 +29,7 @@ import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.logistics.api.PortSwitch;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
@@ -59,8 +60,13 @@ final class VascularJunctionBlockEntity extends BlockEntity
     private static final MapCodec<SimpleFluidContent> SAVED = SimpleFluidContent.CODEC.fieldOf("fluid");
 
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
-    private Optional<CompoundTag> unreadable = Optional.empty();
-    private final FluidTank tank = new FluidTank(CAPACITY_MB, stack -> unreadable.isEmpty() && isCool(stack)) {
+    private final SavedState<SimpleFluidContent> saved = new SavedState<>(
+            SAVED,
+            VascularJunctionBlockEntity::check,
+            OrganModule.UNREADABLE_SAVE.get(),
+            LogisticsModule.LOGGER,
+            "Vascular Junction");
+    private final FluidTank tank = new FluidTank(CAPACITY_MB, stack -> !saved.unreadable() && isCool(stack)) {
         @Override
         protected void onContentsChanged() {
             setChanged();
@@ -87,7 +93,7 @@ final class VascularJunctionBlockEntity extends BlockEntity
     }
 
     boolean isEmpty() {
-        return unreadable.isEmpty() && tank.isEmpty();
+        return !saved.unreadable() && tank.isEmpty();
     }
 
     /** The tank as a neighbour on {@code side} sees it: an intake fills, an outlet drains, a closed face does nothing. */
@@ -136,7 +142,7 @@ final class VascularJunctionBlockEntity extends BlockEntity
     }
 
     static void serverTick(Level level, BlockPos pos, BlockState state, VascularJunctionBlockEntity junction) {
-        if (junction.unreadable.isPresent() || !Organs.hasFoundation(level, pos)) return;
+        if (junction.saved.unreadable() || !Organs.hasFoundation(level, pos)) return;
         if (--junction.nextTry > 0) return;
         if (!NetworkWork.take((net.minecraft.server.level.ServerLevel) level)) {
             junction.nextTry = RETRY_TICKS + 1;
@@ -223,7 +229,7 @@ final class VascularJunctionBlockEntity extends BlockEntity
 
     @Override
     public Outcome<BiomassTank> insert(Biomass amount, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!tank.isEmpty() && !BiomassFluids.isBiomass(tank.getFluid()))
             return Outcome.refused(BiomassFluids.WRONG_FLUID);
         if (tank.fill(BiomassFluids.of(amount), IFluidHandler.FluidAction.SIMULATE) < amount.units())
@@ -234,7 +240,7 @@ final class VascularJunctionBlockEntity extends BlockEntity
 
     @Override
     public Outcome<BiomassTank> extract(Biomass amount, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!BiomassFluids.isBiomass(tank.getFluid()) || tank.getFluidAmount() < amount.units())
             return Outcome.refused(BiomassTank.EMPTY);
         if (!simulate) tank.drain(amount.units(), IFluidHandler.FluidAction.EXECUTE);
@@ -250,53 +256,30 @@ final class VascularJunctionBlockEntity extends BlockEntity
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<SimpleFluidContent> read = Persistence.read(
-                SAVED,
-                tag,
-                registries,
-                LogisticsModule.LOGGER,
-                "Vascular Junction",
-                VascularJunctionBlockEntity::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        read.ifPresent(saved -> tank.setFluid(saved.copy()));
+        saved.load(tag, registries).ifPresent(read -> tank.setFluid(read.copy()));
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, SimpleFluidContent.copyOf(tank.getFluid()), registries, tag);
+        saved.save(tag, registries, () -> SimpleFluidContent.copyOf(tank.getFluid()));
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent()) {
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-            return;
-        }
-        if (!tank.isEmpty())
-            components.set(LogisticsModule.FLUID_CONTENT.get(), SimpleFluidContent.copyOf(tank.getFluid()));
+        saved.collectComponents(components, () -> {
+            if (!tank.isEmpty())
+                components.set(LogisticsModule.FLUID_CONTENT.get(), SimpleFluidContent.copyOf(tank.getFluid()));
+        });
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        SimpleFluidContent carried = input.get(LogisticsModule.FLUID_CONTENT.get());
-        if (carried == null) return;
-        Optional<String> problem = check(carried);
-        if (problem.isPresent()) {
-            LogisticsModule.LOGGER.warn("Vascular Junction keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null ? new CompoundTag() : Persistence.encode(SAVED, carried, level.registryAccess()));
-            return;
-        }
-        tank.setFluid(carried.copy());
+        saved.applyComponents(
+                        input::get, () -> Optional.ofNullable(input.get(LogisticsModule.FLUID_CONTENT.get())), level)
+                .ifPresent(carried -> tank.setFluid(carried.copy()));
     }
 
     @Override

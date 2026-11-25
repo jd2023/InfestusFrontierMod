@@ -30,6 +30,7 @@ import org.jd.infestusfrontier.core.freight.Freight;
 import org.jd.infestusfrontier.core.freight.Sender;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Steward;
 import org.jd.infestusfrontier.organ.api.Stewarded;
@@ -46,7 +47,11 @@ final class GulletBlockEntity extends BlockEntity implements MenuProvider, Bioma
     private static final FluidStack WATER = new FluidStack(Fluids.WATER, 1);
 
     private GulletContents contents = GulletContents.EMPTY;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<GulletContents> saved = new SavedState<>(
+            GulletContents.CODEC,
+            OrganModule.UNREADABLE_SAVE.get(),
+            FreightModule.LOGGER,
+            "Rift Gullet " + worldPosition);
     private final Steward steward = new Steward();
     private final RetryGate<Idle> gate = new RetryGate<>();
     private Refusal stop = Freight.NO_DESTINATION;
@@ -72,7 +77,7 @@ final class GulletBlockEntity extends BlockEntity implements MenuProvider, Bioma
     }
 
     Refusal stop() {
-        return unreadable.isPresent() ? Freight.UNREADABLE : stop;
+        return saved.unreadable() ? Freight.UNREADABLE : stop;
     }
 
     /** A part beside the core changed; the body is judged again on the next pulse. */
@@ -92,12 +97,12 @@ final class GulletBlockEntity extends BlockEntity implements MenuProvider, Bioma
     }
 
     private boolean usable() {
-        return unreadable.isEmpty() && live();
+        return !saved.unreadable() && live();
     }
 
     /** Sets the destination a tuned Rift Tether names; a batch in flight goes there. */
     Optional<Refusal> retarget(GlobalPos to) {
-        if (unreadable.isPresent()) return Optional.of(Freight.UNREADABLE);
+        if (saved.unreadable()) return Optional.of(Freight.UNREADABLE);
         contents = new GulletContents(sender(), Optional.of(to), contents.pulse());
         gate.clear();
         setChanged();
@@ -122,7 +127,7 @@ final class GulletBlockEntity extends BlockEntity implements MenuProvider, Bioma
     }
 
     private Outcome<BiomassTank> apply(Outcome<BiomassTank> result, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!live()) return Outcome.refused(Freight.UNROOTED);
         if (!simulate && result instanceof Outcome.Done<BiomassTank>(BiomassTank next)) {
             contents = contents.withSender(sender().withTank(next));
@@ -192,7 +197,7 @@ final class GulletBlockEntity extends BlockEntity implements MenuProvider, Bioma
     // ---- work ----
 
     static void tick(Level level, BlockPos pos, BlockState state, GulletBlockEntity gullet) {
-        if (!(level instanceof ServerLevel server) || gullet.unreadable.isPresent()) return;
+        if (!(level instanceof ServerLevel server) || gullet.saved.unreadable()) return;
         Sender sender = gullet.sender();
         if (sender.batch().filter(batch -> !batch.arrived()).isPresent()) {
             gullet.contents = gullet.contents.withSender(sender.travel(1));
@@ -271,41 +276,29 @@ final class GulletBlockEntity extends BlockEntity implements MenuProvider, Bioma
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<GulletContents> read = Persistence.read(
-                GulletContents.CODEC, tag, registries, FreightModule.LOGGER, "Rift Gullet " + worldPosition);
-        unreadable = read.isEmpty() ? Optional.of(tag.copy()) : Optional.empty();
-        contents = read.orElse(GulletContents.EMPTY);
+        contents = saved.load(tag, registries).orElse(GulletContents.EMPTY);
         steward.load(tag);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else {
-            Persistence.write(GulletContents.CODEC, contents, registries, tag);
-            steward.save(tag);
-        }
+        saved.save(tag, registries, () -> contents);
+        if (!saved.unreadable()) steward.save(tag);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(FreightModule.GULLET_CONTENTS.get(), contents);
+        saved.collectComponents(components, () -> components.set(FreightModule.GULLET_CONTENTS.get(), contents));
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag raw = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (raw != null) {
-            unreadable = Optional.of(raw.copy());
-            return;
-        }
-        GulletContents carried = input.get(FreightModule.GULLET_CONTENTS.get());
-        if (carried != null) contents = new GulletContents(carried.sender(), carried.destination(), 0);
+        saved.applyComponents(
+                        input::get, () -> Optional.ofNullable(input.get(FreightModule.GULLET_CONTENTS.get())), level)
+                .ifPresent(carried -> contents = new GulletContents(carried.sender(), carried.destination(), 0));
     }
 
     @Override

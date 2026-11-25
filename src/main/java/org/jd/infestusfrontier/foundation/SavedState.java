@@ -24,7 +24,7 @@ public final class SavedState<T> {
     private final DataComponentType<CompoundTag> unreadableSave;
     private final Logger log;
     private final String owner;
-    private Optional<CompoundTag> kept = Optional.empty();
+    private Optional<CompoundTag> unreadable = Optional.empty();
 
     /** Saved state that only its codec judges; {@code unreadableSave} carries kept bytes on the item. */
     public SavedState(MapCodec<T> codec, DataComponentType<CompoundTag> unreadableSave, Logger log, String owner) {
@@ -47,19 +47,19 @@ public final class SavedState<T> {
 
     /** True while unreadable bytes are kept. */
     public boolean unreadable() {
-        return kept.isPresent();
+        return unreadable.isPresent();
     }
 
     /** The state {@code tag} holds. Empty when it cannot be read; a copy of {@code tag} is then kept. */
     public Optional<T> load(CompoundTag tag, HolderLookup.Provider registries) {
         Optional<T> value = Persistence.read(codec, tag, registries, log, owner, check);
-        kept = value.isPresent() ? Optional.empty() : Optional.of(tag.copy());
+        unreadable = value.isPresent() ? Optional.empty() : Optional.of(tag.copy());
         return value;
     }
 
     /** Writes the kept bytes back unchanged and nothing of {@code state}; with none kept, writes {@code state}. */
     public void save(CompoundTag tag, HolderLookup.Provider registries, Supplier<T> state) {
-        if (kept.isPresent()) tag.merge(kept.get());
+        if (unreadable.isPresent()) tag.merge(unreadable.get());
         else Persistence.write(codec, state.get(), registries, tag);
     }
 
@@ -73,11 +73,11 @@ public final class SavedState<T> {
      * the keys in {@code stayBehind}: state that stays with the block, as it does when the save is readable.
      */
     public void collectComponents(DataComponentMap.Builder components, Runnable readable, List<String> stayBehind) {
-        if (kept.isEmpty()) {
+        if (unreadable.isEmpty()) {
             readable.run();
             return;
         }
-        CompoundTag carried = kept.get().copy();
+        CompoundTag carried = unreadable.get().copy();
         stayBehind.forEach(carried::remove);
         components.set(unreadableSave, carried);
     }
@@ -95,16 +95,28 @@ public final class SavedState<T> {
             Function<DataComponentType<CompoundTag>, CompoundTag> input,
             Supplier<Optional<T>> carried,
             @Nullable Level level) {
+        return applyComponents(input, carried, value -> Optional.empty(), level);
+    }
+
+    /**
+     * As {@link #applyComponents(Function, Supplier, Level)}; carried state must also pass {@code carriedCheck}, which
+     * judges what an item never carries though a saved block may hold it.
+     */
+    public Optional<T> applyComponents(
+            Function<DataComponentType<CompoundTag>, CompoundTag> input,
+            Supplier<Optional<T>> carried,
+            Function<T, Optional<String>> carriedCheck,
+            @Nullable Level level) {
         CompoundTag bytes = input.apply(unreadableSave);
         if (bytes != null) {
-            kept = Optional.of(bytes.copy());
+            unreadable = Optional.of(bytes.copy());
             return Optional.empty();
         }
         Optional<T> value = carried.get();
-        Optional<String> problem = value.flatMap(check);
+        Optional<String> problem = value.flatMap(check).or(() -> value.flatMap(carriedCheck));
         if (problem.isEmpty()) return value;
         log.warn("{} keeps unreadable carried state: {}", owner, problem.get());
-        kept = Optional.of(
+        unreadable = Optional.of(
                 level == null
                         ? new CompoundTag()
                         : Persistence.encode(codec, value.orElseThrow(), level.registryAccess()));

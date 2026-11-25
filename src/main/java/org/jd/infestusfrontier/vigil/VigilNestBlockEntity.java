@@ -24,6 +24,7 @@ import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.core.vigil.Territory;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.organ.api.Steward;
@@ -33,7 +34,12 @@ import org.jd.infestusfrontier.storage.api.BiomassHandler;
 final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, BiomassHandler, Stewarded {
     static final int STARTUP_GRACE = 40;
     private NestContents contents = NestContents.EMPTY;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<NestContents> saved = new SavedState<>(
+            NestContents.CODEC,
+            NestContents::problem,
+            OrganModule.UNREADABLE_SAVE.get(),
+            VigilModule.LOGGER,
+            "Vigil Nest " + worldPosition);
     private final Steward steward = new Steward();
     private int grace;
     private int stop;
@@ -62,7 +68,7 @@ final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, Bi
     }
 
     int stop() {
-        return unreadable.isPresent() ? 8 : stop;
+        return saved.unreadable() ? 8 : stop;
     }
 
     boolean enabled() {
@@ -74,7 +80,7 @@ final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, Bi
     }
 
     boolean owns(UUID id) {
-        return unreadable.isEmpty()
+        return !saved.unreadable()
                 && enabled()
                 && contents.keeper().filter(id::equals).isPresent();
     }
@@ -97,7 +103,7 @@ final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, Bi
     }
 
     private Outcome<BiomassTank> apply(Outcome<BiomassTank> result, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!live()) return Outcome.refused(new org.jd.infestusfrontier.core.foundation.Refusal("vigil.unloaded"));
         if (!simulate && result instanceof Outcome.Done<BiomassTank>(BiomassTank tank)) {
             contents = contents.withTank(tank);
@@ -107,7 +113,7 @@ final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, Bi
     }
 
     boolean seed() {
-        if (unreadable.isPresent() || egg()) return false;
+        if (saved.unreadable() || egg()) return false;
         if (level == null || !Organs.hasFoundation(level, worldPosition)) {
             stop = 1;
             return false;
@@ -135,7 +141,7 @@ final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, Bi
     }
 
     void action(int button) {
-        if (unreadable.isPresent() || !(level instanceof ServerLevel server)) return;
+        if (saved.unreadable() || !(level instanceof ServerLevel server)) return;
         if (button >= 0 && button < 9) {
             if (enabled()) {
                 stop = 9;
@@ -224,8 +230,7 @@ final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, Bi
 
     /** Startup spends either prepaid time or the finite starvation ticket allowance. */
     boolean resume(Territory territory) {
-        if (unreadable.isPresent() || !enabled() || contents.keeper().isEmpty() || mask() != territory.mask())
-            return false;
+        if (saved.unreadable() || !enabled() || contents.keeper().isEmpty() || mask() != territory.mask()) return false;
         grace = STARTUP_GRACE;
         int remaining = paid();
         int hungry = contents.hungry();
@@ -251,14 +256,14 @@ final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, Bi
 
     /** Mirrors a seeded egg that has not woken into the block state, so every client sees it in the bowl. */
     private void show(Level level) {
-        BlockState shown = getBlockState().setValue(VigilNestBlock.EGG, unreadable.isEmpty() && egg() && !enabled());
+        BlockState shown = getBlockState().setValue(VigilNestBlock.EGG, !saved.unreadable() && egg() && !enabled());
         if (shown != getBlockState()) level.setBlock(worldPosition, shown, Block.UPDATE_CLIENTS);
     }
 
     static void tick(Level level, BlockPos pos, BlockState state, VigilNestBlockEntity nest) {
         if (!(level instanceof ServerLevel server)) return;
         nest.show(level);
-        if (nest.unreadable.isPresent() || !nest.enabled()) return;
+        if (nest.saved.unreadable() || !nest.enabled()) return;
         Entity creature = nest.contents.keeper().map(server::getEntity).orElse(null);
         if (!(creature instanceof VigilKeeper keeper) || !keeper.isAlive() || !keeper.belongsTo(pos)) {
             if (nest.grace > 0 && creature == null) {
@@ -383,15 +388,7 @@ final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, Bi
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         if ((admitted || enabled()) && level instanceof ServerLevel server) shutdown(server, false, 0);
         super.loadAdditional(tag, registries);
-        Optional<NestContents> read = Persistence.read(
-                NestContents.CODEC,
-                tag,
-                registries,
-                VigilModule.LOGGER,
-                "Vigil Nest " + worldPosition,
-                NestContents::problem);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        contents = read.orElse(NestContents.EMPTY);
+        contents = saved.load(tag, registries).orElse(NestContents.EMPTY);
         grace = enabled() ? STARTUP_GRACE : 0;
         steward.load(tag);
     }
@@ -399,51 +396,44 @@ final class VigilNestBlockEntity extends BlockEntity implements MenuProvider, Bi
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else {
-            Persistence.write(NestContents.CODEC, contents, registries, tag);
-            steward.save(tag);
-        }
+        saved.save(tag, registries, () -> contents);
+        if (!saved.unreadable()) steward.save(tag);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else
-            components.set(
-                    VigilModule.CONTENTS.get(),
-                    new NestContents(
-                            tank(),
-                            mask(),
-                            0,
-                            false,
-                            sheltered(),
-                            Optional.empty(),
-                            shelteredHealth(),
-                            contents.hungry()));
+        saved.collectComponents(
+                components,
+                () -> components.set(
+                        VigilModule.CONTENTS.get(),
+                        new NestContents(
+                                tank(),
+                                mask(),
+                                0,
+                                false,
+                                sheltered(),
+                                Optional.empty(),
+                                shelteredHealth(),
+                                contents.hungry())));
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag raw = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (raw != null) {
-            unreadable = Optional.of(raw.copy());
-            return;
-        }
-        NestContents carried = input.get(VigilModule.CONTENTS.get());
-        if (carried != null) {
-            if (carried.problem().isPresent()
-                    || carried.enabled()
-                    || carried.keeper().isPresent()) {
-                unreadable = Optional.of(
-                        level == null
-                                ? new CompoundTag()
-                                : Persistence.encode(NestContents.CODEC, carried, level.registryAccess()));
-            } else contents = carried;
-        }
+        saved.applyComponents(
+                        input::get,
+                        () -> Optional.ofNullable(input.get(VigilModule.CONTENTS.get())),
+                        VigilNestBlockEntity::carriedProblem,
+                        level)
+                .ifPresent(carried -> contents = carried);
+    }
+
+    /** A nest's item never carries it enabled or with a keeper: such carried state is kept as unreadable bytes. */
+    private static Optional<String> carriedProblem(NestContents carried) {
+        if (carried.enabled()) return Optional.of("carried enabled");
+        if (carried.keeper().isPresent()) return Optional.of("carried with a keeper");
+        return Optional.empty();
     }
 
     @Override

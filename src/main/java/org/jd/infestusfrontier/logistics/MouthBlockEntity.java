@@ -26,7 +26,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import org.jd.infestusfrontier.core.logistics.Candidates;
 import org.jd.infestusfrontier.core.logistics.Delivery;
 import org.jd.infestusfrontier.core.logistics.NetworkIndex;
-import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.logistics.api.ItemAccess;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.storage.api.ItemStores;
@@ -64,7 +64,8 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
     private int amount;
     private int priority;
     private ItemStack remainder = ItemStack.EMPTY;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Saved> saved = new SavedState<>(
+            SAVED, MouthBlockEntity::check, OrganModule.UNREADABLE_SAVE.get(), LogisticsModule.LOGGER, "Mouth");
     /** Simulated inserts left in this pulse, for delivery and extraction together. */
     private int offers;
 
@@ -126,30 +127,30 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     boolean isUnreadable() {
-        return unreadable.isPresent();
+        return saved.unreadable();
     }
 
     // --- the settings the screen changes; every one runs on the server ---
 
     void cycleMode() {
-        if (level == null || unreadable.isPresent()) return;
+        if (level == null || saved.unreadable()) return;
         level.setBlock(worldPosition, getBlockState().setValue(MouthBlock.MODE, mode().next()), 3);
     }
 
     void toggleList() {
-        if (unreadable.isPresent()) return;
+        if (saved.unreadable()) return;
         deny = !deny;
         setChanged();
     }
 
     void stepAmount(boolean up) {
-        if (unreadable.isPresent()) return;
+        if (saved.unreadable()) return;
         amount = Delivery.nextAmount(amount, up);
         setChanged();
     }
 
     void stepPriority(boolean up) {
-        if (level == null || unreadable.isPresent()) return;
+        if (level == null || saved.unreadable()) return;
         priority = Delivery.nextPriority(priority, up);
         setChanged();
         reordered();
@@ -164,7 +165,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
 
     /** Schedules the next pulse when there is work and none is scheduled. */
     void wake() {
-        if (level == null || level.isClientSide || unreadable.isPresent()) return;
+        if (level == null || level.isClientSide || saved.unreadable()) return;
         if (!mode().gives() && remainder.isEmpty()) return;
         if (!level.getBlockTicks()
                 .hasScheduledTick(worldPosition, getBlockState().getBlock()))
@@ -173,7 +174,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
 
     /** One pulse recovers a remainder or performs one new transfer. */
     void pulse() {
-        if (level == null || level.isClientSide || unreadable.isPresent()) return;
+        if (level == null || level.isClientSide || saved.unreadable()) return;
         boolean output = mode().gives();
         if (!output && remainder.isEmpty()) return;
         if (!NetworkWork.take((ServerLevel) level)) {
@@ -292,12 +293,12 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
 
     /** Whether this Mouth's mode and filter let {@code stack} in; its store is not asked. */
     boolean wants(ItemStack stack) {
-        return unreadable.isEmpty() && mode().takes() && permits(stack);
+        return !saved.unreadable() && mode().takes() && permits(stack);
     }
 
     /** How many of {@code stack} this Mouth's store takes now, when its mode takes; nothing changes. */
     int room(ItemStack stack) {
-        if (unreadable.isPresent() || !mode().takes() || !permits(stack)) return 0;
+        if (saved.unreadable() || !mode().takes() || !permits(stack)) return 0;
         IItemHandler store = partner();
         if (store == null) return 0;
         RoutingCounts.add(RoutingCounts.Step.INVENTORY, 1);
@@ -315,7 +316,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
      * back to the store; what cannot go back is dropped on the Mouth.
      */
     ItemStack release(ItemStack kind, int limit) {
-        if (unreadable.isPresent() || !mode().gives() || !permits(kind) || limit <= 0) return ItemStack.EMPTY;
+        if (saved.unreadable() || !mode().gives() || !permits(kind) || limit <= 0) return ItemStack.EMPTY;
         IItemHandler store = partner();
         if (store == null) return ItemStack.EMPTY;
         RoutingCounts.add(RoutingCounts.Step.INVENTORY, 1);
@@ -376,7 +377,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
 
     /** Breaking an endpoint recovers its undelivered remainder exactly once. */
     void dropRemainder() {
-        if (level == null || level.isClientSide || unreadable.isPresent() || remainder.isEmpty()) return;
+        if (level == null || level.isClientSide || saved.unreadable() || remainder.isEmpty()) return;
         Containers.dropItemStack(
                 level, worldPosition.getX(), worldPosition.getY() + 1, worldPosition.getZ(), remainder);
         remainder = ItemStack.EMPTY;
@@ -390,7 +391,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
 
     // --- saved state ---
 
-    private Optional<String> check(Saved saved) {
+    private static Optional<String> check(Saved saved) {
         if (saved.filter().size() > FILTER_SLOTS)
             return Optional.of(saved.filter().size() + " filter entries");
         if (saved.filter().stream().anyMatch(s -> s.getCount() > 1)) return Optional.of("a filter entry of many");
@@ -401,7 +402,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
         return Optional.empty();
     }
 
-    private Saved saved() {
+    private Saved contents() {
         List<ItemStack> entries = new ArrayList<>();
         for (ItemStack entry : filter.getItems()) entries.add(entry.copy());
         return new Saved(entries, deny, amount, priority, remainder.copy());
@@ -427,29 +428,25 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<Saved> read = Persistence.read(SAVED, tag, registries, LogisticsModule.LOGGER, "Mouth", this::check);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        read.ifPresent(this::restore);
+        saved.load(tag, registries).ifPresent(this::restore);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, saved(), registries, tag);
+        saved.save(tag, registries, this::contents);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        unreadable.ifPresent(tag -> components.set(OrganModule.UNREADABLE_SAVE.get(), tag.copy()));
+        saved.collectComponents(components, () -> {});
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) unreadable = Optional.of(kept.copy());
+        saved.applyComponents(input::get, Optional::empty, level);
     }
 
     @Override
