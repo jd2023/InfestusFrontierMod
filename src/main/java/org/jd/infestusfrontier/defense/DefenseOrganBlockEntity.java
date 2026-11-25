@@ -1,5 +1,6 @@
 package org.jd.infestusfrontier.defense;
 
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
@@ -46,6 +47,7 @@ import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.storage.StorageModule;
@@ -66,12 +68,17 @@ final class DefenseOrganBlockEntity extends BlockEntity implements BiomassHandle
     private static final int BLEND_TICKS = 3;
     private static final String ITEMS_TAG = "items";
     private final DefenseKind kind;
-    private static final MapCodec<BiomassTank> SAVED = RecordCodecBuilder.mapCodec(
-            instance -> instance.group(BiomassCodecs.TANK.fieldOf("tank").forGetter(tank -> tank))
-                    .apply(instance, tank -> tank));
+
+    /** The saved tank, and the slot count the saved store names when there is one; the store's items load apart. */
+    private record Saved(BiomassTank tank, Optional<Integer> storeSlots) {}
+
+    private static final MapCodec<Saved> SAVED = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                    BiomassCodecs.TANK.fieldOf("tank").forGetter(Saved::tank),
+                    Codec.INT.fieldOf("Size").codec().optionalFieldOf(ITEMS_TAG).forGetter(Saved::storeSlots))
+            .apply(instance, Saved::new));
 
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Saved> saved;
     private final ItemStackHandler store = new ItemStackHandler(Sentry.STORE_SLOTS) {
         @Override
         protected void onContentsChanged(int slot) {
@@ -84,6 +91,12 @@ final class DefenseOrganBlockEntity extends BlockEntity implements BiomassHandle
     DefenseOrganBlockEntity(DefenseKind kind, BlockPos pos, BlockState state) {
         super(kind.entityType(), pos, state);
         this.kind = kind;
+        this.saved = new SavedState<>(
+                SAVED,
+                DefenseOrganBlockEntity::check,
+                OrganModule.UNREADABLE_SAVE.get(),
+                DefenseModule.LOGGER,
+                kind.id());
     }
 
     DefenseKind kind() {
@@ -110,7 +123,7 @@ final class DefenseOrganBlockEntity extends BlockEntity implements BiomassHandle
 
             @Override
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return unreadable.isPresent() ? ItemStack.EMPTY : store.extractItem(slot, amount, simulate);
+                return saved.unreadable() ? ItemStack.EMPTY : store.extractItem(slot, amount, simulate);
             }
 
             @Override
@@ -144,7 +157,7 @@ final class DefenseOrganBlockEntity extends BlockEntity implements BiomassHandle
      * is handed back to fall as it would have.
      */
     ItemStack keep(ItemStack dropped) {
-        if (unreadable.isPresent()) return dropped;
+        if (saved.unreadable()) return dropped;
         ItemStack left = ItemHandlerHelper.insertItemStacked(store, dropped, false);
         if (left.getCount() != dropped.getCount()) setChanged();
         return left;
@@ -154,7 +167,7 @@ final class DefenseOrganBlockEntity extends BlockEntity implements BiomassHandle
         if (sentry.nextTry > 0 && --sentry.nextTry > 0) return;
         boolean struck = false;
         int retry = Sentry.RETRY_TICKS;
-        if (sentry.unreadable.isEmpty()
+        if (!sentry.saved.unreadable()
                 && Organs.hasFoundation(level, pos)
                 && level instanceof ServerLevel server
                 && Sentry.works(sentry.tank.stored().units(), sentry.availableSlots(), sentry.kind.cost())) {
@@ -248,7 +261,7 @@ final class DefenseOrganBlockEntity extends BlockEntity implements BiomassHandle
     }
 
     void dropItems(Level level, BlockPos pos) {
-        if (unreadable.isPresent()) return;
+        if (saved.unreadable()) return;
         NonNullList<ItemStack> held = NonNullList.withSize(store.getSlots(), ItemStack.EMPTY);
         for (int slot = 0; slot < store.getSlots(); slot++) held.set(slot, store.getStackInSlot(slot));
         Containers.dropContents(level, pos, new SimpleContainer(held.toArray(new ItemStack[0])));
@@ -287,7 +300,7 @@ final class DefenseOrganBlockEntity extends BlockEntity implements BiomassHandle
 
     /** Biomass arriving wakes a resting sentry within one pulse and never shortens a pulse counting down. */
     private Outcome<BiomassTank> apply(Outcome<BiomassTank> change, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!simulate && change instanceof Outcome.Done<BiomassTank> done) {
             tank = done.value();
             nextTry = Math.min(nextTry, kind.pulse());
@@ -303,68 +316,48 @@ final class DefenseOrganBlockEntity extends BlockEntity implements BiomassHandle
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return unreadable.isPresent() ? null : new DefenseMenu(id, inventory, this);
+        return saved.unreadable() ? null : new DefenseMenu(id, inventory, this);
     }
 
-    private static Optional<String> check(BiomassTank saved) {
-        return saved.capacity().units() == Sentry.CAPACITY
-                ? Optional.empty()
-                : Optional.of("tank capacity " + saved.capacity().units());
+    private static Optional<String> check(Saved state) {
+        if (state.tank().capacity().units() != Sentry.CAPACITY)
+            return Optional.of("tank capacity " + state.tank().capacity().units());
+        return state.storeSlots()
+                .filter(slots -> slots != Sentry.STORE_SLOTS)
+                .map(slots -> "store of " + slots + " slots");
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<BiomassTank> read = Persistence.read(
-                SAVED, tag, registries, DefenseModule.LOGGER, kind.id(), DefenseOrganBlockEntity::check);
-        boolean validStore =
-                !tag.contains(ITEMS_TAG) || tag.getCompound(ITEMS_TAG).getInt("Size") == Sentry.STORE_SLOTS;
-        unreadable = read.isPresent() && validStore ? Optional.empty() : Optional.of(tag.copy());
-        if (unreadable.isPresent()) return;
-        read.ifPresent(saved -> tank = saved);
+        Optional<Saved> read = saved.load(tag, registries);
+        if (read.isEmpty()) return;
+        tank = read.get().tank();
         if (tag.contains(ITEMS_TAG)) store.deserializeNBT(registries, tag.getCompound(ITEMS_TAG));
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) {
-            tag.merge(unreadable.get());
-            return;
-        }
-        Persistence.write(SAVED, tank, registries, tag);
-        tag.put(ITEMS_TAG, store.serializeNBT(registries));
+        saved.save(tag, registries, () -> new Saved(tank, Optional.empty()));
+        if (!saved.unreadable()) tag.put(ITEMS_TAG, store.serializeNBT(registries));
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent()) {
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-            return;
-        }
-        components.set(StorageModule.TANK.get(), tank);
+        saved.collectComponents(components, () -> components.set(StorageModule.TANK.get(), tank));
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        BiomassTank carried = input.getOrDefault(StorageModule.TANK.get(), tank);
-        if (check(carried).isPresent()) {
-            DefenseModule.LOGGER.warn(
-                    "{} keeps unreadable carried state: {}",
-                    kind.id(),
-                    check(carried).get());
-            unreadable = Optional.of(
-                    level == null ? new CompoundTag() : Persistence.encode(SAVED, carried, level.registryAccess()));
-            return;
-        }
-        tank = carried;
+        saved.applyComponents(
+                        input::get,
+                        () -> Optional.of(
+                                new Saved(input.getOrDefault(StorageModule.TANK.get(), tank), Optional.empty())),
+                        level)
+                .ifPresent(carried -> tank = carried.tank());
     }
 
     @Override

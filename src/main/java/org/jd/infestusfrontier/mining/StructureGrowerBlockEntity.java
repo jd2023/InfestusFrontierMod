@@ -33,6 +33,7 @@ import org.jd.infestusfrontier.core.mining.Survey;
 import org.jd.infestusfrontier.core.mining.Surveying;
 import org.jd.infestusfrontier.foundation.Persistence;
 import org.jd.infestusfrontier.foundation.Refusals;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Steward;
 import org.jd.infestusfrontier.organ.api.Stewarded;
@@ -51,7 +52,12 @@ final class StructureGrowerBlockEntity extends BlockEntity implements Stewarded,
     private final ItemStackHandler ribStock = stock(StructureGrowerContents::rib);
 
     private GrowerProgress progress = GrowerProgress.START;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<StructureGrowerContents> saved = new SavedState<>(
+            StructureGrowerContents.CODEC,
+            StructureGrowerContents::problem,
+            OrganModule.UNREADABLE_SAVE.get(),
+            MiningModule.LOGGER,
+            "Structure Grower at " + worldPosition);
     private final Steward steward = new Steward();
     /** Why the last try did not build. Not saved: the next try tells again. */
     private Optional<Refusal> stop = Optional.empty();
@@ -76,7 +82,7 @@ final class StructureGrowerBlockEntity extends BlockEntity implements Stewarded,
         return new ItemStackHandler(1) {
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
-                return unreadable.isEmpty() && valid.test(stack);
+                return !saved.unreadable() && valid.test(stack);
             }
 
             @Override
@@ -97,7 +103,7 @@ final class StructureGrowerBlockEntity extends BlockEntity implements Stewarded,
     }
 
     boolean unreadable() {
-        return unreadable.isPresent();
+        return saved.unreadable();
     }
 
     ItemStackHandler segments() {
@@ -209,7 +215,7 @@ final class StructureGrowerBlockEntity extends BlockEntity implements Stewarded,
 
     /** Takes what is in {@code hand} into the stock it belongs to, as much as fits, or names why it took nothing. */
     void load(Player player, InteractionHand hand) {
-        if (unreadable.isPresent()) {
+        if (saved.unreadable()) {
             Refusals.show(player, Persistence.CORRUPT);
             return;
         }
@@ -240,7 +246,7 @@ final class StructureGrowerBlockEntity extends BlockEntity implements Stewarded,
     // ---- the work ----
 
     static void serverTick(Level level, BlockPos pos, BlockState state, StructureGrowerBlockEntity grower) {
-        if (grower.unreadable.isPresent() || !(level instanceof ServerLevel server)) return;
+        if (grower.saved.unreadable() || !(level instanceof ServerLevel server)) return;
         if (!grower.progress.due()) {
             grower.progress = grower.progress.waited();
             grower.setChanged();
@@ -322,15 +328,7 @@ final class StructureGrowerBlockEntity extends BlockEntity implements Stewarded,
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<StructureGrowerContents> read = Persistence.read(
-                StructureGrowerContents.CODEC,
-                tag,
-                registries,
-                MiningModule.LOGGER,
-                "Structure Grower at " + worldPosition,
-                StructureGrowerContents::problem);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        restore(read.orElse(StructureGrowerContents.EMPTY));
+        restore(saved.load(tag, registries).orElse(StructureGrowerContents.EMPTY));
         stop = Optional.empty();
         retry = 0;
         steward.load(tag);
@@ -339,40 +337,26 @@ final class StructureGrowerBlockEntity extends BlockEntity implements Stewarded,
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(StructureGrowerContents.CODEC, contents(), registries, tag);
-        steward.save(tag);
+        saved.save(tag, registries, this::contents);
+        if (!saved.unreadable()) steward.save(tag);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(MiningModule.STRUCTURE_GROWER_CONTENTS.get(), contents());
+        saved.collectComponents(
+                components, () -> components.set(MiningModule.STRUCTURE_GROWER_CONTENTS.get(), contents()));
     }
 
     /** A carried grower keeps its stock and its steps; carried bytes that fail their check stay unreadable. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        StructureGrowerContents carried = input.get(MiningModule.STRUCTURE_GROWER_CONTENTS.get());
-        if (carried == null) return;
-        Optional<String> problem = carried.problem();
-        if (problem.isPresent()) {
-            MiningModule.LOGGER.warn("Structure Grower keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null
-                            ? new CompoundTag()
-                            : Persistence.encode(StructureGrowerContents.CODEC, carried, level.registryAccess()));
-            return;
-        }
-        restore(carried);
+        saved.applyComponents(
+                        input::get,
+                        () -> Optional.ofNullable(input.get(MiningModule.STRUCTURE_GROWER_CONTENTS.get())),
+                        level)
+                .ifPresent(this::restore);
     }
 
     @Override

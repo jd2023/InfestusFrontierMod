@@ -26,6 +26,7 @@ import org.jd.infestusfrontier.core.mining.Collecting;
 import org.jd.infestusfrontier.core.mining.Counts;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.logistics.api.ItemAccess;
 import org.jd.infestusfrontier.logistics.api.LogisticsCapabilities;
 import org.jd.infestusfrontier.organ.OrganModule;
@@ -60,7 +61,12 @@ final class CollectionCiliaBlockEntity extends BlockEntity
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
     private BiomassTank tank = CollectionCiliaContents.EMPTY.tank();
     private int sent;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<CollectionCiliaContents> saved = new SavedState<>(
+            CollectionCiliaContents.CODEC,
+            CollectionCiliaContents::problem,
+            OrganModule.UNREADABLE_SAVE.get(),
+            MiningModule.LOGGER,
+            "Collection Cilia at " + worldPosition);
     private final Steward steward = new Steward();
     /** Why the last sweep moved nothing. Not saved: the next sweep tells again. */
     private Optional<Refusal> stop = Optional.empty();
@@ -77,7 +83,7 @@ final class CollectionCiliaBlockEntity extends BlockEntity
     }
 
     boolean unreadable() {
-        return unreadable.isPresent();
+        return saved.unreadable();
     }
 
     int sent() {
@@ -111,7 +117,7 @@ final class CollectionCiliaBlockEntity extends BlockEntity
     }
 
     private Outcome<BiomassTank> apply(Outcome<BiomassTank> change, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!simulate && change instanceof Outcome.Done<BiomassTank> done) {
             tank = done.value();
             setChanged();
@@ -122,7 +128,7 @@ final class CollectionCiliaBlockEntity extends BlockEntity
     // ---- the work ----
 
     static void serverTick(Level level, BlockPos pos, BlockState state, CollectionCiliaBlockEntity cilia) {
-        if (cilia.unreadable.isPresent() || !(level instanceof ServerLevel server)) return;
+        if (cilia.saved.unreadable() || !(level instanceof ServerLevel server)) return;
         if (--cilia.wait > 0) return;
         cilia.wait = Collecting.SWEEP_TICKS;
         int before = cilia.sent;
@@ -214,14 +220,7 @@ final class CollectionCiliaBlockEntity extends BlockEntity
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<CollectionCiliaContents> read = Persistence.read(
-                CollectionCiliaContents.CODEC,
-                tag,
-                registries,
-                MiningModule.LOGGER,
-                "Collection Cilia at " + worldPosition);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        restore(read.orElse(CollectionCiliaContents.EMPTY));
+        restore(saved.load(tag, registries).orElse(CollectionCiliaContents.EMPTY));
         stop = Optional.empty();
         wait = Collecting.SWEEP_TICKS;
         steward.load(tag);
@@ -230,40 +229,26 @@ final class CollectionCiliaBlockEntity extends BlockEntity
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(CollectionCiliaContents.CODEC, contents(), registries, tag);
-        steward.save(tag);
+        saved.save(tag, registries, this::contents);
+        if (!saved.unreadable()) steward.save(tag);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(MiningModule.COLLECTION_CILIA_CONTENTS.get(), contents());
+        saved.collectComponents(
+                components, () -> components.set(MiningModule.COLLECTION_CILIA_CONTENTS.get(), contents()));
     }
 
     /** Carried cilia keep their biomass and what they have sent; carried bytes that fail their check stay unreadable. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        CollectionCiliaContents carried = input.get(MiningModule.COLLECTION_CILIA_CONTENTS.get());
-        if (carried == null) return;
-        Optional<String> problem = carried.problem();
-        if (problem.isPresent()) {
-            MiningModule.LOGGER.warn("Collection Cilia keep unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null
-                            ? new CompoundTag()
-                            : Persistence.encode(CollectionCiliaContents.CODEC, carried, level.registryAccess()));
-            return;
-        }
-        restore(carried);
+        saved.applyComponents(
+                        input::get,
+                        () -> Optional.ofNullable(input.get(MiningModule.COLLECTION_CILIA_CONTENTS.get())),
+                        level)
+                .ifPresent(this::restore);
     }
 
     @Override

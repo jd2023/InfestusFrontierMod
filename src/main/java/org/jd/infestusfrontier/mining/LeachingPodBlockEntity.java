@@ -3,7 +3,6 @@ package org.jd.infestusfrontier.mining;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -17,7 +16,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jd.infestusfrontier.core.mining.Leaching;
 import org.jd.infestusfrontier.core.mining.LeachingProgress;
-import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
+import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Steward;
 import org.jd.infestusfrontier.organ.api.Stewarded;
 
@@ -42,7 +42,8 @@ final class LeachingPodBlockEntity extends BlockEntity implements Stewarded {
 
     private LeachingProgress progress = LeachingProgress.START;
     private boolean waitingForGround;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<LeachingProgress> saved = new SavedState<>(
+            SAVED, OrganModule.UNREADABLE_SAVE.get(), MiningModule.LOGGER, "Leaching Pod at " + worldPosition);
     private final Steward steward = new Steward();
 
     LeachingPodBlockEntity(BlockPos pos, BlockState state) {
@@ -56,7 +57,7 @@ final class LeachingPodBlockEntity extends BlockEntity implements Stewarded {
 
     /** True when saved data could not be read; the pod keeps it unchanged and does nothing. */
     boolean unreadable() {
-        return unreadable.isPresent();
+        return saved.unreadable();
     }
 
     boolean spent() {
@@ -77,7 +78,7 @@ final class LeachingPodBlockEntity extends BlockEntity implements Stewarded {
     }
 
     static void serverTick(Level level, BlockPos pos, BlockState state, LeachingPodBlockEntity pod) {
-        if (pod.unreadable.isPresent() || !(level instanceof ServerLevel server)) return;
+        if (pod.saved.unreadable() || !(level instanceof ServerLevel server)) return;
         if (pod.progress.finished()) {
             spend(server, pos, state);
             return;
@@ -147,10 +148,7 @@ final class LeachingPodBlockEntity extends BlockEntity implements Stewarded {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<LeachingProgress> read =
-                Persistence.read(SAVED, tag, registries, MiningModule.LOGGER, "Leaching Pod at " + worldPosition);
-        progress = read.orElse(LeachingProgress.START);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
+        progress = saved.load(tag, registries).orElse(LeachingProgress.START);
         waitingForGround = false;
         steward.load(tag);
     }
@@ -158,8 +156,7 @@ final class LeachingPodBlockEntity extends BlockEntity implements Stewarded {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SAVED, progress, registries, tag);
-        steward.save(tag);
+        saved.save(tag, registries, () -> progress);
+        if (!saved.unreadable()) steward.save(tag);
     }
 }

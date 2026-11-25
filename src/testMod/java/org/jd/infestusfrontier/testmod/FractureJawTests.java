@@ -62,6 +62,7 @@ import org.jd.infestusfrontier.mining.WorkBedMenu;
 import org.jd.infestusfrontier.mining.WorkOrganMenu;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
+import org.jd.infestusfrontier.organ.api.Stewarded;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
@@ -675,6 +676,31 @@ public final class FractureJawTests {
                     site.release();
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A jaw loaded from unreadable bytes, through a real save and load, saves exactly those bytes after a hand opens
+     * it: the hand becomes its steward, and that is not written over them.
+     */
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
+    public static void anUnreadableJawOpenedByAHandSavesTheBytesItLoaded(GameTestHelper h) {
+        BlockPos jaw = new BlockPos(3, 2, 3);
+        h.setBlock(jaw.below(), TestSubstrate.mature());
+        h.setBlock(jaw, MiningModule.FRACTURE_JAW.get());
+        var registries = h.getLevel().registryAccess();
+        CompoundTag bytes = h.getBlockEntity(jaw).saveWithFullMetadata(registries);
+        bytes.putInt("ticks", Fracturing.CUT_TICKS + 1);
+        h.getBlockEntity(jaw).loadWithComponents(bytes, registries);
+        TestBlockEntities.reload(h, jaw);
+        Player player = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        TestPlayers.use(h, player, jaw, Direction.UP);
+        h.assertValueEqual(
+                ((Stewarded) h.getBlockEntity(jaw)).steward().player(),
+                Optional.of(player.getUUID()),
+                "the hand that opened it is its steward");
+        h.assertValueEqual(
+                h.getBlockEntity(jaw).saveWithFullMetadata(registries), bytes, "it saves the bytes it loaded");
+        h.succeed();
     }
 
     /**

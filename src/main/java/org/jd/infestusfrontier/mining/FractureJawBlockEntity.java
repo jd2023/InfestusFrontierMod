@@ -25,6 +25,7 @@ import org.jd.infestusfrontier.core.mining.Fracturing;
 import org.jd.infestusfrontier.core.mining.JawProgress;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.organ.api.Steward;
@@ -51,7 +52,12 @@ final class FractureJawBlockEntity extends BlockEntity implements BiomassHandler
 
     private BiomassTank tank = FractureJawContents.EMPTY.tank();
     private JawProgress progress = JawProgress.START;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<FractureJawContents> saved = new SavedState<>(
+            FractureJawContents.CODEC,
+            FractureJawContents::problem,
+            OrganModule.UNREADABLE_SAVE.get(),
+            MiningModule.LOGGER,
+            "Fracture Jaw at " + worldPosition);
     private final Steward steward = new Steward();
     /** Why the last try did not cut. Not saved: the next try tells again. */
     private Optional<Refusal> stop = Optional.empty();
@@ -68,7 +74,7 @@ final class FractureJawBlockEntity extends BlockEntity implements BiomassHandler
     }
 
     boolean unreadable() {
-        return unreadable.isPresent();
+        return saved.unreadable();
     }
 
     JawProgress progress() {
@@ -98,7 +104,7 @@ final class FractureJawBlockEntity extends BlockEntity implements BiomassHandler
 
     /** Biomass arriving makes a stopped jaw look again on its next tick. */
     private Outcome<BiomassTank> apply(Outcome<BiomassTank> change, boolean simulate) {
-        if (unreadable.isPresent()) return Outcome.refused(Persistence.CORRUPT);
+        if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!simulate && change instanceof Outcome.Done<BiomassTank> done) {
             tank = done.value();
             retry = 0;
@@ -110,7 +116,7 @@ final class FractureJawBlockEntity extends BlockEntity implements BiomassHandler
     // ---- the work ----
 
     static void serverTick(Level level, BlockPos pos, BlockState state, FractureJawBlockEntity jaw) {
-        if (jaw.unreadable.isPresent() || !(level instanceof ServerLevel server)) return;
+        if (jaw.saved.unreadable() || !(level instanceof ServerLevel server)) return;
         if (!jaw.progress.due()) {
             jaw.progress = jaw.progress.waited();
             jaw.setChanged();
@@ -229,10 +235,7 @@ final class FractureJawBlockEntity extends BlockEntity implements BiomassHandler
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<FractureJawContents> read = Persistence.read(
-                FractureJawContents.CODEC, tag, registries, MiningModule.LOGGER, "Fracture Jaw at " + worldPosition);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        restore(read.orElse(FractureJawContents.EMPTY));
+        restore(saved.load(tag, registries).orElse(FractureJawContents.EMPTY));
         stop = Optional.empty();
         retry = 0;
         steward.load(tag);
@@ -241,40 +244,25 @@ final class FractureJawBlockEntity extends BlockEntity implements BiomassHandler
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(FractureJawContents.CODEC, contents(), registries, tag);
-        steward.save(tag);
+        saved.save(tag, registries, this::contents);
+        if (!saved.unreadable()) steward.save(tag);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(MiningModule.FRACTURE_JAW_CONTENTS.get(), contents());
+        saved.collectComponents(components, () -> components.set(MiningModule.FRACTURE_JAW_CONTENTS.get(), contents()));
     }
 
     /** A carried jaw keeps its biomass and its cuts; carried bytes that fail their check stay unreadable. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        FractureJawContents carried = input.get(MiningModule.FRACTURE_JAW_CONTENTS.get());
-        if (carried == null) return;
-        Optional<String> problem = carried.problem();
-        if (problem.isPresent()) {
-            MiningModule.LOGGER.warn("Fracture Jaw keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null
-                            ? new CompoundTag()
-                            : Persistence.encode(FractureJawContents.CODEC, carried, level.registryAccess()));
-            return;
-        }
-        restore(carried);
+        saved.applyComponents(
+                        input::get,
+                        () -> Optional.ofNullable(input.get(MiningModule.FRACTURE_JAW_CONTENTS.get())),
+                        level)
+                .ifPresent(this::restore);
     }
 
     @Override

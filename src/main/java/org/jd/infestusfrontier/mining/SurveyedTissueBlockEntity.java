@@ -25,6 +25,8 @@ import org.jd.infestusfrontier.core.mining.Survey;
 import org.jd.infestusfrontier.core.mining.Surveying;
 import org.jd.infestusfrontier.foundation.Persistence;
 import org.jd.infestusfrontier.foundation.Refusals;
+import org.jd.infestusfrontier.foundation.SavedState;
+import org.jd.infestusfrontier.organ.OrganModule;
 
 /**
  * The plan of a Surveyed Tissue marker and how far it is built. It never ticks and never reads the ground: a plan is
@@ -33,7 +35,11 @@ import org.jd.infestusfrontier.foundation.Refusals;
  */
 final class SurveyedTissueBlockEntity extends BlockEntity implements MenuProvider {
     private Survey survey = Survey.START;
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<Survey> saved = new SavedState<>(
+            SurveyContents.CODEC,
+            OrganModule.UNREADABLE_SAVE.get(),
+            MiningModule.LOGGER,
+            "Surveyed Tissue at " + worldPosition);
 
     SurveyedTissueBlockEntity(BlockPos pos, BlockState state) {
         super(MiningModule.SURVEYED_TISSUE_ENTITY.get(), pos, state);
@@ -41,7 +47,7 @@ final class SurveyedTissueBlockEntity extends BlockEntity implements MenuProvide
 
     /** The plan and its progress, or empty while the saved state is unreadable. */
     Optional<Survey> survey() {
-        return unreadable.isPresent() ? Optional.empty() : Optional.of(survey);
+        return saved.unreadable() ? Optional.empty() : Optional.of(survey);
     }
 
     Direction facing() {
@@ -55,12 +61,12 @@ final class SurveyedTissueBlockEntity extends BlockEntity implements MenuProvide
 
     /** Changes the draft as {@code player} asked, or shows them why not. */
     void edit(Player player, PlanEdit edit, boolean far) {
-        apply(player, unreadable.isPresent() ? Outcome.refused(Persistence.CORRUPT) : survey.edit(edit, far));
+        apply(player, saved.unreadable() ? Outcome.refused(Persistence.CORRUPT) : survey.edit(edit, far));
     }
 
     /** Approves the draft for building, or shows {@code player} why not: every block of it must lie in the world. */
     void approve(Player player) {
-        if (unreadable.isPresent()) {
+        if (saved.unreadable()) {
             apply(player, Outcome.refused(Persistence.CORRUPT));
             return;
         }
@@ -106,24 +112,20 @@ final class SurveyedTissueBlockEntity extends BlockEntity implements MenuProvide
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<Survey> read = Persistence.read(
-                SurveyContents.CODEC, tag, registries, MiningModule.LOGGER, "Surveyed Tissue at " + worldPosition);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        survey = read.orElse(Survey.START);
+        survey = saved.load(tag, registries).orElse(Survey.START);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(SurveyContents.CODEC, survey, registries, tag);
+        saved.save(tag, registries, () -> survey);
     }
 
     /** Clients get the plan and its progress to draw; an unreadable marker sends nothing, so they draw nothing. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        if (unreadable.isEmpty()) Persistence.write(SurveyContents.CODEC, survey, registries, tag);
+        if (!saved.unreadable()) Persistence.write(SurveyContents.CODEC, survey, registries, tag);
         return tag;
     }
 

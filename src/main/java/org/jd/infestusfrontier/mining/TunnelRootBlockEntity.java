@@ -46,6 +46,7 @@ import org.jd.infestusfrontier.core.mining.Tunnelling;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.Persistence;
 import org.jd.infestusfrontier.foundation.Refusals;
+import org.jd.infestusfrontier.foundation.SavedState;
 import org.jd.infestusfrontier.organ.OrganModule;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.jd.infestusfrontier.organ.api.Steward;
@@ -106,7 +107,7 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
     private final ItemStackHandler segments = new ItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return unreadable.isEmpty() && stack.is(MiningModule.ROOT_SEGMENT.get());
+            return !saved.unreadable() && stack.is(MiningModule.ROOT_SEGMENT.get());
         }
 
         @Override
@@ -134,7 +135,12 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
     /** Staircase steps built under this Rootstock's order: its minehead history. */
     private int descended;
 
-    private Optional<CompoundTag> unreadable = Optional.empty();
+    private final SavedState<TunnelRootContents> saved = new SavedState<>(
+            TunnelRootContents.CODEC,
+            TunnelRootContents::problem,
+            OrganModule.UNREADABLE_SAVE.get(),
+            MiningModule.LOGGER,
+            "Tunnel Root at " + worldPosition);
     private final Steward steward = new Steward();
     /** Why the last try did not step. Not saved: the next try tells again. */
     private Optional<Refusal> stop = Optional.empty();
@@ -161,7 +167,7 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
     }
 
     boolean unreadable() {
-        return unreadable.isPresent();
+        return saved.unreadable();
     }
 
     ItemStackHandler segments() {
@@ -192,7 +198,7 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
 
     /** True for a readable head with Stairs: a Descending Rootstock. */
     boolean rootstock() {
-        return unreadable.isEmpty() && mutations.rootstock();
+        return !saved.unreadable() && mutations.rootstock();
     }
 
     int descended() {
@@ -227,7 +233,7 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
 
     /** Sets the way of the next step. Refused, changing nothing, while the saved state is unreadable. */
     void steer(Steer way) {
-        if (unreadable.isPresent() || level == null || steer() == way) return;
+        if (saved.unreadable() || level == null || steer() == way) return;
         level.setBlock(
                 worldPosition, getBlockState().setValue(TunnelRootBlock.STEER, Stride.of(way)), Block.UPDATE_CLIENTS);
         restoredSteer = Optional.empty();
@@ -243,7 +249,7 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
 
     /** Takes the segments or the biomass in {@code hand}, whole or as much as fits, or names why it took nothing. */
     void load(Player player, InteractionHand hand) {
-        if (unreadable.isPresent()) {
+        if (saved.unreadable()) {
             Refusals.show(player, Persistence.CORRUPT);
             return;
         }
@@ -324,7 +330,7 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
 
     /** Why {@code mutation} cannot be applied now, or empty when it can. Reads, changes nothing. */
     private Optional<Refusal> mutationRefusal(RootMutation mutation) {
-        if (unreadable.isPresent()) return Optional.of(Persistence.CORRUPT);
+        if (saved.unreadable()) return Optional.of(Persistence.CORRUPT);
         if (!(level instanceof ServerLevel server) || !rooted(server, worldPosition))
             return Optional.of(Tunnelling.UNROOTED);
         Optional<Refusal> refused = mutations.refusal(mutation);
@@ -337,7 +343,7 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
     // ---- the work ----
 
     static void serverTick(Level level, BlockPos pos, BlockState state, TunnelRootBlockEntity head) {
-        if (head.unreadable.isPresent() || !(level instanceof ServerLevel server)) return;
+        if (head.saved.unreadable() || !(level instanceof ServerLevel server)) return;
         if (head.restoredSteer.isPresent()) {
             state = state.setValue(TunnelRootBlock.STEER, Stride.of(head.restoredSteer.get()));
             head.restoredSteer = Optional.empty();
@@ -431,7 +437,7 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
 
     /** A gallery face of this minehead built its next step: credit for the gallery, and for a wide step its width. */
     void galleryAdvanced(ServerLevel level, boolean wide) {
-        if (unreadable.isPresent()) return;
+        if (saved.unreadable()) return;
         retry = 0;
         steward.worked(level, MiningModule.GALLERY_STEP);
         if (wide) steward.worked(level, MiningModule.WIDE_GALLERY_STEP);
@@ -454,7 +460,7 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
      * when that step was the landing.
      */
     void advanced(ServerLevel level, boolean landed) {
-        if (unreadable.isPresent()) return;
+        if (saved.unreadable()) return;
         descended = Counts.more(descended, 1);
         retry = 0;
         setChanged();
@@ -641,10 +647,7 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Optional<TunnelRootContents> read = Persistence.read(
-                TunnelRootContents.CODEC, tag, registries, MiningModule.LOGGER, "Tunnel Root at " + worldPosition);
-        unreadable = read.isPresent() ? Optional.empty() : Optional.of(tag.copy());
-        restore(read.orElse(TunnelRootContents.EMPTY));
+        restore(saved.load(tag, registries).orElse(TunnelRootContents.EMPTY));
         stop = Optional.empty();
         retry = 0;
         steward.load(tag);
@@ -653,40 +656,25 @@ final class TunnelRootBlockEntity extends BlockEntity implements Stewarded, Menu
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable.isPresent()) tag.merge(unreadable.get());
-        else Persistence.write(TunnelRootContents.CODEC, contents(), registries, tag);
-        steward.save(tag);
+        saved.save(tag, registries, this::contents);
+        if (!saved.unreadable()) steward.save(tag);
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (unreadable.isPresent())
-            components.set(OrganModule.UNREADABLE_SAVE.get(), unreadable.get().copy());
-        else components.set(MiningModule.TUNNEL_ROOT_CONTENTS.get(), contents());
+        saved.collectComponents(components, () -> components.set(MiningModule.TUNNEL_ROOT_CONTENTS.get(), contents()));
     }
 
     /** A carried head keeps what it held and the cells it laid; carried bytes that fail their check stay unreadable. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        CompoundTag kept = input.get(OrganModule.UNREADABLE_SAVE.get());
-        if (kept != null) {
-            unreadable = Optional.of(kept.copy());
-            return;
-        }
-        TunnelRootContents carried = input.get(MiningModule.TUNNEL_ROOT_CONTENTS.get());
-        if (carried == null) return;
-        Optional<String> problem = carried.problem();
-        if (problem.isPresent()) {
-            MiningModule.LOGGER.warn("Tunnel Root keeps unreadable carried state: {}", problem.get());
-            unreadable = Optional.of(
-                    level == null
-                            ? new CompoundTag()
-                            : Persistence.encode(TunnelRootContents.CODEC, carried, level.registryAccess()));
-            return;
-        }
-        restore(carried);
+        saved.applyComponents(
+                        input::get,
+                        () -> Optional.ofNullable(input.get(MiningModule.TUNNEL_ROOT_CONTENTS.get())),
+                        level)
+                .ifPresent(this::restore);
     }
 
     @Override
