@@ -1,4 +1,4 @@
-package org.jd.infestusfrontier.logistics;
+package org.jd.infestusfrontier.ecology.api;
 
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -11,8 +11,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jd.infestusfrontier.ecology.EcologyModule;
-import org.jd.infestusfrontier.ecology.LivingSubstrateBlock;
-import org.jd.infestusfrontier.ecology.SubstrateStage;
 
 /** A treatment that turns the one exposed mature Living Substrate cell it is used on into the block it grows. */
 public final class GraftItem extends Item {
@@ -26,10 +24,8 @@ public final class GraftItem extends Item {
 
     /** True for a mature cell with nothing solid on top of it. */
     public static boolean isExposedMature(Level level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
         BlockPos above = pos.above();
-        return state.is(EcologyModule.LIVING_SUBSTRATE.get())
-                && state.getValue(LivingSubstrateBlock.STAGE) == SubstrateStage.MATURE
+        return EcologyModule.isMatureSubstrate(level.getBlockState(pos))
                 && level.hasChunkAt(above)
                 && level.getBlockState(above).getCollisionShape(level, above).isEmpty();
     }

@@ -80,43 +80,21 @@ public final class DiscoveryModule {
                         output.accept(org.jd.infestusfrontier.vigil.VigilModule.NEST_ITEM.get());
                         output.accept(org.jd.infestusfrontier.vigil.VigilModule.FEEDER_ITEM.get());
                         output.accept(org.jd.infestusfrontier.vigil.VigilModule.EGG.get());
-                        output.accept(org.jd.infestusfrontier.power.PowerModule.HEART
-                                .get()
-                                .asItem());
-                        output.accept(org.jd.infestusfrontier.power.PowerModule.RECEIVER
-                                .get()
-                                .asItem());
-                        output.accept(org.jd.infestusfrontier.power.PowerModule.DRIVER
-                                .get()
-                                .asItem());
-                        output.accept(org.jd.infestusfrontier.power.PowerModule.COLLECTOR
-                                .get()
-                                .asItem());
-                        output.accept(org.jd.infestusfrontier.power.PowerModule.BOILER
-                                .get()
-                                .asItem());
-                        output.accept(org.jd.infestusfrontier.power.PowerModule.GENERATOR
-                                .get()
-                                .asItem());
-                        output.accept(org.jd.infestusfrontier.power.PowerModule.OUTLET
-                                .get()
-                                .asItem());
+                        output.accept(org.jd.infestusfrontier.power.PowerModule.HEART);
+                        output.accept(org.jd.infestusfrontier.power.PowerModule.RECEIVER);
+                        output.accept(org.jd.infestusfrontier.power.PowerModule.DRIVER);
+                        output.accept(org.jd.infestusfrontier.power.PowerModule.COLLECTOR);
+                        output.accept(org.jd.infestusfrontier.power.PowerModule.BOILER);
+                        output.accept(org.jd.infestusfrontier.power.PowerModule.GENERATOR);
+                        output.accept(org.jd.infestusfrontier.power.PowerModule.OUTLET);
                         output.accept(org.jd.infestusfrontier.power.PowerModule.HEAT_CAPSULE.get());
                         output.accept(org.jd.infestusfrontier.power.PowerModule.HOT_CAPSULE.get());
                         output.accept(org.jd.infestusfrontier.power.PowerModule.CELL.get());
                         output.accept(org.jd.infestusfrontier.power.PowerModule.CHARGED_CELL.get());
-                        output.accept(org.jd.infestusfrontier.freight.FreightModule.GULLET
-                                .get()
-                                .asItem());
-                        output.accept(org.jd.infestusfrontier.freight.FreightModule.WELLSPRING
-                                .get()
-                                .asItem());
-                        output.accept(org.jd.infestusfrontier.freight.FreightModule.SAC
-                                .get()
-                                .asItem());
-                        output.accept(org.jd.infestusfrontier.freight.FreightModule.CISTERN
-                                .get()
-                                .asItem());
+                        output.accept(org.jd.infestusfrontier.freight.FreightModule.GULLET);
+                        output.accept(org.jd.infestusfrontier.freight.FreightModule.WELLSPRING);
+                        output.accept(org.jd.infestusfrontier.freight.FreightModule.SAC);
+                        output.accept(org.jd.infestusfrontier.freight.FreightModule.CISTERN);
                         output.accept(org.jd.infestusfrontier.freight.FreightModule.CONSTRUCT.get());
                         output.accept(org.jd.infestusfrontier.freight.FreightModule.TETHER.get());
 

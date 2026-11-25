@@ -8,7 +8,7 @@ Not here: the behavior, recipes and numbers of a single block or item. Code, dat
 
 - `core/` holds pure gameplay rules: accounting, plans, quotas, outcomes. `ui/` holds layout arithmetic. Both are plain Java with an empty classpath; the build fails if either gains a dependency.
 - The mod itself is one package per feature under `org.jd.infestusfrontier`. The entry point only wires the feature modules together.
-- A feature owns its registrations, behavior and saved state. Other features reach it only through its `api` package, a capability or an event. Block entities are package-private.
+- A feature owns its registrations, behavior and saved state. Other features reach it only through its `api` package, the public registrations of its Module class, a capability or an event. Block entities are package-private.
 - Feature packages have no dependency cycles.
 - `foundation` holds what every feature shares: persistence, refusal display, the organ menu and the screen kit.
 - Client code lives only in screens, `foundation.screen`, `foundation.render`, `integration` and module client setup.

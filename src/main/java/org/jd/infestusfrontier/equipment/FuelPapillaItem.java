@@ -7,7 +7,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LevelEvent;
-import org.jd.infestusfrontier.logistics.GraftItem;
+import org.jd.infestusfrontier.ecology.api.GraftItem;
 
 /**
  * The Fuel Papilla as a graft: used on an exposed cell of mature Living Substrate, it turns

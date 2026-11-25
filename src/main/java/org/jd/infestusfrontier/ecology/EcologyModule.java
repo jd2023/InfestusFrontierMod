@@ -17,6 +17,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
@@ -260,6 +261,11 @@ public final class EcologyModule {
 
     /** The name of each dimension's saved tree infection work. */
     public static final String TREE_INFECTIONS = TreeInfections.NAME;
+
+    /** True for a Living Substrate cell that has finished growing. */
+    public static boolean isMatureSubstrate(BlockState state) {
+        return state.is(LIVING_SUBSTRATE.get()) && state.getValue(LivingSubstrateBlock.STAGE) == SubstrateStage.MATURE;
+    }
 
     /** The block entity type that draws the door of this name. */
     static BlockEntityType<SphincterDoorBlockEntity> doorEntity(String name) {

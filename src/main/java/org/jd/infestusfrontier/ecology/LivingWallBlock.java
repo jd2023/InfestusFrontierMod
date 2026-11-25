@@ -48,9 +48,7 @@ public final class LivingWallBlock extends Block {
      */
     static boolean start(Level level, BlockPos cell, Direction face, Player player, ItemStack stack) {
         if (!stack.is(Items.BONE_MEAL) || face != Direction.UP || !player.isSecondaryUseActive()) return false;
-        BlockState state = level.getBlockState(cell);
-        if (!state.is(EcologyModule.LIVING_SUBSTRATE.get())
-                || state.getValue(LivingSubstrateBlock.STAGE) != SubstrateStage.MATURE) return false;
+        if (!EcologyModule.isMatureSubstrate(level.getBlockState(cell))) return false;
         return grow(level, cell.above(), player, stack);
     }
 

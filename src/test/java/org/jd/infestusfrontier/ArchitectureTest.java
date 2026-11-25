@@ -10,12 +10,18 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.dependencies.SliceAssignment;
 import com.tngtech.archunit.library.dependencies.SliceIdentifier;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -23,6 +29,8 @@ import org.junit.jupiter.api.Test;
 class ArchitectureTest {
     private static final String ROOT = "org.jd.infestusfrontier";
     private static JavaClasses mod;
+    /** Packages every feature may reach and that may reach every feature; the other rules govern them. */
+    private static final Set<String> SHARED = Set.of("foundation", "core", "ui", "integration");
 
     /** Feature packages are slices; each integration adapter is a slice of its own. */
     private static final SliceAssignment FEATURES = new SliceAssignment() {
@@ -72,6 +80,39 @@ class ArchitectureTest {
                 .dependOnClassesThat(resideInAPackage(ROOT + "..")
                         .and(not(resideInAnyPackage("..api..", "..foundation..", ROOT + ".core..", ROOT + ".ui..")))
                         .and(not(simpleNameEndingWith("Module"))))
+                .check(mod);
+    }
+
+    /** The feature package {@code javaClass} belongs to; empty for the entry point, shared packages and other code. */
+    private static Optional<String> featureOf(JavaClass javaClass) {
+        String pkg = javaClass.getPackageName();
+        if (!pkg.startsWith(ROOT + ".")) return Optional.empty();
+        String feature = pkg.substring(ROOT.length() + 1).split("\\.")[0];
+        return SHARED.contains(feature) ? Optional.empty() : Optional.of(feature);
+    }
+
+    /**
+     * ARCHITECTURE "Modules": other features reach a feature only through its {@code api} package or the public
+     * registrations of its Module class. Capabilities and events are declared in {@code api} packages.
+     */
+    @Test
+    void featuresReachEachOtherOnlyThroughApiOrModule() {
+        DescribedPredicate<JavaClass> publicSurface =
+                resideInAPackage("..api..").or(declaredIn("Module"));
+        classes()
+                .should(new ArchCondition<JavaClass>("reach another feature only through its api package or Module") {
+                    @Override
+                    public void check(JavaClass origin, ConditionEvents events) {
+                        Optional<String> from = featureOf(origin);
+                        if (from.isEmpty()) return;
+                        for (Dependency dependency : origin.getDirectDependenciesFromSelf()) {
+                            JavaClass target = dependency.getTargetClass().getBaseComponentType();
+                            Optional<String> to = featureOf(target);
+                            if (to.isEmpty() || to.equals(from) || publicSurface.test(target)) continue;
+                            events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
+                        }
+                    }
+                })
                 .check(mod);
     }
 

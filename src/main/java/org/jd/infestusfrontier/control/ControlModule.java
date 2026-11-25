@@ -15,7 +15,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.jd.infestusfrontier.InfestusFrontier;
-import org.jd.infestusfrontier.logistics.GraftItem;
+import org.jd.infestusfrontier.ecology.api.GraftItem;
 import org.jd.infestusfrontier.organ.api.Organs;
 import org.slf4j.Logger;
 
