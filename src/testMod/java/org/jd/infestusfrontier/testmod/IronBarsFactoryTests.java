@@ -21,6 +21,7 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
@@ -445,6 +446,18 @@ public final class IronBarsFactoryTests {
             for (ItemStack stack : grid().grid()) if (stack.is(item)) total += stack.getCount();
             return total;
         }
+
+        /** Items of one kind the line's Mouths carry: what a destination refused, kept until it fits. */
+        int carried(net.minecraft.world.item.Item item) {
+            int total = 0;
+            for (BlockPos mouth : all("infestusfrontier:mouth")) {
+                CompoundTag saved = level.getBlockEntity(mouth).saveWithoutMetadata(level.registryAccess());
+                if (!saved.contains("remainder")) continue;
+                ItemStack held = ItemStack.parseOptional(level.registryAccess(), saved.getCompound("remainder"));
+                if (held.is(item)) total += held.getCount();
+            }
+            return total;
+        }
     }
 
     /** What one finished run adds up to, read off the line. */
@@ -652,14 +665,15 @@ public final class IronBarsFactoryTests {
 
     /**
      * The waste chest is full and the Gizzard's Rock Residue tray holds 62: the third grind finds no room, the
-     * Gizzard says its residue tray is full, spends nothing and keeps its raw iron. Emptying the chest lets the line
-     * run to the same exact end, with the 62 extra residue accounted for.
+     * Gizzard says its residue tray is full, spends nothing and keeps its raw iron. Emptying the chest lets the
+     * residue go and the third grind run; the test ends there, with the residue and the raw iron counted exactly. The
+     * whole run to bars is the first test's.
      */
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
             template = "empty",
             batch = "iron_bars_factory",
-            timeoutTicks = 24000)
+            timeoutTicks = 3000)
     public static void aFullWasteChestPausesTheGrindWithItsReasonAndEmptyingItRunsTheLineOn(GameTestHelper h) {
         Line line = new Line(h, 1);
         ChestBlockEntity waste = line.chest(line.waste);
@@ -694,11 +708,20 @@ public final class IronBarsFactoryTests {
                 .thenWaitUntil(() -> h.assertTrue(
                         line.contentsOf(line.gizzard).history().completedBatches() >= 3,
                         "emptying the chest lets the residue go and the grind resume"))
-                .thenWaitUntil(() -> h.assertTrue(finished(line, 62), "the stock has become bars"))
-                .thenIdle(200)
+                // the same tick the third grind ends: a fourth can start only on the Gizzard's next tick
                 .thenExecute(() -> {
-                    h.assertTrue(finished(line, 62), "and nothing moves after that");
-                    assertWholeRun(h, line, ledger(line), 62);
+                    BatchOrganContents now = line.contentsOf(line.gizzard);
+                    h.assertValueEqual(now.history().completedBatches(), 3, "exactly three grinds");
+                    h.assertTrue(now.batch().isEmpty(), "and no fourth has started");
+                    h.assertValueEqual(
+                            now.ingredients().get(0).getCount(), RAW - 3, "the Gizzard has taken three raw iron");
+                    h.assertValueEqual(
+                            line.count(MineralModule.ROCK_RESIDUE.get())
+                                    + line.carried(MineralModule.ROCK_RESIDUE.get()),
+                            62 + 3,
+                            "Rock Residue on the line: the 62 preset and one from each of the three grinds");
+                    h.assertValueEqual(
+                            line.in(line.waste, Items.COBBLESTONE), 0, "the waste chest holds no cobblestone");
                 })
                 .thenSucceed();
     }
