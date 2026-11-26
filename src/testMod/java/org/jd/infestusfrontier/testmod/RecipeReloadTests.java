@@ -10,6 +10,8 @@ import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -17,12 +19,14 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
 import org.jd.infestusfrontier.ecology.EcologyModule;
 import org.jd.infestusfrontier.processing.ProcessingModule;
 import org.jd.infestusfrontier.processing.api.BatchOrganContents;
 
 /**
- * A loaded idle batch organ notices a completed server data reload and looks again at its unchanged inputs once. Each
+ * A loaded idle batch organ notices a completed server data reload: it looks again at its unchanged inputs once, and judges
+ * an offered item by the reloaded recipes. Each
  * test runs in a batch of its own because it changes the server's recipes for a while; see {@link RecipeReloads}.
  */
 @GameTestHolder("infestusfrontier_tests")
@@ -33,6 +37,7 @@ public final class RecipeReloadTests {
     private static final int SHEET_TICKS = 400;
     private static final String AFFORD = "recipe_reload_afford";
     private static final String IN_FLIGHT = "recipe_reload_in_flight";
+    private static final String ADDED = "recipe_reload_added";
 
     private RecipeReloadTests() {}
 
@@ -43,6 +48,11 @@ public final class RecipeReloadTests {
 
     @AfterBatch(batch = IN_FLIGHT)
     public static void restoreAfterInFlight(ServerLevel level) {
+        RecipeReloads.restore(level.getServer());
+    }
+
+    @AfterBatch(batch = ADDED)
+    public static void restoreAfterAdded(ServerLevel level) {
         RecipeReloads.restore(level.getServer());
     }
 
@@ -145,6 +155,44 @@ public final class RecipeReloadTests {
                 })
                 .thenWaitUntil(() -> done(h, reload[0]))
                 .thenSucceed();
+    }
+
+    /**
+     * A hopper's offer is judged by the recipes of the manager it is offered under: one a reload adds is taken right after
+     * the reload, before the organ ticks, and refused again once a reload removes it.
+     */
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", batch = ADDED)
+    public static void reloadedRecipeIsTakenFromAHopper(GameTestHelper h) {
+        h.setBlock(GROUND, EcologyModule.LIVING_SUBSTRATE.get());
+        h.setBlock(RACK, ProcessingModule.MEMBRANE_RACK.get());
+        CompletableFuture<?>[] reload = new CompletableFuture<?>[1];
+        h.startSequence()
+                .thenExecute(() -> {
+                    h.assertTrue(takes(h, Items.STRING), "the shipped recipe takes string");
+                    h.assertFalse(takes(h, Items.BONE), "no shipped Rack recipe takes a bone");
+                    reload[0] = RecipeReloads.reloadAddingRecipeFor(h.getLevel().getServer(), Items.BONE);
+                })
+                .thenWaitUntil(() -> done(h, reload[0]))
+                .thenExecute(() -> {
+                    h.assertTrue(takes(h, Items.BONE), "the added recipe takes a bone");
+                    h.assertTrue(takes(h, Items.STRING), "the shipped recipe still takes string");
+                    reload[0] = RecipeReloads.restore(h.getLevel().getServer());
+                })
+                .thenWaitUntil(() -> done(h, reload[0]))
+                .thenExecute(() -> {
+                    h.assertFalse(takes(h, Items.BONE), "the removed recipe takes no bone");
+                    h.succeed();
+                });
+    }
+
+    /** Whether the empty Rack takes one {@code item} into its first slot, asked as a hopper asks: a simulated insert. */
+    private static boolean takes(GameTestHelper h, Item item) {
+        IItemHandler ports =
+                h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(RACK), Direction.UP);
+        ItemStack offered = new ItemStack(item);
+        boolean valid = ports.isItemValid(0, offered);
+        h.assertValueEqual(ports.insertItem(0, offered, true).isEmpty(), valid, "an insert agrees with isItemValid");
+        return valid;
     }
 
     private static void done(GameTestHelper h, CompletableFuture<?> reload) {

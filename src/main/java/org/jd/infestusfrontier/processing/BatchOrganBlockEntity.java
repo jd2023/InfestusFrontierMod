@@ -83,6 +83,9 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
     private final ItemStackHandler ingredients;
     private final ItemStackHandler output;
     private final FluidTank water;
+    /** What this organ has read from the recipe manager, so an offered item is judged without reading it again. */
+    private final BatchBook.Index index = new BatchBook.Index();
+
     private BiomassTank biomass;
     /** Dirty water: a count in this organ alone. It is in no fluid handler, so no pipe, bucket or vein can reach it. */
     private int dirty;
@@ -132,7 +135,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
                 List<ItemStack> others = new ArrayList<>();
                 for (int other = 0; other < getSlots(); other++)
                     if (other != slot && !getStackInSlot(other).isEmpty()) others.add(getStackInSlot(other));
-                return kind.book().takes(level, others, stack);
+                return kind.book().takes(level, index, others, stack);
             }
 
             @Override
@@ -343,7 +346,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
         List<ItemStack> held = new ArrayList<>();
         for (int slot = 0; slot < kind.slots(); slot++) held.add(ingredients.getStackInSlot(slot));
         int waiting = 0;
-        for (BatchBook.Plan plan : kind.book().plans(level, held, history)) {
+        for (BatchBook.Plan plan : kind.book().plans(level, index, held, history)) {
             if (water.getFluidAmount() < plan.waterMb()
                     || !biomass.stored().atLeast(plan.biomass())
                     || dirty < plan.dirtyIn()) continue;

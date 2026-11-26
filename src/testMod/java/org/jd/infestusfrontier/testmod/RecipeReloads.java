@@ -9,12 +9,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.storage.LevelResource;
 
 /**
- * Real server data reloads for tests: a world data pack that overrides the Membrane Rack's sheet recipe is selected and
- * removed again through the server's own pack repository and {@link MinecraftServer#reloadResources}. A test that uses
+ * Real server data reloads for tests: a world data pack that overrides the Membrane Rack's sheet recipe, or adds one, is
+ * selected and removed again through the server's own pack repository and {@link MinecraftServer#reloadResources}. A test that uses
  * it runs in a batch of its own, so no other test sees the changed recipe, and removes the pack before it ends; the
  * batch's after-hook removes it again if the test failed first.
  */
@@ -22,6 +24,7 @@ final class RecipeReloads {
     private static final String PACK = "infestus_recipe_reload_test";
     private static final String PACK_ID = "file/" + PACK;
     private static final String RECIPE = "data/infestusfrontier/recipe/preparing/membrane_sheet.json";
+    private static final String ADDED = "data/infestusfrontier/recipe/preparing/reload_test_added.json";
 
     private RecipeReloads() {}
 
@@ -32,11 +35,21 @@ final class RecipeReloads {
 
     /** Reloads with the sheet recipe asking {@code waterMb} of water instead of the shipped 100. */
     static CompletableFuture<Void> reloadWithWater(MinecraftServer server, int waterMb) {
+        return reloadWithRecipe(server, RECIPE, recipe(waterMb, "{\"item\": \"minecraft:string\"}"));
+    }
+
+    /** Reloads with one more Membrane Rack recipe, which makes a sheet of rotten flesh and {@code item}. */
+    static CompletableFuture<Void> reloadAddingRecipeFor(MinecraftServer server, Item item) {
+        String ingredient = "{\"item\": \"%s\"}".formatted(BuiltInRegistries.ITEM.getKey(item));
+        return reloadWithRecipe(server, ADDED, recipe(100, ingredient));
+    }
+
+    private static CompletableFuture<Void> reloadWithRecipe(MinecraftServer server, String path, String json) {
         Path pack = pack(server);
         try {
-            Files.createDirectories(pack.resolve(RECIPE).getParent());
+            Files.createDirectories(pack.resolve(path).getParent());
             Files.writeString(pack.resolve("pack.mcmeta"), "{\"pack\":{\"pack_format\":48,\"description\":\"test\"}}");
-            Files.writeString(pack.resolve(RECIPE), recipe(waterMb));
+            Files.writeString(pack.resolve(path), json);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -73,17 +86,17 @@ final class RecipeReloads {
         return server.getWorldPath(LevelResource.DATAPACK_DIR).resolve(PACK);
     }
 
-    private static String recipe(int waterMb) {
+    private static String recipe(int waterMb, String second) {
         return """
                 {
                   "type": "infestusfrontier:organ_batch",
                   "organ": "membrane_rack",
-                  "ingredients": [{"item": "minecraft:rotten_flesh"}, {"item": "minecraft:string"}],
+                  "ingredients": [{"item": "minecraft:rotten_flesh"}, %s],
                   "water": %d,
                   "biomass": 0,
                   "result": {"id": "infestusfrontier:membrane_sheet", "count": 1},
                   "ticks": 400
                 }
-                """.formatted(waterMb);
+                """.formatted(second, waterMb);
     }
 }

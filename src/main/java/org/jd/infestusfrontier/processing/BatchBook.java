@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
@@ -19,7 +19,8 @@ import org.jd.infestusfrontier.processing.api.OrganBatchRecipe;
 
 /**
  * Where a batch organ's batches come from: the mod's own {@code organ_batch} recipes for most kinds, the vanilla
- * smelting book for the Bio-Furnace. A book is read on a change, never in a quiet tick.
+ * smelting book for the Bio-Furnace. A book is read on a change, never in a quiet tick, through the reading organ's own
+ * {@link Index}.
  */
 interface BatchBook {
     /**
@@ -27,10 +28,10 @@ interface BatchBook {
      * holds, and one that some batch can use together with them. A hopper that offers one ingredient fills one slot
      * and is then refused, so it offers the next; no slot ever holds what no batch can use.
      */
-    boolean takes(Level level, List<ItemStack> others, ItemStack stack);
+    boolean takes(Level level, Index index, List<ItemStack> others, ItemStack stack);
 
     /** The batches the slots could start now, the preferred one first. Water, biomass and output room are judged by the organ. */
-    List<Plan> plans(Level level, List<ItemStack> slots, OrganHistory history);
+    List<Plan> plans(Level level, Index index, List<ItemStack> slots, OrganHistory history);
 
     /**
      * One batch about to start: what each slot gives, what the batch costs, what it makes after how many ticks, and the
@@ -61,6 +62,35 @@ interface BatchBook {
         }
     }
 
+    /**
+     * What one organ has read from the recipe manager, held by that organ: its {@code organ_batch} recipes, filtered and
+     * ordered once per manager, and a smelting check that tries the recipe it found last first. A completed data reload
+     * installs a new server manager, so a different manager means the recipes are read again. The client replaces its
+     * manager's recipes in place, so a client level always reads them afresh.
+     */
+    final class Index {
+        private final RecipeManager.CachedCheck<SingleRecipeInput, SmeltingRecipe> smelting =
+                RecipeManager.createCheck(RecipeType.SMELTING);
+        private RecipeManager manager;
+        private Data book;
+        private List<RecipeHolder<OrganBatchRecipe>> recipes = List.of();
+
+        private List<RecipeHolder<OrganBatchRecipe>> recipes(Level level, Data book) {
+            RecipeManager current = level.getRecipeManager();
+            if (level.isClientSide()) return book.read(current);
+            if (current != manager || !book.equals(this.book)) {
+                manager = current;
+                this.book = book;
+                recipes = book.read(current);
+            }
+            return recipes;
+        }
+
+        private Optional<RecipeHolder<SmeltingRecipe>> smelting(Level level, ItemStack stack) {
+            return smelting.getRecipeFor(new SingleRecipeInput(stack), level);
+        }
+    }
+
     /** The items {@code take} says to take from {@code slots}, as stacks of that count. */
     static List<ItemStack> taken(List<ItemStack> slots, int[] take) {
         List<ItemStack> taken = new ArrayList<>();
@@ -71,13 +101,10 @@ interface BatchBook {
 
     /** The organ's own {@code organ_batch} recipes; a batch of the recipe with most ingredients wins when two fit. */
     record Data(String organ) implements BatchBook {
-        private Stream<RecipeHolder<OrganBatchRecipe>> recipes(Level level) {
-            return level.getRecipeManager().getAllRecipesFor(ProcessingModule.ORGAN_BATCH.get()).stream()
-                    .filter(recipe -> recipe.value().organ().equals(organ));
-        }
-
-        private List<RecipeHolder<OrganBatchRecipe>> orderedRecipes(Level level) {
-            return recipes(level)
+        /** This organ's recipes in {@code manager}, the preferred first; an {@link Index} keeps them per manager. */
+        private List<RecipeHolder<OrganBatchRecipe>> read(RecipeManager manager) {
+            return manager.getAllRecipesFor(ProcessingModule.ORGAN_BATCH.get()).stream()
+                    .filter(recipe -> recipe.value().organ().equals(organ))
                     .sorted(Comparator.<RecipeHolder<OrganBatchRecipe>>comparingInt(
                                     recipe -> -recipe.value().ingredients().size())
                             .thenComparing(recipe -> recipe.id().toString()))
@@ -91,17 +118,18 @@ interface BatchBook {
         }
 
         @Override
-        public boolean takes(Level level, List<ItemStack> others, ItemStack stack) {
+        public boolean takes(Level level, Index index, List<ItemStack> others, ItemStack stack) {
             for (ItemStack other : others) if (ItemStack.isSameItemSameComponents(other, stack)) return false;
             List<ItemStack> kinds = new ArrayList<>(others);
             kinds.add(stack);
-            return recipes(level).anyMatch(recipe -> recipe.value().fits(kinds));
+            return index.recipes(level, this).stream()
+                    .anyMatch(recipe -> recipe.value().fits(kinds));
         }
 
         @Override
-        public List<Plan> plans(Level level, List<ItemStack> slots, OrganHistory history) {
+        public List<Plan> plans(Level level, Index index, List<ItemStack> slots, OrganHistory history) {
             List<Plan> plans = new ArrayList<>();
-            for (RecipeHolder<OrganBatchRecipe> holder : orderedRecipes(level)) {
+            for (RecipeHolder<OrganBatchRecipe> holder : index.recipes(level, this)) {
                 OrganBatchRecipe recipe = holder.value();
                 Optional<int[]> take = recipe.plan(slots);
                 if (take.isEmpty()) continue;
@@ -133,20 +161,20 @@ interface BatchBook {
                         ticksByStage.size() + " tick counts for " + growth.stages() + " stages");
         }
 
-        private Optional<RecipeHolder<SmeltingRecipe>> recipe(Level level, ItemStack stack) {
+        private static Optional<RecipeHolder<SmeltingRecipe>> recipe(Level level, Index index, ItemStack stack) {
             if (stack.isEmpty()) return Optional.empty();
-            return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(stack), level);
+            return index.smelting(level, stack);
         }
 
         @Override
-        public boolean takes(Level level, List<ItemStack> others, ItemStack stack) {
-            return others.isEmpty() && recipe(level, stack).isPresent();
+        public boolean takes(Level level, Index index, List<ItemStack> others, ItemStack stack) {
+            return others.isEmpty() && recipe(level, index, stack).isPresent();
         }
 
         @Override
-        public List<Plan> plans(Level level, List<ItemStack> slots, OrganHistory history) {
+        public List<Plan> plans(Level level, Index index, List<ItemStack> slots, OrganHistory history) {
             ItemStack stack = slots.get(0);
-            Optional<RecipeHolder<SmeltingRecipe>> found = recipe(level, stack);
+            Optional<RecipeHolder<SmeltingRecipe>> found = recipe(level, index, stack);
             if (found.isEmpty()) return List.of();
             int[] take = new int[slots.size()];
             take[0] = 1;
@@ -168,16 +196,16 @@ interface BatchBook {
      */
     record Furnace(Smelting smelting, Data data) implements BatchBook {
         @Override
-        public boolean takes(Level level, List<ItemStack> others, ItemStack stack) {
-            return smelting.takes(level, others, stack) || data.takes(level, others, stack);
+        public boolean takes(Level level, Index index, List<ItemStack> others, ItemStack stack) {
+            return smelting.takes(level, index, others, stack) || data.takes(level, index, others, stack);
         }
 
         @Override
-        public List<Plan> plans(Level level, List<ItemStack> slots, OrganHistory history) {
-            List<Plan> plans = new ArrayList<>(smelting.plans(level, slots, history));
+        public List<Plan> plans(Level level, Index index, List<ItemStack> slots, OrganHistory history) {
+            List<Plan> plans = new ArrayList<>(smelting.plans(level, index, slots, history));
             int first = smelting.ticksByStage().get(0);
             int now = smelting.ticksByStage().get(smelting.growth().stage(history));
-            for (Plan plan : data.plans(level, slots, history))
+            for (Plan plan : data.plans(level, index, slots, history))
                 plans.add(new Plan(
                         plan.id(),
                         plan.take(),
