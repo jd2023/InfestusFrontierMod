@@ -18,7 +18,7 @@ import org.jd.infestusfrontier.processing.api.PalmRote;
 /**
  * What a Palm's pattern makes, asked of the vanilla crafting recipes, and where those
  * products go in its tray. One recipe lookup per call of {@link #resolve}; the Palm makes it at Select and when a cycle
- * is about to start, never in a quiet tick.
+ * is about to start, never in a quiet tick. A cycle's lookup tries the recipe Select recorded first.
  */
 final class PalmPlan {
     static final Refusal NO_RECIPE = new Refusal("processing.palm_select_no_recipe");
@@ -41,13 +41,14 @@ final class PalmPlan {
      * The recipe the nine {@code kinds} (one item each, or empty) resolve to, the result it assembles from them and the
      * remainders it leaves, merged by kind. Refused for an empty or unmatched grid, a recipe whose result depends on its
      * inputs ({@code isSpecial}), an empty result, more than three kinds of remainder, and a remainder of one kind that
-     * would not fit one stack.
+     * would not fit one stack. A {@code hint} is the recipe tested first; any other recipe is still found when it no
+     * longer matches.
      */
-    static Plan resolve(Level level, List<ItemStack> kinds) {
+    static Plan resolve(Level level, List<ItemStack> kinds, Optional<ResourceLocation> hint) {
         CraftingInput input = CraftingInput.ofPositioned(3, 3, kinds).input();
         if (input.isEmpty()) return new Plan.Refused(NO_RECIPE);
         Optional<RecipeHolder<CraftingRecipe>> found =
-                level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
+                level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level, hint.orElse(null));
         if (found.isEmpty()) return new Plan.Refused(NO_RECIPE);
         CraftingRecipe recipe = found.get().value();
         if (recipe.isSpecial()) return new Plan.Refused(SPECIAL);

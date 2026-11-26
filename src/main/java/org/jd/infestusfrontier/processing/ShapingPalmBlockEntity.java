@@ -16,6 +16,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -65,7 +66,10 @@ final class ShapingPalmBlockEntity extends BlockEntity
     static final Refusal NO_ROTE = new Refusal("processing.palm_no_rote");
     /** The pattern changes only between cycles. */
     static final Refusal CYCLE_RUNNING = new Refusal("processing.palm_select_running");
-    /** Ticks between two attempts to start a cycle that nothing has changed for. */
+    /**
+     * Ticks between two attempts to start a cycle that nothing has changed for. A full tray and too little biomass do
+     * not wait for it: only a change to the Palm or a recipe reload can lift them.
+     */
     static final int RETRY_TICKS = 20;
 
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
@@ -121,6 +125,13 @@ final class ShapingPalmBlockEntity extends BlockEntity
     private boolean dirty = true;
     /** Ticks until a refused attempt is made again when nothing changes. */
     private int cooldown;
+    /** The last attempt was refused for a full tray or too little biomass, so it is made again only on a change. */
+    private boolean waits;
+    /**
+     * The recipe manager the Palm last saw. A completed data reload installs a new manager, so a different one means
+     * the recipes may have changed and the Palm looks again.
+     */
+    private @Nullable RecipeManager recipes;
 
     private PalmStatus judged = PalmStatus.NO_PATTERN;
 
@@ -262,7 +273,7 @@ final class ShapingPalmBlockEntity extends BlockEntity
         List<ItemStack> kinds = grid.stream()
                 .map(stack -> stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1))
                 .toList();
-        return switch (PalmPlan.resolve(level, kinds)) {
+        return switch (PalmPlan.resolve(level, kinds, Optional.empty())) {
             case PalmPlan.Plan.Refused refused -> Optional.of(refused.why());
             case PalmPlan.Plan.Found found -> {
                 pattern = Optional.of(new PalmRote.Pattern(kinds, found.recipe(), found.result()));
@@ -334,17 +345,38 @@ final class ShapingPalmBlockEntity extends BlockEntity
         palm.show();
         if (!palm.rote || palm.saved.unreadable() || !(level instanceof ServerLevel server)) return;
         if (!Organs.hasFoundation(level, pos)) return;
+        palm.noticeReload(server);
         if (palm.cycle.isPresent()) palm.work(server);
         else palm.begin(server);
     }
 
-    /** True when an attempt may be made now: something changed, or the retry interval is up. */
+    /**
+     * True when an attempt may be made now: something changed, or the retry interval is up for a refusal that does not
+     * wait for a change.
+     */
     private boolean due() {
         if (dirty) {
             dirty = false;
             return true;
         }
+        if (waits) return false;
         return cooldown-- <= 0;
+    }
+
+    private void noticeReload(ServerLevel server) {
+        RecipeManager current = server.getRecipeManager();
+        if (current == recipes) return;
+        recipes = current;
+        dirty = true;
+    }
+
+    /**
+     * Judges a refusal that only a change to the tray, the tank or the grid, or a recipe reload, can lift. A restock
+     * still owed keeps the retry interval, so the network is asked again.
+     */
+    private void waitFor(PalmStatus why, boolean reachedNetwork) {
+        judged = why;
+        waits = reachedNetwork;
     }
 
     /** One loaded tick of the cycle; a finished cycle delivers its products when the tray has room. */
@@ -394,14 +426,17 @@ final class ShapingPalmBlockEntity extends BlockEntity
     }
 
     /**
-     * Starts a cycle when every condition holds: the grid is the pattern, 10 BU is in the tank, the recipe and its
-     * result are what Select recorded, and the tray has room for the result and every remainder. Each failed
-     * attempt names its reason and waits for a change or {@value #RETRY_TICKS} ticks. A start is spent from the
-     * shared per-tick quota last, so a refused attempt costs none; a denied start tries again within a few ticks.
+     * Starts a cycle when every condition holds: the grid is the pattern, 10 BU is in the tank, the tray has room for
+     * the recorded result, the recipe and its result are what Select recorded, and the tray has room for the result
+     * and every remainder. Tray room is checked before the recipe lookup, which tries the recorded recipe first. Each
+     * failed attempt names its reason and waits for a change or {@value #RETRY_TICKS} ticks; a full tray and too
+     * little biomass wait for a change or a recipe reload only. A start is spent from the shared per-tick quota last,
+     * so a refused attempt costs none; a denied start tries again within a few ticks.
      */
     private void begin(ServerLevel server) {
         if (!due()) return;
         cooldown = RETRY_TICKS;
+        waits = false;
         if (pattern.isEmpty()) return;
         PalmRote.Pattern recorded = pattern.get();
         boolean reachedNetwork = supply(server);
@@ -410,17 +445,22 @@ final class ShapingPalmBlockEntity extends BlockEntity
             return;
         }
         if (!biomass.stored().atLeast(PalmRote.COST)) {
-            judged = PalmStatus.NO_BIOMASS;
+            waitFor(PalmStatus.NO_BIOMASS, reachedNetwork);
             return;
         }
-        if (!(PalmPlan.resolve(server, recorded.kinds()) instanceof PalmPlan.Plan.Found found)
+        if (PalmPlan.place(tray, recorded.result(), List.of()).isEmpty()) {
+            waitFor(PalmStatus.TRAY_FULL, reachedNetwork);
+            return;
+        }
+        if (!(PalmPlan.resolve(server, recorded.kinds(), Optional.of(recorded.recipe()))
+                        instanceof PalmPlan.Plan.Found found)
                 || !found.recipe().equals(recorded.recipe())
                 || !ItemStack.matches(found.result(), recorded.result())) {
             judged = PalmStatus.RECIPE_CHANGED;
             return;
         }
         if (PalmPlan.place(tray, found.result(), found.remainders()).isEmpty()) {
-            judged = PalmStatus.TRAY_FULL;
+            waitFor(PalmStatus.TRAY_FULL, reachedNetwork);
             return;
         }
         if (!server.getServer()
@@ -523,6 +563,7 @@ final class ShapingPalmBlockEntity extends BlockEntity
         restockOwed = state.restockOwed();
         dirty = true;
         cooldown = 0;
+        waits = false;
     }
 
     /**

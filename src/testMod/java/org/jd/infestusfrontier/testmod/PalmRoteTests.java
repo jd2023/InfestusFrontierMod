@@ -8,8 +8,10 @@ import static org.jd.infestusfrontier.testmod.TestBlockEntities.reload;
 import static org.jd.infestusfrontier.testmod.TestStacks.stack;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -39,6 +41,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jd.infestusfrontier.core.foundation.Biomass;
+import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.logistics.LogisticsModule;
 import org.jd.infestusfrontier.logistics.MouthMode;
 import org.jd.infestusfrontier.logistics.Port;
@@ -73,6 +76,10 @@ public final class PalmRoteTests {
     private static final int TICKS = PalmRote.TICKS;
     /** Longer than the Palm's retry interval. */
     private static final int RETRY_WAIT = 30;
+    /** The Palm's retry interval, {@code ShapingPalmBlockEntity.RETRY_TICKS}. */
+    private static final int RETRY_TICKS = 20;
+    /** How late a start may come after the change that allows it. */
+    private static final int START_BOUND = RETRY_TICKS + 5;
 
     private PalmRoteTests() {}
 
@@ -201,6 +208,48 @@ public final class PalmRoteTests {
     private static boolean started(GameTestHelper h, BlockPos at) {
         PalmRote state = rote(h, at);
         return state.cycle().isPresent() || state.cycles() > 0;
+    }
+
+    /** Puts {@code stack} in tray slot {@code slot} through the menu's tray, which tells the Palm. */
+    private static void putInTray(GameTestHelper h, BlockPos at, int slot, ItemStack stack) {
+        MenuPlayer player = open(h, at, "palm_rote_tray");
+        player.containerMenu.getSlot(ShapingPalmMenu.FIRST_TRAY + slot).set(stack);
+        player.closeContainer();
+    }
+
+    /**
+     * Empties tray slot {@code slot} without telling the Palm: the live stack is shrunk to nothing, so only a Palm that
+     * looks again on its own timer could see the room.
+     */
+    private static void emptyTraySilently(GameTestHelper h, BlockPos at, int slot) {
+        MenuPlayer player = open(h, at, "palm_rote_silent_tray");
+        player.containerMenu
+                .getSlot(ShapingPalmMenu.FIRST_TRAY + slot)
+                .getItem()
+                .setCount(0);
+        player.closeContainer();
+    }
+
+    /** Sets the Palm's tank to {@code units} BU without telling the Palm, past its package. */
+    private static void fuelSilently(GameTestHelper h, BlockPos at, int units) {
+        try {
+            Field tank = h.getBlockEntity(at).getClass().getDeclaredField("biomass");
+            tank.setAccessible(true);
+            tank.set(h.getBlockEntity(at), new BiomassTank(Biomass.of(units), Biomass.of(0), PalmRote.CAPACITY));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Fails the test when the Palm at {@code at} has not started a cycle {@link #START_BOUND} ticks after
+     * {@code since[0]}, once that is set.
+     */
+    private static void startsWithinBound(GameTestHelper h, BlockPos at, long[] since, String what) {
+        h.onEachTick(() -> {
+            if (since[0] >= 0 && h.getTick() - since[0] > START_BOUND && !started(h, at))
+                h.fail("no cycle started within " + START_BOUND + " ticks of " + what);
+        });
     }
 
     private static ChestBlockEntity chest(GameTestHelper h, BlockPos at, ItemStack... contents) {
@@ -462,6 +511,97 @@ public final class PalmRoteTests {
                     h.assertTrue(rote(h, at).cycle().isPresent(), "a feed of 10 BU starts the next cycle at once");
                     h.assertValueEqual(fuelHeld(h, at), 0, "and is all spent");
                     h.assertTrue(ports.extractItem(9, 64, true).getCount() == 4, "the first four sticks still wait");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 300)
+    public static void aFullTrayStartsTheNextCycleWithinTheRetryIntervalOfBeingEmptied(GameTestHelper h) {
+        BlockPos at = rotePalm(h);
+        fuel(h, at, 100);
+        fill(h, at, stickGrid(2));
+        putInTray(h, at, 0, stack(Items.STICK, 64));
+        h.assertValueEqual(select(h, at), STATUS + "selected", "the sticks are selected");
+        IItemHandler ports = ports(h, at);
+        long[] emptied = {-1};
+        startsWithinBound(h, at, emptied, "the tray being emptied");
+        h.startSequence()
+                .thenExecuteAfter(2 * RETRY_TICKS + 5, () -> {
+                    h.assertFalse(started(h, at), "a full tray starts nothing");
+                    h.assertValueEqual(status(h, at), PalmStatus.TRAY_FULL, "the Palm says the tray is full");
+                    h.assertValueEqual(fuelHeld(h, at), 100, "and spent nothing");
+                    h.assertValueEqual(ports.extractItem(9, 64, false).getCount(), 64, "the tray is emptied");
+                    emptied[0] = h.getTick();
+                })
+                .thenWaitUntil(() -> h.assertTrue(started(h, at), "the next cycle starts"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(fuelHeld(h, at), 90, "paying 10 BU");
+                    h.assertValueEqual(inGrid(h, at, Items.OAK_PLANKS), 2, "and one of each plank");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty", timeoutTicks = 300)
+    public static void aPalmShortOfBiomassStartsWithinTheRetryIntervalOfBiomassArriving(GameTestHelper h) {
+        BlockPos at = rotePalm(h);
+        fuel(h, at, 5);
+        fill(h, at, stickGrid(2));
+        h.assertValueEqual(select(h, at), STATUS + "selected", "the sticks are selected");
+        long[] arrived = {-1};
+        startsWithinBound(h, at, arrived, "biomass arriving");
+        h.startSequence()
+                .thenExecuteAfter(2 * RETRY_TICKS + 5, () -> {
+                    h.assertFalse(started(h, at), "5 BU starts nothing");
+                    h.assertValueEqual(status(h, at), PalmStatus.NO_BIOMASS, "the Palm says it needs biomass");
+                    h.assertValueEqual(inGrid(h, at, Items.OAK_PLANKS), 4, "and keeps its planks");
+                    fuel(h, at, 5);
+                    arrived[0] = h.getTick();
+                })
+                .thenWaitUntil(() -> h.assertTrue(started(h, at), "the cycle starts"))
+                .thenExecute(() -> h.assertValueEqual(fuelHeld(h, at), 0, "paying the 10 BU"))
+                .thenSucceed();
+    }
+
+    /**
+     * A full tray and an empty tank are not looked at again on the retry timer: room or biomass the Palm is not told
+     * about starts nothing for several intervals, and a completed recipe reload makes both look again. Runs in a batch
+     * of its own because it reloads the server's data; see {@link RecipeReloads}.
+     */
+    @GameTest(
+            templateNamespace = "infestusfrontier_tests",
+            template = "empty",
+            batch = "palm_rote_reload",
+            timeoutTicks = 1200)
+    public static void aWaitingPalmIsNotRetriedOnTheTimerAndARecipeReloadWakesIt(GameTestHelper h) {
+        BlockPos full = rotePalm(h, AT);
+        fuel(h, full, 100);
+        fill(h, full, stickGrid(2));
+        putInTray(h, full, 0, stack(Items.STICK, 64));
+        h.assertValueEqual(select(h, full), STATUS + "selected", "the first Palm selects sticks");
+        BlockPos hungry = rotePalm(h, new BlockPos(5, 2, 4));
+        fill(h, hungry, stickGrid(2));
+        h.assertValueEqual(select(h, hungry), STATUS + "selected", "the second Palm selects sticks");
+        CompletableFuture<?>[] reload = new CompletableFuture<?>[1];
+        h.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    h.assertValueEqual(status(h, full), PalmStatus.TRAY_FULL, "the first Palm waits for room");
+                    h.assertValueEqual(status(h, hungry), PalmStatus.NO_BIOMASS, "the second waits for biomass");
+                    emptyTraySilently(h, full, 0);
+                    fuelSilently(h, hungry, 10);
+                })
+                .thenExecuteAfter(3 * RETRY_TICKS, () -> {
+                    h.assertFalse(started(h, full), "room it was not told about starts nothing on the timer");
+                    h.assertFalse(started(h, hungry), "nor does biomass it was not told about");
+                    reload[0] = RecipeReloads.reload(h.getLevel().getServer());
+                })
+                .thenWaitUntil(() -> {
+                    if (reload[0].isCompletedExceptionally()) h.fail("the reload failed");
+                    h.assertTrue(reload[0].isDone(), "the reload has not completed");
+                })
+                .thenExecuteAfter(5, () -> {
+                    h.assertTrue(started(h, full), "after the reload the first Palm looks again and starts");
+                    h.assertTrue(started(h, hungry), "and so does the second");
+                    h.assertValueEqual(fuelHeld(h, hungry), 0, "paying its 10 BU");
                 })
                 .thenSucceed();
     }
