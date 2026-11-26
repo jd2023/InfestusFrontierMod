@@ -20,8 +20,11 @@ final class LivingArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>>
         EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
 
-    LivingArmorLayer(RenderLayerParent<T, M> parent) {
+    private final LivingArmor living;
+
+    LivingArmorLayer(RenderLayerParent<T, M> parent, LivingArmor living) {
         super(parent);
+        this.living = living;
     }
 
     @Override
@@ -40,7 +43,7 @@ final class LivingArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>>
         for (EquipmentSlot slot : SLOTS) {
             ItemStack stack = wearer.getItemBySlot(slot);
             if (!(stack.getItem() instanceof ArmorItem armor) || armor.getEquipmentSlot() != slot) continue;
-            LivingArmorModel model = LivingArmor.model(stack.getItem());
+            LivingArmorModel model = living.model(stack.getItem());
             if (model == null) continue;
             getParentModel().copyPropertiesTo((HumanoidModel<T>) (HumanoidModel<?>) model);
             model.render(poseStack, buffers, light, stack, slot, ageInTicks, wearer.getId());

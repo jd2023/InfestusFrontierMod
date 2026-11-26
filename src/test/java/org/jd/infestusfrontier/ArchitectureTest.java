@@ -1,11 +1,14 @@
 package org.jd.infestusfrontier;
 
 import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleNameEndingWith;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -160,6 +163,23 @@ class ArchitectureTest {
                 .haveSimpleNameEndingWith("BlockEntity")
                 .should()
                 .notBePublic()
+                .check(mod);
+    }
+
+    /** ARCHITECTURE "Engine boundary": no static mutable state. A static field is a constant or a registration. */
+    @Test
+    void staticFieldsAreFinal() {
+        fields().that().areStatic().should().beFinal().check(mod);
+    }
+
+    /** A final static field still holds mutable state when it is a per-thread value or an atomic. */
+    @Test
+    void staticFieldsHoldNoThreadLocalOrAtomic() {
+        noFields()
+                .that()
+                .areStatic()
+                .should()
+                .haveRawType(assignableTo(ThreadLocal.class).or(resideInAPackage("java.util.concurrent.atomic")))
                 .check(mod);
     }
 }

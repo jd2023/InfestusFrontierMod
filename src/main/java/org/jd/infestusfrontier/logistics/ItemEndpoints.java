@@ -21,18 +21,18 @@ record ItemEndpoints(Ranking<BlockPos> takers, Ranking<BlockPos> givers) {
     static ItemEndpoints build(ServerLevel level, NetworkIndex.Component<NetworkTopology.Node> component) {
         List<Delivery.Destination<BlockPos>> takers = new ArrayList<>();
         List<Delivery.Destination<BlockPos>> givers = new ArrayList<>();
-        RoutingCounts.add(RoutingCounts.Step.NODES, component.nodes().size());
+        RoutingCounts.add(level, RoutingCounts.Step.NODES, component.nodes().size());
         for (NetworkTopology.Node node : component.nodes()) {
             if (node.faces() != (63 ^ NetworkTopology.bit(Direction.UP))) continue;
-            RoutingCounts.add(RoutingCounts.Step.LOOKUPS, 1);
+            RoutingCounts.add(level, RoutingCounts.Step.LOOKUPS, 1);
             if (!level.hasChunkAt(node.pos())) continue;
             if (!(level.getBlockEntity(node.pos()) instanceof MouthBlockEntity mouth)) continue;
             Delivery.Destination<BlockPos> entry = new Delivery.Destination<>(node.pos(), mouth.priority());
             if (mouth.mode().takes()) takers.add(entry);
             if (mouth.mode().gives()) givers.add(entry);
         }
-        RoutingCounts.add(RoutingCounts.Step.RANKED, takers.size() + givers.size());
-        RoutingCounts.add(RoutingCounts.Step.BUILDS, 1);
+        RoutingCounts.add(level, RoutingCounts.Step.RANKED, takers.size() + givers.size());
+        RoutingCounts.add(level, RoutingCounts.Step.BUILDS, 1);
         return new ItemEndpoints(new Ranking<>(takers), new Ranking<>(givers));
     }
 }

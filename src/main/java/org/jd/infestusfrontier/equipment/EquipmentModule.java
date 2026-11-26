@@ -28,6 +28,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -36,6 +37,7 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jd.infestusfrontier.InfestusFrontier;
 import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
@@ -64,6 +66,12 @@ public final class EquipmentModule {
             DeferredRegister.create(Registries.MENU, InfestusFrontier.MOD_ID);
     public static final DeferredHolder<MenuType<?>, MenuType<FuelPapillaMenu>> FUEL_PAPILLA_MENU =
             MENUS.register("fuel_papilla", () -> IMenuTypeExtension.create(FuelPapillaMenu::new));
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, InfestusFrontier.MOD_ID);
+    /** True on a player while their Contractile tool breaks the blocks round a mined one, so those do not spread. */
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> SPREADING = ATTACHMENTS.register(
+            "spreading", () -> AttachmentType.builder(() -> false).build());
+
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, InfestusFrontier.MOD_ID);
 
@@ -218,6 +226,7 @@ public final class EquipmentModule {
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
         MENUS.register(modBus);
+        ATTACHMENTS.register(modBus);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) ->
                     event.enqueueWork(() -> {
@@ -231,20 +240,13 @@ public final class EquipmentModule {
                     }));
             modBus.addListener((RegisterMenuScreensEvent event) ->
                     event.register(FUEL_PAPILLA_MENU.get(), FuelPapillaScreen::new));
-            LivingArmor.register(
-                    modBus,
+            LivingArmor armor = new LivingArmor(modBus);
+            armor.register(
                     ResourceLocation.fromNamespaceAndPath(InfestusFrontier.MOD_ID, "dormant"),
-                    DORMANT_HOOD,
-                    DORMANT_THORAX,
-                    DORMANT_LEGWRAPS,
-                    DORMANT_TREADS);
-            LivingArmor.register(
-                    modBus,
+                    List.of(DORMANT_HOOD, DORMANT_THORAX, DORMANT_LEGWRAPS, DORMANT_TREADS));
+            armor.register(
                     ResourceLocation.fromNamespaceAndPath(InfestusFrontier.MOD_ID, "awakened"),
-                    AWAKENED_HOOD,
-                    AWAKENED_THORAX,
-                    AWAKENED_LEGWRAPS,
-                    AWAKENED_TREADS);
+                    List.of(AWAKENED_HOOD, AWAKENED_THORAX, AWAKENED_LEGWRAPS, AWAKENED_TREADS));
         }
         // a water cauldron washes the dye off, as it washes leather: vanilla's own interaction, listed for these items
         modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {

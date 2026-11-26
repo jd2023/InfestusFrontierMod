@@ -1,6 +1,5 @@
 package org.jd.infestusfrontier.foundation.render;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,47 +24,44 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Client side of living armor: vanilla armor (its layer, dye, trims and glint drawn by the vanilla armor layer) with
- * growths on top, drawn by {@link LivingArmorLayer} on every humanoid renderer. A module calls {@link #register} on
- * the client with each set's id and its four pieces; a set's growths are read on first use and dropped when
- * resources reload.
+ * growths on top, drawn by {@link LivingArmorLayer} on every humanoid renderer. A module creates one on the client
+ * and calls {@link #register} with each set's id and its four pieces; a set's growths are read on first use and
+ * dropped when resources reload.
  */
 public final class LivingArmor {
     private static final int WHITE = 0xFFFFFF;
+    private final IEventBus modBus;
     /** Which set each piece belongs to, filled when the items exist. */
-    private static final Map<Item, ResourceLocation> SETS = new HashMap<>();
+    private final Map<Item, ResourceLocation> sets = new HashMap<>();
 
-    private static final Map<ResourceLocation, LivingArmorModel> MODELS = new HashMap<>();
-    private static boolean shared;
+    private final Map<ResourceLocation, LivingArmorModel> models = new HashMap<>();
 
-    private LivingArmor() {}
+    /** Adds the growth layer to the renderers and drops the read growths when resources reload. */
+    public LivingArmor(IEventBus modBus) {
+        this.modBus = modBus;
+        modBus.addListener((RegisterClientReloadListenersEvent event) ->
+                event.registerReloadListener((ResourceManagerReloadListener) resources -> models.clear()));
+        modBus.addListener(this::addLayers);
+    }
 
-    /** The set {@code id} reads its growths from {@code assets/<ns>/armor/<path>.json}. */
-    @SafeVarargs
-    public static void register(IEventBus modBus, ResourceLocation id, Supplier<? extends Item>... pieces) {
-        // copied element by element: the lambdas below must not capture the generic varargs array itself
-        List<Supplier<? extends Item>> suppliers = new ArrayList<>(pieces.length);
-        for (Supplier<? extends Item> piece : pieces) suppliers.add(piece);
+    /** The set {@code id} of {@code pieces} reads its growths from {@code assets/<ns>/armor/<path>.json}. */
+    public void register(ResourceLocation id, List<? extends Supplier<? extends Item>> pieces) {
         modBus.addListener((RegisterClientExtensionsEvent event) -> {
-            Item[] items = suppliers.stream().map(Supplier::get).toArray(Item[]::new);
-            for (Item item : items) SETS.put(item, id);
+            Item[] items = pieces.stream().map(Supplier::get).toArray(Item[]::new);
+            for (Item item : items) sets.put(item, id);
             event.registerItem(UNDYED_IS_WHITE, items);
         });
         // the icons' layer0 is the dyeable part, tinted as vanilla tints leather; layer1 keeps its colours
         modBus.addListener((RegisterColorHandlersEvent.Item event) -> event.register(
                 (stack, tint) -> tint == 0 ? FastColor.ARGB32.opaque(DyedItemColor.getOrDefault(stack, WHITE)) : -1,
-                suppliers.stream().map(Supplier::get).toArray(Item[]::new)));
-        if (shared) return;
-        shared = true;
-        modBus.addListener((RegisterClientReloadListenersEvent event) ->
-                event.registerReloadListener((ResourceManagerReloadListener) resources -> MODELS.clear()));
-        modBus.addListener(LivingArmor::addLayers);
+                pieces.stream().map(Supplier::get).toArray(Item[]::new)));
     }
 
     /** The growths model for a piece of living armor, or null for any other item. */
-    static @Nullable LivingArmorModel model(Item item) {
-        ResourceLocation id = SETS.get(item);
+    @Nullable LivingArmorModel model(Item item) {
+        ResourceLocation id = sets.get(item);
         if (id == null) return null;
-        return MODELS.computeIfAbsent(
+        return models.computeIfAbsent(
                 id,
                 key -> new LivingArmorModel(
                         ArmorGrowths.load(Minecraft.getInstance().getResourceManager(), key)));
@@ -73,13 +69,14 @@ public final class LivingArmor {
 
     /** Every humanoid renderer, players' included, gets the growth layer beside its vanilla armor layer. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void addLayers(EntityRenderersEvent.AddLayers event) {
+    private void addLayers(EntityRenderersEvent.AddLayers event) {
         for (var skin : event.getSkins())
             if (event.getSkin(skin) instanceof LivingEntityRenderer renderer)
-                renderer.addLayer(new LivingArmorLayer(renderer));
+                renderer.addLayer(new LivingArmorLayer(renderer, this));
         for (EntityType<?> type : event.getEntityTypes())
             if (event.getRenderer(type) instanceof LivingEntityRenderer renderer
-                    && renderer.getModel() instanceof HumanoidModel) renderer.addLayer(new LivingArmorLayer(renderer));
+                    && renderer.getModel() instanceof HumanoidModel)
+                renderer.addLayer(new LivingArmorLayer(renderer, this));
     }
 
     /** Undyed, a set keeps its own colours instead of vanilla's leather brown. */

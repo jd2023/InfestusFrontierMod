@@ -1,8 +1,11 @@
 package org.jd.infestusfrontier.logistics;
 
+import java.util.Arrays;
+import net.minecraft.world.level.Level;
+
 /**
- * Work the item routing does, counted where it is done, so that a test can bound it exactly. Counts only; nothing
- * reads them to decide anything. Server thread only.
+ * Work the item routing does in one level, counted where it is done, so that a test can bound it exactly. Held on the
+ * level as an unsaved attachment. Counts only; nothing reads them to decide anything. Server thread only.
  */
 public final class RoutingCounts {
     public enum Step {
@@ -18,19 +21,21 @@ public final class RoutingCounts {
         INVENTORY
     }
 
-    private static final long[] COUNTS = new long[Step.values().length];
+    private final long[] counts = new long[Step.values().length];
 
-    private RoutingCounts() {}
+    RoutingCounts() {}
 
-    static void add(Step step, int amount) {
-        COUNTS[step.ordinal()] += amount;
+    static void add(Level level, Step step, int amount) {
+        long[] counts = level.getData(LogisticsModule.ROUTING_COUNTS).counts;
+        counts[step.ordinal()] = Math.addExact(counts[step.ordinal()], amount);
     }
 
-    public static long get(Step step) {
-        return COUNTS[step.ordinal()];
+    /** The {@code step} work done in {@code level} since it loaded or was last {@link #reset}. */
+    public static long get(Level level, Step step) {
+        return level.getData(LogisticsModule.ROUTING_COUNTS).counts[step.ordinal()];
     }
 
-    public static void reset() {
-        java.util.Arrays.fill(COUNTS, 0);
+    public static void reset(Level level) {
+        Arrays.fill(level.getData(LogisticsModule.ROUTING_COUNTS).counts, 0);
     }
 }

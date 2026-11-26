@@ -213,7 +213,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
         int look = Math.min(SOURCE_SLOTS, slots);
         for (int n = 0; n < look && offers > 0; n++) {
             int slot = (sourceCursor + n) % slots;
-            RoutingCounts.add(RoutingCounts.Step.INVENTORY, 1);
+            RoutingCounts.add(level, RoutingCounts.Step.INVENTORY, 1);
             ItemStack offered = source.extractItem(slot, TRANSFER_SIZE, true);
             if (offered.isEmpty() || !permits(offered)) continue;
             int allowed = amount == 0
@@ -223,7 +223,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
             ItemStack wanted = offered.copyWithCount(allowed);
             Optional<Taker> taker = taker(order.get(), wanted);
             if (taker.isEmpty()) continue;
-            RoutingCounts.add(RoutingCounts.Step.INVENTORY, 1);
+            RoutingCounts.add(level, RoutingCounts.Step.INVENTORY, 1);
             ItemStack taken = source.extractItem(slot, taker.get().room(), false);
             if (taken.isEmpty()) continue;
             remainder = destination(taker.get().pos()).map(m -> m.accept(taken)).orElse(taken);
@@ -284,7 +284,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     Optional<MouthBlockEntity> destination(BlockPos pos) {
-        RoutingCounts.add(RoutingCounts.Step.LOOKUPS, 1);
+        RoutingCounts.add(level, RoutingCounts.Step.LOOKUPS, 1);
         if (!level.hasChunkAt(pos)) return Optional.empty();
         return level.getBlockEntity(pos) instanceof MouthBlockEntity mouth ? Optional.of(mouth) : Optional.empty();
     }
@@ -301,7 +301,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
         if (saved.unreadable() || !mode().takes() || !permits(stack)) return 0;
         IItemHandler store = partner();
         if (store == null) return 0;
-        RoutingCounts.add(RoutingCounts.Step.INVENTORY, 1);
+        RoutingCounts.add(level, RoutingCounts.Step.INVENTORY, 1);
         int allowed = Delivery.intakeRoom(amount, amount == 0 ? 0 : ItemStores.count(store, stack), stack.getCount());
         if (allowed == 0) return 0;
         return allowed
@@ -319,7 +319,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
         if (saved.unreadable() || !mode().gives() || !permits(kind) || limit <= 0) return ItemStack.EMPTY;
         IItemHandler store = partner();
         if (store == null) return ItemStack.EMPTY;
-        RoutingCounts.add(RoutingCounts.Step.INVENTORY, 1);
+        RoutingCounts.add(level, RoutingCounts.Step.INVENTORY, 1);
         int allowed = amount == 0
                 ? limit
                 : Math.min(limit, Delivery.outputAllowance(amount, ItemStores.count(store, kind), limit));
@@ -352,7 +352,7 @@ final class MouthBlockEntity extends BlockEntity implements MenuProvider {
         int room = room(stack);
         if (room == 0) return stack;
         IItemHandler store = partner();
-        RoutingCounts.add(RoutingCounts.Step.INVENTORY, 1);
+        RoutingCounts.add(level, RoutingCounts.Step.INVENTORY, 1);
         int inserted = room
                 - ItemStores.insert(store, stack.copyWithCount(room), false).getCount();
         return stack.copyWithCount(stack.getCount() - inserted);

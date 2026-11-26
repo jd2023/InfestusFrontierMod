@@ -32,8 +32,6 @@ import org.jd.infestusfrontier.equipment.api.Reserves;
 final class LivingTools {
     /** A carried tool mends on the ticks that are a multiple of this. */
     static final int MEND_TICKS = 20;
-    /** True while a spread is breaking its neighbours, so their breaking does not spread again. */
-    private static final ThreadLocal<Boolean> SPREADING = ThreadLocal.withInitial(() -> false);
 
     private LivingTools() {}
 
@@ -68,16 +66,16 @@ final class LivingTools {
      */
     static void spread(ItemStack stack, Level level, BlockPos pos, BlockState mined, LivingEntity miner) {
         if (level.isClientSide
-                || SPREADING.get()
                 || !stack.isCorrectToolForDrops(mined)
                 || stack.getDestroySpeed(mined) <= 1.0F
                 || !(miner instanceof ServerPlayer player)
+                || player.getData(EquipmentModule.SPREADING)
                 || stack.get(EquipmentModule.TOOL_MUTATION.get()) != ToolMutation.CONTRACTILE) return;
         Optional<BiomassTank> reserve = Reserves.of(stack);
         if (reserve.isEmpty()) return;
         int left = LivingTool.spreads(reserve.get().stored().units());
         if (left == 0) return;
-        SPREADING.set(true);
+        player.setData(EquipmentModule.SPREADING, true);
         try {
             for (BlockPos next : around(pos, facing(player, pos))) {
                 if (left == 0 || stack.isEmpty() || player.getMainHandItem() != stack) return;
@@ -92,7 +90,7 @@ final class LivingTools {
                 left--;
             }
         } finally {
-            SPREADING.set(false);
+            player.removeData(EquipmentModule.SPREADING);
         }
     }
 

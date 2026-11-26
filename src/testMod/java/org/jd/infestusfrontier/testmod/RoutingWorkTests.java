@@ -28,10 +28,10 @@ import org.jd.infestusfrontier.logistics.api.LogisticsCapabilities;
 /**
  * The work item routing does, counted where it is done ({@link RoutingCounts}). An organ's Mouth is a Mouth in Both
  * mode with no store, called through {@link ItemAccess} in one tick so that Mouth pulses cannot fall inside a measured
- * call. The far Mouths take only (Intake), so they never pulse. Each test has its own batch: the counts are global.
- * What every admitted call may do on a settled network: look at {@link ItemAccess#CANDIDATES} far Mouths at most, and
- * walk, rank and build nothing. A call the shared admission refuses does no routing work at all. Counts only; no
- * timing is measured here.
+ * call. The far Mouths take only (Intake), so they never pulse. Each test has its own batch: the counts are kept per
+ * level, and the tests share one. What every admitted call may do on a settled network: look at
+ * {@link ItemAccess#CANDIDATES} far Mouths at most, and walk, rank and build nothing. A call the shared admission
+ * refuses does no routing work at all. Counts only; no timing is measured here.
  */
 @GameTestHolder("infestusfrontier_tests")
 @PrefixGameTestTemplate(false)
@@ -45,13 +45,14 @@ public final class RoutingWorkTests {
 
     /** The counts of one stretch of work. */
     private record Work(long nodes, long lookups, long ranked, long builds, long inventory) {
-        static Work now() {
+        static Work now(GameTestHelper h) {
+            ServerLevel level = h.getLevel();
             return new Work(
-                    RoutingCounts.get(Step.NODES),
-                    RoutingCounts.get(Step.LOOKUPS),
-                    RoutingCounts.get(Step.RANKED),
-                    RoutingCounts.get(Step.BUILDS),
-                    RoutingCounts.get(Step.INVENTORY));
+                    RoutingCounts.get(level, Step.NODES),
+                    RoutingCounts.get(level, Step.LOOKUPS),
+                    RoutingCounts.get(level, Step.RANKED),
+                    RoutingCounts.get(level, Step.BUILDS),
+                    RoutingCounts.get(level, Step.INVENTORY));
         }
 
         Work since(Work before) {
@@ -142,18 +143,18 @@ public final class RoutingWorkTests {
     /** One push of {@code count} of {@code item} by the Mouth at {@code door}, tallied. */
     private static void push(GameTestHelper h, Tally tally, ItemAccess door, Item item, int count, boolean simulate) {
         ItemStack stack = new ItemStack(item, count);
-        Work before = Work.now();
+        Work before = Work.now(h);
         ItemAccess.Sent sent = door.push(List.of(new ItemAccess.Offer(stack, count)), simulate);
-        Work spent = Work.now().since(before);
+        Work spent = Work.now(h).since(before);
         int moved = count - sent.rests().getFirst().getCount();
         tally.call(h, admitted(sent), spent, moved);
     }
 
     private static void pull(GameTestHelper h, Tally tally, ItemAccess door, Item item, int max) {
         ItemStack kind = new ItemStack(item);
-        Work before = Work.now();
+        Work before = Work.now(h);
         ItemAccess.Drawn drawn = door.pull(List.of(new ItemAccess.Want(kind, max, 0)));
-        Work spent = Work.now().since(before);
+        Work spent = Work.now(h).since(before);
         tally.call(
                 h,
                 drawn.consulted() && !drawn.why().equals(java.util.Optional.of(ItemAccess.BUSY)),
@@ -352,10 +353,10 @@ public final class RoutingWorkTests {
                         player.containerMenu.clickMenuButton(player, MouthMenu.PRIORITY_UP);
                     player.closeContainer();
                     Tally tally = new Tally();
-                    Work before = Work.now();
+                    Work before = Work.now(h);
                     ItemAccess.Sent first =
                             access.push(List.of(new ItemAccess.Offer(new ItemStack(Items.STICK, 4), 4)), false);
-                    Work rebuilt = Work.now().since(before);
+                    Work rebuilt = Work.now(h).since(before);
                     h.assertValueEqual(rebuilt.builds(), 1L, "the next call rebuilt the index once, saw " + rebuilt);
                     h.assertValueEqual(rebuilt.nodes(), 40L, "and walked the forty cells of the network once");
                     h.assertTrue(
@@ -412,14 +413,15 @@ public final class RoutingWorkTests {
         ItemAccess access = level.getCapability(LogisticsCapabilities.ITEM_ACCESS, base, null);
         Tally steady = new Tally();
         h.startSequence()
-                .thenExecute(RoutingCounts::reset)
+                .thenExecute(() -> RoutingCounts.reset(level))
                 .thenWaitUntil(() -> h.assertTrue(access.push(List.of(), true).consulted(), "the network is read"))
                 .thenExecute(() -> {
-                    long builds = RoutingCounts.get(Step.BUILDS);
+                    long builds = RoutingCounts.get(level, Step.BUILDS);
                     h.assertTrue(builds >= 1, "the endpoints were built");
                     h.assertValueEqual(
-                            RoutingCounts.get(Step.NODES), builds * 1024, "each build walked the 1,024 cells");
-                    h.assertValueEqual(RoutingCounts.get(Step.LOOKUPS), builds * 1024, "and read each Mouth once");
+                            RoutingCounts.get(level, Step.NODES), builds * 1024, "each build walked the 1,024 cells");
+                    h.assertValueEqual(
+                            RoutingCounts.get(level, Step.LOOKUPS), builds * 1024, "and read each Mouth once");
                 })
                 .thenIdle(SETTLE)
                 .thenWaitUntil(() -> {

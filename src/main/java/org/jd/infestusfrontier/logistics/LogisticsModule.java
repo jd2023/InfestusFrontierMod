@@ -58,6 +58,10 @@ public final class LogisticsModule {
     static final DeferredHolder<AttachmentType<?>, AttachmentType<NetworkWork>> SERVER_WORK = ATTACHMENTS.register(
             "server_network_work",
             () -> AttachmentType.builder(NetworkWork::new).build());
+    /** The routing work counted in a level; not saved. */
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<RoutingCounts>> ROUTING_COUNTS = ATTACHMENTS.register(
+            "routing_counts", () -> AttachmentType.builder(RoutingCounts::new).build());
+
     public static final DeferredBlock<MouthBlock> MOUTH = BLOCKS.registerBlock(
             "mouth",
             MouthBlock::new,
