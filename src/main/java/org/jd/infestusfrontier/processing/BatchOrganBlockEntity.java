@@ -70,6 +70,11 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
     static final Refusal NO_SLOT = new Refusal("processing.no_slot");
     /** The {@link #blocked()} bit for a batch that waits because the dirty tank cannot take its dirty water. */
     static final int DIRTY_FULL = 1 << BatchOrganContents.MAX_OUTPUTS;
+    /**
+     * A running batch marks the organ for saving when it starts, when it finishes, when it is delivered and, while it
+     * only advances, once in this many ticks; a save of the chunk loses less progress than this.
+     */
+    static final int SAVE_TICKS = 20;
 
     private static final MapCodec<BatchOrganContents> SAVED = BatchOrganContents.CODEC.fieldOf("contents");
 
@@ -86,7 +91,12 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
     private Optional<OrganBatch> batch = Optional.empty();
     private Optional<UUID> feeder = Optional.empty();
     private float experience;
-    /** True while something changed since the last look for a recipe, so a tick looks again at most once per change. */
+    /**
+     * True while something changed since the last look, so a tick looks again at most once per change: an idle organ
+     * for a batch it can start, a finished batch for room in the output. While a batch is held only the output, a
+     * load and the recipes set it, as the ingredients and tanks cannot help a batch that is already paid for; its
+     * delivery changes the output, so the organ then looks for the next batch with what came in meanwhile.
+     */
     private boolean retry = true;
     /**
      * The recipe manager the last look was made with. A completed data reload installs a new manager and a failed one
@@ -108,7 +118,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
         this.output = new ItemStackHandler(kind.outputs()) {
             @Override
             protected void onContentsChanged(int slot) {
-                changed();
+                outputChanged();
             }
         };
         this.ingredients = new ItemStackHandler(kind.slots()) {
@@ -127,7 +137,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
 
             @Override
             protected void onContentsChanged(int slot) {
-                changed();
+                inputChanged();
             }
         };
         this.water =
@@ -135,13 +145,23 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
                         kind.waterMb(), stack -> kind.waterMb() > 0 && stack.is(Fluids.WATER) && !saved.unreadable()) {
                     @Override
                     protected void onContentsChanged() {
-                        changed();
+                        inputChanged();
                     }
                 };
     }
 
-    private void changed() {
+    /**
+     * The output changed: a batch waiting for room to start or to be delivered may fit now. Its handler calls this, and
+     * so does a screen whose click changed an output stack in place.
+     */
+    void outputChanged() {
         retry = true;
+        setChanged();
+    }
+
+    /** The ingredients, the water or the biomass changed: an idle organ may start a batch now. */
+    private void inputChanged() {
+        if (batch.isEmpty()) retry = true;
         setChanged();
     }
 
@@ -264,18 +284,32 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
         if (organ.saved.unreadable() || !Organs.hasFoundation(level, pos)) return;
         if (organ.batch.isEmpty() && organ.retry) organ.start();
         if (organ.batch.isEmpty()) return;
-        organ.batch = OrganWork.tick(organ.batch, finished -> {
-            organ.blocked = organ.full(finished.slot(), finished.results());
-            if (organ.blocked != 0) return false; // no room: wait
-            List<ItemStack> results = finished.results();
-            for (int n = 0; n < results.size(); n++)
-                organ.output.insertItem(finished.slot() + n, results.get(n), false);
-            organ.history = organ.history.completed();
-            organ.experience = Math.min(BatchOrganContents.MAX_EXPERIENCE, organ.experience + finished.experience());
-            OrganWork.completed(level, organ.kind.blockId(), finished);
-            return true;
-        });
-        organ.setChanged();
+        boolean refused = organ.batch.get().isDone();
+        if (refused && !organ.retry) return; // the output had no room for it and has not changed since
+        organ.batch = OrganWork.tick(organ.batch, organ::deliver);
+        if (organ.batch.isEmpty() || !refused && marks(organ.batch.get().batch())) organ.setChanged();
+    }
+
+    /** Whether a batch that just advanced to {@code progress} marks the organ for saving. */
+    private static boolean marks(Batch progress) {
+        return progress.isDone() || progress.ticksDone() % SAVE_TICKS == 0;
+    }
+
+    /**
+     * Puts every result of {@code finished} into the output and counts the batch, or, when some slot has no room for
+     * its result, puts none: the full slots go into {@link #blocked} and the batch waits until the output or the
+     * recipes change. Returns whether the output took the results.
+     */
+    private boolean deliver(OrganBatch finished) {
+        retry = false;
+        List<ItemStack> results = finished.results();
+        blocked = full(finished.slot(), results);
+        if (blocked != 0) return false;
+        for (int n = 0; n < results.size(); n++) output.insertItem(finished.slot() + n, results.get(n), false);
+        history = history.completed();
+        experience = Math.min(BatchOrganContents.MAX_EXPERIENCE, experience + finished.experience());
+        OrganWork.completed(level, kind.blockId(), finished);
+        return true;
     }
 
     private void noticeReload(Level level) {
@@ -413,7 +447,7 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
         if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (!simulate && change instanceof Outcome.Done<BiomassTank> done) {
             biomass = done.value();
-            changed();
+            inputChanged();
         }
         return change;
     }

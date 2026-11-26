@@ -95,7 +95,9 @@ final class TestChunks {
         /** Genetic construct yards. */
         GENETIC_CONSTRUCT(320000, 320000, 64, 7),
         /** Gallery rigs from {@link GalleryRig#of}. */
-        GALLERY(330000, 350400, 64, 41);
+        GALLERY(330000, 350400, 64, 41),
+        /** A Bio-Furnace whose chunk is saved, unloaded and read back mid-batch. */
+        BATCH_ORGAN_UNLOAD(350000, 350000, 64, 1);
 
         /** How far from its slot's position a test may build or force chunks, along x and z. */
         static final int REACH = 512;

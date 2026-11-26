@@ -117,6 +117,16 @@ public final class BatchOrganMenu extends OrganMenu {
                     super.onTake(player, stack);
                     organ.ifPresent(entity -> entity.awardExperience(player));
                 }
+
+                /**
+                 * A shift-click that moves part of the stack shrinks it where it lies and only calls this, which the
+                 * handler never hears of; the organ still must, as a batch may wait for that room.
+                 */
+                @Override
+                public void setChanged() {
+                    super.setChanged();
+                    organ.ifPresent(BatchOrganBlockEntity::outputChanged);
+                }
             });
         }
         addPlayer(inventory, kind.strips());
