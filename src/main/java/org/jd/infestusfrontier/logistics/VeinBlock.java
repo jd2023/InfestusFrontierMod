@@ -89,7 +89,7 @@ public final class VeinBlock extends Block {
     @Override
     protected void neighborChanged(
             BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean moved) {
-        LogisticsModule.routesChanged(level, pos);
+        LogisticsModule.neighbourChanged(level, carrier, fromPos);
     }
 
     @Override

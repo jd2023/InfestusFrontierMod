@@ -70,13 +70,13 @@ public final class SeptumCrossingBlock extends Block {
                 + state.getValue(AXIS).getSerializedName());
     }
 
-    /** Its capabilities and its item network change with every state; NeoForge's caches and the Mouths must hear. */
     @Override
     protected void neighborChanged(
             BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean moved) {
-        LogisticsModule.routesChanged(level, pos);
+        LogisticsModule.neighbourChanged(level, state.getValue(Routes.CARRIER), fromPos);
     }
 
+    /** Its capabilities and its item network change with every state; NeoForge's caches and the Mouths must hear. */
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (level.isClientSide || old == state) return;

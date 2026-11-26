@@ -2,9 +2,13 @@ package org.jd.infestusfrontier.testmod;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,8 +23,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraft.world.level.storage.LevelResource;
@@ -37,6 +45,9 @@ import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.logistics.LogisticsModule;
 import org.jd.infestusfrontier.logistics.MouthBlock;
 import org.jd.infestusfrontier.logistics.MouthMode;
+import org.jd.infestusfrontier.logistics.SeptumCrossingBlock;
+import org.jd.infestusfrontier.logistics.VascularStitchBlock;
+import org.jd.infestusfrontier.logistics.VeinBlock;
 import org.jd.infestusfrontier.logistics.api.LogisticsCapabilities;
 import org.jd.infestusfrontier.storage.StorageModule;
 import org.jd.infestusfrontier.storage.api.BiomassFluids;
@@ -148,6 +159,192 @@ public final class NetworkTests {
         IFluidHandler tank = level.getCapability(Capabilities.FluidHandler.BLOCK, endpoint.east(), Direction.WEST);
         h.assertValueEqual(tank.getFluidInTank(0).getAmount(), 250, "only the accepted operation changed storage");
         h.succeed();
+    }
+
+    /**
+     * Route tissue reports its own placement, removal and state, so a lever toggled against a block beside a vein keeps
+     * the discovered component and leaves the saved topology clean, on a fluid and on an item route. Checked in the
+     * tick of the update: the topology is shared by the whole level.
+     */
+    @GameTest(template = "empty", batch = "network_neighbour_lever")
+    public static void aLeverBesideAVeinKeepsTheDiscoveredComponentAndTheSave(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        List<BlockPos> veins = List.of(h.absolutePos(new BlockPos(1, 2, 2)), h.absolutePos(new BlockPos(1, 2, 6)));
+        List<Block> tissue = List.of(LogisticsModule.BIOMASS_VEIN.get(), LogisticsModule.ITEM_VEIN.get());
+        BlockState lever = Blocks.LEVER
+                .defaultBlockState()
+                .setValue(LeverBlock.FACE, AttachFace.WALL)
+                .setValue(LeverBlock.FACING, Direction.EAST);
+        for (int n = 0; n < veins.size(); n++) {
+            level.setBlockAndUpdate(veins.get(n), tissue.get(n).defaultBlockState());
+            level.setBlockAndUpdate(veins.get(n).east(), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(veins.get(n).east(2), lever);
+        }
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    for (BlockPos vein : veins) h.assertValueEqual(status(level, vein), "ready", "network discovered");
+                })
+                .thenExecute(() -> {
+                    SavedData topology = topology(level);
+                    List<?> discovered = veins.stream()
+                            .map(vein -> network(level, vein).orElseThrow())
+                            .toList();
+                    topology.setDirty(false);
+                    for (BlockPos vein : veins) {
+                        BlockPos at = vein.east(2);
+                        ((LeverBlock) Blocks.LEVER).pull(level.getBlockState(at), level, at, null);
+                        h.assertTrue(level.getBlockState(at).getValue(LeverBlock.POWERED), "lever toggled");
+                    }
+                    h.assertFalse(topology.isDirty(), "the update leaves the saved topology clean");
+                    for (int n = 0; n < veins.size(); n++)
+                        h.assertTrue(
+                                network(level, veins.get(n)).orElse(null) == discovered.get(n),
+                                "the update keeps the discovered component of the " + tissue.get(n));
+                    h.assertFalse(topology.isDirty(), "reading the boundary again leaves it clean too");
+                })
+                .thenSucceed();
+    }
+
+    /** A store placed in air beside a discovered biomass route becomes an endpoint of that component, until broken. */
+    @GameTest(template = "empty", batch = "network_neighbour_store")
+    public static void aStorePlacedBesideAVeinIsAnEndpointOfTheSameComponentUntilBroken(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos vein = h.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos store = vein.above();
+        level.setBlockAndUpdate(vein, LogisticsModule.BIOMASS_VEIN.get().defaultBlockState());
+        IFluidHandler port = level.getCapability(Capabilities.FluidHandler.BLOCK, vein, Direction.WEST);
+        FluidStack fluid = BiomassFluids.of(Biomass.of(250));
+        Object[] discovered = new Object[1];
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(status(level, vein), "ready", "network discovered"))
+                .thenExecute(() -> {
+                    discovered[0] = network(level, vein).orElseThrow();
+                    h.assertValueEqual(endpoints(level, vein), List.of(), "no endpoint yet");
+                    h.assertTrue(level.getBlockState(store).isAir(), "the store goes into air");
+                    level.setBlockAndUpdate(
+                            store, StorageModule.BIOMASS_BLADDER.get().defaultBlockState());
+                })
+                .thenWaitUntil(() ->
+                        h.assertValueEqual(endpoints(level, vein), List.of(store), "the placed store is an endpoint"))
+                .thenExecute(() -> {
+                    h.assertTrue(
+                            network(level, vein).orElse(null) == discovered[0], "it joined the existing component");
+                    TestNetworkWork.unspent(level);
+                    h.assertValueEqual(
+                            port.fill(fluid, IFluidHandler.FluidAction.SIMULATE), 250, "the route offers into it");
+                    level.destroyBlock(store, false);
+                })
+                .thenWaitUntil(
+                        () -> h.assertValueEqual(endpoints(level, vein), List.of(), "the broken store is no endpoint"))
+                .thenExecute(() -> {
+                    h.assertTrue(network(level, vein).orElse(null) == discovered[0], "the component stays");
+                    TestNetworkWork.unspent(level);
+                    h.assertValueEqual(port.fill(fluid, IFluidHandler.FluidAction.SIMULATE), 0, "nothing to fill");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The queue of boundaries to read again holds at most NetworkTopology.MAX_KNOWN positions. A neighbour update it
+     * cannot hold is not dropped: the level's cached components are rediscovered, and their endpoints with them.
+     */
+    @GameTest(template = "empty", batch = "network_neighbour_limit")
+    public static void neighbourUpdatesBeyondTheBoundaryQueueLimitRediscoverTheNetwork(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos vein = h.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(vein, LogisticsModule.BIOMASS_VEIN.get().defaultBlockState());
+        level.setBlockAndUpdate(vein.east(), StorageModule.BIOMASS_BLADDER.get().defaultBlockState());
+        IFluidHandler port = level.getCapability(Capabilities.FluidHandler.BLOCK, vein, Direction.WEST);
+        FluidStack fluid = BiomassFluids.of(Biomass.of(250));
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(status(level, vein), "ready", "network discovered"))
+                .thenExecute(() -> {
+                    Object discovered = network(level, vein).orElseThrow();
+                    int limit = (int) field(topology(level), "MAX_KNOWN");
+                    ChunkPos chunk = new ChunkPos(vein);
+                    int reported = 0;
+                    for (BlockPos at : BlockPos.betweenClosed(
+                            chunk.getMinBlockX(),
+                            level.getMinBuildHeight(),
+                            chunk.getMinBlockZ(),
+                            chunk.getMaxBlockX(),
+                            level.getMaxBuildHeight() - 1,
+                            chunk.getMaxBlockZ())) {
+                        if (reported > limit) break;
+                        Block block = level.getBlockState(at).getBlock();
+                        if (block instanceof VeinBlock
+                                || block instanceof SeptumCrossingBlock
+                                || block instanceof VascularStitchBlock
+                                || block instanceof MouthBlock) continue;
+                        level.neighborChanged(vein, Blocks.STONE, at);
+                        reported++;
+                    }
+                    h.assertValueEqual(reported, limit + 1, "distinct positions beside no route tissue");
+                    int queued = ((Collection<?>) field(topology(level), "dirtyEndpoints")).size();
+                    h.assertTrue(queued <= limit, "queued boundaries stay within the limit, not " + queued);
+                    h.assertTrue(
+                            network(level, vein).orElse(null) != discovered,
+                            "an update the queue could not hold rediscovers the component");
+                })
+                .thenWaitUntil(() -> {
+                    TestNetworkWork.unspent(level);
+                    h.assertValueEqual(
+                            port.fill(fluid, IFluidHandler.FluidAction.SIMULATE),
+                            250,
+                            "the rediscovered network serves its endpoint");
+                })
+                .thenSucceed();
+    }
+
+    private static String status(ServerLevel level, BlockPos cell) {
+        return level.getCapability(LogisticsCapabilities.NETWORK_STATUS, cell, Direction.WEST)
+                .state();
+    }
+
+    /** The topology the level holds; the production code reads the same instance. */
+    private static SavedData topology(ServerLevel level) {
+        var registries = level.registryAccess();
+        return level.getDataStorage()
+                .computeIfAbsent(
+                        new SavedData.Factory<>(
+                                () -> LogisticsModule.restoreNetworks(new CompoundTag(), registries),
+                                LogisticsModule::restoreNetworks),
+                        "infestusfrontier_networks");
+    }
+
+    /** The component NetworkTopology answers for a route cell. Its identity has no public API, so it is read here. */
+    private static Optional<?> network(ServerLevel level, BlockPos cell) {
+        return (Optional<?>) internal(topology(level), "network", level, cell, null);
+    }
+
+    /** Where the fluid endpoints of the component at {@code cell} are, in their order. */
+    private static List<BlockPos> endpoints(ServerLevel level, BlockPos cell) {
+        Object component = network(level, cell).orElseThrow();
+        return ((List<?>) internal(topology(level), "endpoints", component))
+                .stream().map(port -> (BlockPos) internal(port, "pos")).toList();
+    }
+
+    private static Object internal(Object target, String method, Object... arguments) {
+        try {
+            for (Method candidate : target.getClass().getDeclaredMethods())
+                if (candidate.getName().equals(method) && candidate.getParameterCount() == arguments.length) {
+                    candidate.setAccessible(true);
+                    return candidate.invoke(target, arguments);
+                }
+            throw new NoSuchMethodException(method);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static Object field(Object target, String name) {
+        try {
+            Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(target);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     @GameTest(template = "empty", batch = "network_offer_size")
@@ -314,9 +511,7 @@ public final class NetworkTests {
     private static void withTopology(GameTestHelper h, CompoundTag saved, Consumer<SavedData> check) {
         var registries = h.getLevel().registryAccess();
         var storage = h.getLevel().getDataStorage();
-        var factory = new SavedData.Factory<>(
-                () -> LogisticsModule.restoreNetworks(new CompoundTag(), registries), LogisticsModule::restoreNetworks);
-        var original = storage.computeIfAbsent(factory, "infestusfrontier_networks");
+        var original = topology(h.getLevel());
         try {
             var restored = LogisticsModule.restoreNetworks(saved, registries);
             storage.set("infestusfrontier_networks", restored);

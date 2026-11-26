@@ -108,6 +108,7 @@ final class NetworkTopology extends SavedData {
     private final Map<NetworkIndex.Component<Node>, List<Port>> endpoints = new IdentityHashMap<>();
     private final Map<BlockPos, EndpointWatch> capabilityWatches = new HashMap<>();
     private final Set<BlockPos> dirtyEndpoints = new LinkedHashSet<>();
+    private boolean endpointsLost;
 
     private final class EndpointWatch implements ICapabilityInvalidationListener {
         private final BlockPos pos;
@@ -119,9 +120,24 @@ final class NetworkTopology extends SavedData {
         @Override
         public boolean onInvalidate() {
             if (capabilityWatches.get(pos) != this) return false;
-            dirtyEndpoints.add(pos);
+            endpointChanged(pos);
             return true;
         }
+    }
+
+    /**
+     * A block beside a fluid route changed. Route tissue reports its own placement, removal and state; any other block
+     * may have gained or lost a fluid port, so only the boundaries beside it are read again. The cached component and
+     * the saved topology stay.
+     */
+    void neighbourChanged(ServerLevel level, BlockPos pos) {
+        if (level.hasChunkAt(pos) && tissue(level.getBlockState(pos)).isEmpty()) endpointChanged(pos);
+    }
+
+    /** The queue holds at most {@link #MAX_KNOWN} positions; a change it cannot hold rediscovers every boundary. */
+    private void endpointChanged(BlockPos pos) {
+        if (dirtyEndpoints.size() < MAX_KNOWN) dirtyEndpoints.add(pos.immutable());
+        else endpointsLost = true;
     }
 
     private void watchEndpoint(ServerLevel level, BlockPos pos) {
@@ -135,8 +151,15 @@ final class NetworkTopology extends SavedData {
         level.registerCapabilityListener(watch.pos, watch);
     }
 
-    /** Capability changes refresh boundaries without discarding topology or admitted fluid offers. */
+    /**
+     * Capability and neighbour changes refresh boundaries without discarding topology or admitted fluid offers. A change
+     * the queue could not hold rediscovers every boundary instead.
+     */
     private void refreshEndpoints(ServerLevel level, int maximum) {
+        if (endpointsLost) {
+            forget();
+            return;
+        }
         int budget = NetworkWork.discovery(level, maximum);
         int used = 0;
         // One queue entry and at most six adjacent passages share the discovery allowance.
@@ -337,22 +360,26 @@ final class NetworkTopology extends SavedData {
         refreshLoaded(level);
         if (unreadable.isPresent()) return;
         // Watch entries have the same finite lifecycle as the discovery cache.
-        if (watched > MAX_KNOWN * 4 || boundaries.size() > MAX_KNOWN || capabilityWatches.size() >= MAX_KNOWN) {
-            graph.clear();
-            watchers.clear();
-            boundaries.clear();
-            endpoints.clear();
-            items.clear();
-            missing.clear();
-            capabilityWatches.clear();
-            dirtyEndpoints.clear();
-            turns.clear();
-            frontierChunks.clear();
-            watched = 0;
-        }
+        if (watched > MAX_KNOWN * 4 || boundaries.size() > MAX_KNOWN || capabilityWatches.size() >= MAX_KNOWN) forget();
         refreshEndpoints(level, 2048);
         int budget = NetworkWork.discovery(level, 2048);
         NetworkWork.discovered(level, graph.advance(budget, level.getGameTime(), node -> links(level, node)));
+    }
+
+    /** Drops every cached component and boundary; the saved connections stay and are rediscovered from. */
+    private void forget() {
+        graph.clear();
+        watchers.clear();
+        boundaries.clear();
+        endpoints.clear();
+        items.clear();
+        missing.clear();
+        capabilityWatches.clear();
+        dirtyEndpoints.clear();
+        turns.clear();
+        frontierChunks.clear();
+        watched = 0;
+        endpointsLost = false;
     }
 
     /** No world reads: safe even before the loaded chunk has reached FULL status. */

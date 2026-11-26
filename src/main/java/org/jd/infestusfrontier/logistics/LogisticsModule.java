@@ -298,6 +298,15 @@ public final class LogisticsModule {
         }
     }
 
+    /**
+     * A neighbour of a route cell of {@code carrier} changed. An item route has no other endpoints than Mouths, which
+     * report themselves; a fluid route reads the boundary at {@code neighbour} again.
+     */
+    static void neighbourChanged(Level level, Carrier carrier, net.minecraft.core.BlockPos neighbour) {
+        if (carrier.isFluid() && level instanceof net.minecraft.server.level.ServerLevel server)
+            NetworkTopology.get(server).neighbourChanged(server, neighbour);
+    }
+
     /** Persistence entry point for the dimension's connection knowledge. Inventories are never included. */
     public static net.minecraft.world.level.saveddata.SavedData restoreNetworks(
             net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
