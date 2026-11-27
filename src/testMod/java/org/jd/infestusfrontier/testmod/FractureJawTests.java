@@ -766,7 +766,7 @@ public final class FractureJawTests {
     /**
      * The jaws of a dimension share {@value Fracturing#CUTS_PER_TICK} cuts a tick: of one more jaw than that, all due
      * at once and ticked in one tick, one is left for the next tick. Alone in its batch, so no other jaw shares the
-     * limit.
+     * limit. The jaws are ticked by hand, so the test does not depend on when the forced yard starts to tick.
      */
     @GameTest(
             templateNamespace = "infestusfrontier_tests",
@@ -803,6 +803,12 @@ public final class FractureJawTests {
                     h.assertValueEqual(cut, Fracturing.CUTS_PER_TICK, "the limit, in one tick");
                 })
                 .thenWaitUntil(() -> {
+                    // Ticked by hand too, so the wait does not hang on when the newly forced yard starts to tick.
+                    for (int n = 0; n < jaws; n++) {
+                        BlockPos at = new BlockPos(n - jaws / 2, 0, 0);
+                        if (!site.state(at.getX(), 0, -1).isAir())
+                            tick(site.level(), site.at(at), site.entity(at).getType());
+                    }
                     for (int n = 0; n < jaws; n++)
                         h.assertTrue(site.state(n - jaws / 2, 0, -1).isAir(), "the last one cuts on a later tick");
                 })

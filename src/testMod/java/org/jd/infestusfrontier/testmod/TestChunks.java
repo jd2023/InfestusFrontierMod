@@ -97,7 +97,9 @@ final class TestChunks {
         /** Gallery rigs from {@link GalleryRig#of}. */
         GALLERY(330000, 350400, 64, 41),
         /** A Bio-Furnace whose chunk is saved, unloaded and read back mid-batch. */
-        BATCH_ORGAN_UNLOAD(350000, 350000, 64, 1);
+        BATCH_ORGAN_UNLOAD(350000, 350000, 64, 1),
+        /** A Thermal Heart in a chunk held loaded that nothing ticks, ticked by hand. */
+        IDLE_HEART(360000, 360000, 64, 1);
 
         /** How far from its slot's position a test may build or force chunks, along x and z. */
         static final int REACH = 512;

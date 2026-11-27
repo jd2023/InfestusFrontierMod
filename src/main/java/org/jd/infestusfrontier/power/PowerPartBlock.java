@@ -17,7 +17,8 @@ import org.jd.infestusfrontier.foundation.FacingShapes;
 
 /**
  * A chamber of a power body. Its neck, ending in a dark graft pore, points into exactly one adjacent core, which grows
- * a matching neck towards it (ThermalHeartBlock.GRAFTED). Parts never own stores or tick.
+ * a matching neck towards it (ThermalHeartBlock.GRAFTED). Parts never own stores or tick; a change beside a part wakes
+ * its core (ThermalHeartBlockEntity.wake), as lava placed under a Heat Collector does.
  */
 public final class PowerPartBlock extends DirectionalBlock {
     /*
@@ -82,7 +83,9 @@ public final class PowerPartBlock extends DirectionalBlock {
             net.minecraft.core.BlockPos from,
             boolean moving) {
         super.neighborChanged(state, level, pos, neighbour, from, moving);
-        if (!level.isClientSide && pos.relative(state.getValue(FACING)).equals(from)) level.invalidateCapabilities(pos);
+        if (level.isClientSide) return;
+        if (pos.relative(state.getValue(FACING)).equals(from)) level.invalidateCapabilities(pos);
+        PowerModule.coreAt(level, pos).ifPresent(ThermalHeartBlockEntity::wake);
     }
 
     @Override

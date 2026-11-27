@@ -1,19 +1,28 @@
 package org.jd.infestusfrontier.testmod;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -110,18 +119,23 @@ public final class PowerTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 100)
-    public static void aRealNetherPlantProducesHeatThenSteamAndElectricity(GameTestHelper h) {
+    /** Forces the Nether chunk of {@code pos} and hollows a room of air in stone around it. */
+    private static ServerLevel netherRoom(GameTestHelper h, BlockPos pos) {
         ServerLevel level = h.getLevel().getServer().getLevel(Level.NETHER);
         h.assertTrue(level != null, "Nether available");
-        BlockPos pos = new BlockPos(1288, 100, 1288);
-        var chunk = new net.minecraft.world.level.ChunkPos(pos);
-        level.setChunkForced(chunk.x, chunk.z, true);
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.getChunk(chunk.x + x, chunk.z + z);
+        TestChunks.force(level, new ChunkPos(pos));
         for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-3, -3, -3), pos.offset(3, 4, 3)))
             level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-2, -2, -2), pos.offset(2, 3, 2)))
             level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        return level;
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void aRealNetherPlantProducesHeatThenSteamAndElectricity(GameTestHelper h) {
+        BlockPos pos = new BlockPos(1288, 100, 1288);
+        ServerLevel level = netherRoom(h, pos);
+        var chunk = new ChunkPos(pos);
         PowerRig heart = place(level, pos, PowerModule.HEART.get());
         BlockPos collector = part(heart, PowerModule.COLLECTOR.get(), Direction.EAST);
         level.setBlockAndUpdate(collector.below(), Blocks.LAVA.defaultBlockState());
@@ -324,26 +338,200 @@ public final class PowerTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 80)
-    public static void supplyChangesCannotAccelerateSavedProductionCadence(GameTestHelper h) {
+    public static void supplyChangesCannotAccelerateProductionCadence(GameTestHelper h) {
         PowerRig heart = heart(h, PowerModule.RECEIVER.get());
         part(heart, PowerModule.BOILER.get(), Direction.WEST);
         store(heart, new PowerStore(1000, 1000, 0, 0, 0));
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(heart.store().cycles() > 0, "first pulse"))
                 .thenExecute(() -> {
-                    int ticks = heart.contents().ticks();
+                    int ticks = heart.countdown();
                     h.assertTrue(ticks > 0, "next pulse scheduled");
                     for (int i = 0; i < 100; i++) {
                         heart.fluids(true).fill(new FluidStack(Fluids.WATER, 1), IFluidHandler.FluidAction.EXECUTE);
                         heart.items().insertItem(1, new ItemStack(PowerModule.CELL.get()), false);
                         heart.items().extractItem(1, 1, false);
                     }
-                    h.assertValueEqual(heart.contents().ticks(), ticks, "supplies preserve cadence");
+                    h.assertValueEqual(heart.countdown(), ticks, "supplies preserve cadence");
                     CompoundTag tag = heart.saveWithoutMetadata(h.getLevel().registryAccess());
+                    h.assertFalse(tag.contains("ticks"), "the countdown is not saved");
                     heart.loadWithComponents(tag, h.getLevel().registryAccess());
-                    h.assertValueEqual(heart.contents().ticks(), ticks, "save/load preserves cadence");
+                    h.assertValueEqual(heart.countdown(), ticks, "reloading a working core keeps its cadence");
                 })
                 .thenSucceed();
+    }
+
+    /** ThermalHeartBlockEntity.IDLE_TICKS, the ticks to the next ask, and room to set up and check. */
+    private static final int IDLE_TEST_TICKS = 200 + 40;
+
+    /** Holds the chunk of the idle Heart loaded without ticking it; expires on its own if the test times out. */
+    private static final TicketType<ChunkPos> IDLE_HOLD = TicketType.create(
+            "infestusfrontier_idle_heart_test", Comparator.comparingLong(ChunkPos::toLong), 2 * IDLE_TEST_TICKS);
+
+    @GameTest(template = "empty", timeoutTicks = IDLE_TEST_TICKS)
+    public static void anOverworldHeartAsksForNoAdmissionWhileItsPulsesChangeNothing(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos pos = TestChunks.corner(h)
+                .offset(TestChunks.at(TestChunks.Region.IDLE_HEART, 0))
+                .offset(8, 200, 8);
+        ChunkPos chunk = new ChunkPos(pos);
+        level.getChunkSource().addRegionTicket(IDLE_HOLD, chunk, 0, chunk);
+        LevelChunk held = level.getChunkAt(pos);
+        PowerRig heart = place(level, pos, PowerModule.HEART.get());
+        BlockPos collector = part(heart, PowerModule.COLLECTOR.get(), Direction.EAST);
+        level.setBlockAndUpdate(collector.below(), Blocks.LAVA.defaultBlockState());
+        Runnable release = () -> {
+            for (BlockPos cell : List.of(pos, pos.below(), collector, collector.below()))
+                level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.getChunkSource().removeRegionTicket(IDLE_HOLD, chunk, 0, chunk);
+        };
+        int idle = heart.constant("IDLE_TICKS");
+        h.assertValueEqual(idle + 40, IDLE_TEST_TICKS, "the test's timeout follows IDLE_TICKS");
+        List<Integer> asks = new ArrayList<>();
+        List<Boolean> marked = new ArrayList<>();
+        long[] first = {0};
+        h.startSequence()
+                .thenExecute(() -> h.assertFalse(level.shouldTickBlocksAt(pos), "only the test ticks the Heart"))
+                .thenWaitUntil(() -> {
+                    if (asks.isEmpty()) first[0] = level.getGameTime();
+                    // Only the Heart's own tick can mark the chunk between these two lines.
+                    held.setUnsaved(false);
+                    asks.add(heart.tickAlone());
+                    marked.add(held.isUnsaved());
+                    h.assertTrue(asks.size() > idle, "ticking the Heart by hand, once a game tick");
+                })
+                .thenExecute(() -> {
+                    try {
+                        h.assertFalse(marked.contains(true), "pulses that change nothing mark nothing for saving");
+                        h.assertValueEqual(level.getGameTime() - first[0], (long) idle, "one tick by hand a game tick");
+                        h.assertValueEqual(asks.getFirst(), 1, "the first pulse is admitted");
+                        h.assertValueEqual(heart.stop(), 2, "the Heart is stopped outside the Nether");
+                        h.assertValueEqual(heart.store(), PowerStore.EMPTY, "its pulses change nothing");
+                        h.assertValueEqual(
+                                asks.subList(1, 101),
+                                Collections.nCopies(100, 0),
+                                "no admission asked in the 100 ticks after the first pulse");
+                        h.assertValueEqual(
+                                asks.subList(101, idle), Collections.nCopies(idle - 101, 0), "nor until IDLE_TICKS");
+                        h.assertValueEqual(asks.get(idle), 1, "it asks again IDLE_TICKS after its first pulse");
+                    } finally {
+                        release.run();
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Waits until {@code heart} rests after a pulse that changed nothing with stop {@code stop}, runs {@code change}
+     * and requires {@code resumed} within PULSE_TICKS + 1 ticks of it. {@code after} runs once it has.
+     */
+    private static void resumesAfter(
+            GameTestHelper h,
+            PowerRig heart,
+            int stop,
+            Runnable change,
+            BooleanSupplier resumed,
+            String work,
+            Runnable after) {
+        int pulse = heart.constant("PULSE_TICKS");
+        long[] changed = {0};
+        h.startSequence()
+                .thenWaitUntil(() ->
+                        h.assertTrue(heart.countdown() >= pulse, "the core rests after a pulse that changed nothing"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(heart.stop(), stop, "the core's stop");
+                    change.run();
+                    changed[0] = h.getTick();
+                })
+                .thenWaitUntil(() -> h.assertTrue(resumed.getAsBoolean(), work))
+                .thenExecute(() -> {
+                    long waited = h.getTick() - changed[0];
+                    h.assertTrue(waited <= pulse + 1, work + " within PULSE_TICKS + 1 ticks, not " + waited);
+                })
+                .thenExecute(after)
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void aStoppedHeartResumesWithinAPulseOfLavaPlaced(GameTestHelper h) {
+        BlockPos pos = new BlockPos(1288, 100, 1416);
+        ServerLevel level = netherRoom(h, pos);
+        PowerRig heart = place(level, pos, PowerModule.HEART.get());
+        BlockPos collector = part(heart, PowerModule.COLLECTOR.get(), Direction.EAST);
+        ChunkPos chunk = new ChunkPos(pos);
+        resumesAfter(
+                h,
+                heart,
+                4,
+                () -> level.setBlockAndUpdate(collector.below(), Blocks.LAVA.defaultBlockState()),
+                () -> heart.store().heat() > 0,
+                "the Heart collects heat",
+                () -> {
+                    level.removeBlock(pos, false);
+                    level.setChunkForced(chunk.x, chunk.z, false);
+                });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void aStoppedHeartResumesWithinAPulseOfWaterSupplied(GameTestHelper h) {
+        PowerRig heart = heart(h, PowerModule.RECEIVER.get());
+        BlockPos boiler = part(heart, PowerModule.BOILER.get(), Direction.WEST);
+        store(heart, new PowerStore(1000, 0, 0, 0, 0));
+        resumesAfter(
+                h,
+                heart,
+                5,
+                () -> h.getLevel()
+                        .getCapability(Capabilities.FluidHandler.BLOCK, boiler, Direction.WEST)
+                        .fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE),
+                () -> heart.store().steam() > 0,
+                "the boiler boils",
+                () -> {});
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void aStoppedHeartResumesWithinAPulseOfItsOutputSlotEmptied(GameTestHelper h) {
+        PowerRig heart = heart(h, PowerModule.RECEIVER.get());
+        store(heart, new PowerStore(0, 0, 0, 1000, 0));
+        heart.items().setStackInSlot(3, new ItemStack(Items.STONE));
+        heart.items().insertItem(1, new ItemStack(PowerModule.CELL.get()), false);
+        resumesAfter(
+                h,
+                heart,
+                12,
+                () -> heart.items().extractItem(3, 1, false),
+                () -> heart.items().getStackInSlot(3).is(PowerModule.CHARGED_CELL.get()),
+                "the cell charges",
+                () -> {});
+    }
+
+    @GameTest(template = "empty")
+    public static void aHeartSavedWithItsPulseCountdownLoadsReadable(GameTestHelper h) {
+        PowerRig heart = heart(h, PowerModule.HEART.get());
+        PowerStore before = new PowerStore(600, 0, 0, 0, 4);
+        store(heart, before);
+        heart.items().insertItem(0, new ItemStack(PowerModule.HEAT_CAPSULE.get()), false);
+        var registries = h.getLevel().registryAccess();
+        CompoundTag old = heart.entity().saveWithFullMetadata(registries);
+        // The format saved before this change: the same keys and the pulse countdown.
+        old.putInt("ticks", 7);
+        BlockPos pos = heart.getBlockPos();
+        var state = h.getLevel().getBlockState(pos);
+        BlockEntity fresh = ((EntityBlock) state.getBlock()).newBlockEntity(pos, state);
+        fresh.loadWithComponents(old, registries);
+        h.getLevel().removeBlockEntity(pos);
+        h.getLevel().setBlockEntity(fresh);
+        PowerRig loaded = new PowerRig(fresh);
+        h.assertFalse(loaded.stop() == 10, "the save is readable");
+        h.assertValueEqual(loaded.store(), before, "its stores load");
+        h.assertTrue(loaded.items().getStackInSlot(0).is(PowerModule.HEAT_CAPSULE.get()), "its slots load");
+        h.assertTrue(
+                loaded.items()
+                        .insertItem(1, new ItemStack(PowerModule.CELL.get()), false)
+                        .isEmpty(),
+                "a readable core takes input");
+        h.assertFalse(loaded.saved().contains("ticks"), "the countdown is not saved again");
+        h.succeed();
     }
 
     @GameTest(template = "empty")

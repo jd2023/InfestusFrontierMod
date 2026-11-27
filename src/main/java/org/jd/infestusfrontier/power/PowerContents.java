@@ -7,9 +7,10 @@ import java.util.List;
 import net.minecraft.world.item.ItemStack;
 import org.jd.infestusfrontier.core.power.PowerStore;
 
-record PowerContents(PowerStore store, List<ItemStack> items, boolean discharge, int ticks) {
+/** A power core's saved state. Older saves also hold the pulse countdown {@code ticks}; loading ignores it. */
+record PowerContents(PowerStore store, List<ItemStack> items, boolean discharge) {
     static final PowerContents EMPTY = new PowerContents(
-            PowerStore.EMPTY, List.of(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY), false, 0);
+            PowerStore.EMPTY, List.of(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY), false);
     static final Codec<PowerStore> STORE = RecordCodecBuilder.create(i -> i.group(
                     Codec.intRange(0, PowerStore.CAPACITY).fieldOf("heat").forGetter(PowerStore::heat),
                     Codec.intRange(0, PowerStore.CAPACITY).fieldOf("water").forGetter(PowerStore::water),
@@ -20,15 +21,8 @@ record PowerContents(PowerStore store, List<ItemStack> items, boolean discharge,
     static final MapCodec<PowerContents> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                     STORE.fieldOf("power").forGetter(PowerContents::store),
                     ItemStack.OPTIONAL_CODEC.listOf(4, 4).fieldOf("items").forGetter(PowerContents::items),
-                    Codec.BOOL.fieldOf("discharge").forGetter(PowerContents::discharge),
-                    Codec.intRange(0, ThermalHeartBlockEntity.PULSE_TICKS)
-                            .optionalFieldOf("ticks", 0)
-                            .forGetter(PowerContents::ticks))
+                    Codec.BOOL.fieldOf("discharge").forGetter(PowerContents::discharge))
             .apply(i, PowerContents::new));
-
-    PowerContents(PowerStore store, List<ItemStack> items, boolean discharge) {
-        this(store, items, discharge, 0);
-    }
 
     PowerContents {
         items = items.stream().map(ItemStack::copy).toList();

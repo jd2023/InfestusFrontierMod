@@ -105,6 +105,14 @@ public final class ThermalHeartBlock extends org.jd.infestusfrontier.organ.api.S
                 .setValue(GRAFTED.get(side), grafts(neighbour, side));
     }
 
+    /** A changed neighbour, such as a chamber or the foundation, wakes a resting core. */
+    @Override
+    protected void neighborChanged(
+            BlockState state, Level level, BlockPos pos, Block neighbour, BlockPos from, boolean moving) {
+        super.neighborChanged(state, level, pos, neighbour, from, moving);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ThermalHeartBlockEntity heart) heart.wake();
+    }
+
     @Override
     protected MapCodec<ThermalHeartBlock> codec() {
         return CODEC;

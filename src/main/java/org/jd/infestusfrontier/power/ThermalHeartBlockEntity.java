@@ -34,8 +34,18 @@ import org.jd.infestusfrontier.organ.api.Steward;
 import org.jd.infestusfrontier.organ.api.Stewarded;
 import org.jd.infestusfrontier.power.api.SteamDrive;
 
+/**
+ * A Thermal Heart, Thermal Receiver or Steam Driver core. A Heart or Receiver pulses every {@value #PULSE_TICKS} ticks
+ * while its pulses change something. After a pulse that changed nothing it asks for no admission until one of its
+ * inputs changes (an item slot, a fluid fill or drain, an energy draw, a toggle, a load, or a block beside the core or
+ * one of its chambers), and then within {@value #PULSE_TICKS} ticks, or until {@value #IDLE_TICKS} ticks have passed.
+ * The countdown is not saved: a loaded core pulses on its first tick.
+ */
 final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider, Stewarded, SteamDrive {
     static final int PULSE_TICKS = 20;
+    /** The longest a core waits after a pulse that changed nothing, for what no input change announces. */
+    static final int IDLE_TICKS = 200;
+
     private PowerStore store = PowerStore.EMPTY;
     private final SavedState<PowerContents> saved = new SavedState<>(
             PowerContents.CODEC,
@@ -98,6 +108,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
         @Override
         protected void onContentsChanged(int slot) {
             setChanged();
+            wake();
         }
     }
 
@@ -138,7 +149,13 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
         if (!saved.unreadable() && !driver()) {
             discharge = !discharge;
             setChanged();
+            wake();
         }
+    }
+
+    /** One of the core's inputs changed: a core resting after a pulse that changed nothing looks again within a pulse. */
+    void wake() {
+        ticks = Math.min(ticks, PULSE_TICKS - 1);
     }
 
     private boolean live() {
@@ -182,7 +199,6 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
         if (!(level instanceof ServerLevel server) || heart.saved.unreadable() || heart.driver()) return;
         if (heart.ticks > 0) {
             heart.ticks--;
-            heart.setChanged();
             return;
         }
         if (!server.getData(PowerModule.DIMENSION_WORK).take(server.getGameTime())
@@ -190,9 +206,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
                         .overworld()
                         .getData(PowerModule.SERVER_WORK)
                         .take(server.getServer().overworld().getGameTime())) return;
-        heart.ticks = PULSE_TICKS - 1;
-        heart.setChanged();
-        heart.pulse(server);
+        heart.ticks = heart.pulse(server) ? PULSE_TICKS - 1 : IDLE_TICKS - 1;
     }
 
     /** Mirrors whether the body works into the block state, so every client sees it (ThermalHeartBlock.WORKING). */
@@ -207,11 +221,15 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
         show(usable() && store.steam() >= CUT_STEAM);
     }
 
-    private void pulse(ServerLevel server) {
+    /**
+     * Runs one pulse and returns whether it changed the store. Every item it moves also moves heat or charge, so an
+     * unchanged store means unchanged slots.
+     */
+    private boolean pulse(ServerLevel server) {
         if (!usable()) {
             stop = 1;
             show(false);
-            return;
+            return false;
         }
         PowerStore before = store;
         stop = 0;
@@ -242,6 +260,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
             steward.worked(server, PowerModule.HEART.getId());
         }
         show(worked);
+        return worked;
     }
 
     private void capsules() {
@@ -347,6 +366,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
                             ? store.water(Math.addExact(store.water(), amount))
                             : store.steam(Math.addExact(store.steam(), amount));
                     setChanged();
+                    wake();
                     if (driver()) showSteam();
                 }
                 return amount;
@@ -367,6 +387,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
                             ? store.water(Math.subtractExact(store.water(), amount))
                             : store.steam(Math.subtractExact(store.steam(), amount));
                     setChanged();
+                    wake();
                     if (driver()) showSteam();
                 }
                 return new FluidStack(waterPort ? Fluids.WATER : PowerModule.STEAM.get(), amount);
@@ -389,6 +410,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
                 if (!simulate && amount > 0) {
                     store = store.charge(Math.subtractExact(store.charge(), amount));
                     setChanged();
+                    wake();
                 }
                 return amount;
             }
@@ -423,15 +445,14 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
                         items.getStackInSlot(1),
                         items.getStackInSlot(2),
                         items.getStackInSlot(3)),
-                discharge,
-                ticks);
+                discharge);
     }
 
     private void restore(PowerContents value) {
         store = value.store();
         discharge = value.discharge();
-        ticks = value.ticks();
         for (int i = 0; i < 4; i++) items.restore(i, value.items().get(i));
+        wake();
     }
 
     @Override
@@ -463,7 +484,7 @@ final class ThermalHeartBlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public void removeComponentsFromTag(CompoundTag tag) {
-        for (String key : List.of("power", "items", "discharge", "ticks")) tag.remove(key);
+        for (String key : List.of("power", "items", "discharge")) tag.remove(key);
     }
 
     @Override
