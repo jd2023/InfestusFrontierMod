@@ -49,12 +49,12 @@ Use the simplest evidence that actually proves the claim.
 ./gradlew :core:test :ui:test                      # pure rules and layout
 ./gradlew test                                     # architecture rules
 ./gradlew spotlessApply                            # format
-./gradlew verifyCaptures -PcaptureOnly=SCENARIO    # one capture scenario
+scripts/verify-capture.sh SCENARIO                 # one capture scenario
 ./gradlew runGameTestServer -PgameTestOnly=MouthTests,LarderTests  # only these GameTest classes
 bash scripts/verify.sh                             # the full check
 ```
 
-`scripts/verify.sh` is the full check; read it for its current steps. Each capture run writes to its own directory under `build/captures/` and prints the path.
+`scripts/verify.sh` is the full check; read it for its current steps. During repairs, run the command printed with the failure, for example `scripts/verify-capture.sh advancement_tab`. It launches the capture client and checks every view of that scenario. Run `scripts/verify.sh` before delivery. Each capture run writes to its own directory under `build/captures/` and prints the path.
 
 Under ktask, run focused checks while developing; the supervisor runs the full check. Document and art tasks have no project checks. Outside ktask, run the checks that fit the change and report their real scope.
 

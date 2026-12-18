@@ -400,18 +400,31 @@ abstract class VerifyCaptures extends DefaultTask {
         return problems
     }
 
+    private static java.awt.image.BufferedImage readCaptureImage(File file, String label, List<String> problems) {
+        try {
+            def img = javax.imageio.ImageIO.read(file)
+            if (img == null) problems << "${label}: not a readable PNG"
+            return img
+        } catch (IOException e) {
+            problems << "${label}: ${e.message}"
+            return null
+        }
+    }
+
     @TaskAction void verify() {
         File root = new File(captureRoot.get().asFile, run.get().id)
         File reportFile = new File(root, 'report.json')
         if (!reportFile.file) throw new GradleException("The capture client wrote no report at ${reportFile}; screenshots and report of this run belong in ${root}")
         def report = new groovy.json.JsonSlurper().parse(reportFile)
         if (report.failure) throw new GradleException("Capture client failed: ${report.failure}")
+        Set<String> failedScenarios = new LinkedHashSet<>()
         List<String> problems = []
         int checked = 0
         def available = scenarios.get().asFile.listFiles().findAll { it.name.endsWith('.json') }.collect { it.name - '.json' }
         if (selected.get().empty || !available.containsAll(selected.get()))
             throw new GradleException("Unknown or empty capture selection: ${selected.get()}")
         scenarios.get().asFile.listFiles({ File f -> f.name.endsWith('.json') && selected.get().contains(f.name - '.json') } as FileFilter).sort().each { File scenarioFile ->
+            int previousProblems = problems.size()
             String scenario = scenarioFile.name - '.json'
             def spec = new groovy.json.JsonSlurper().parse(scenarioFile)
             spec.views.collectMany { view ->
@@ -424,8 +437,8 @@ abstract class VerifyCaptures extends DefaultTask {
                 File image = new File(root, "${scenario}/${view.name}.png")
                 String label = "${scenario}/${view.name}.png"
                 if (!image.file) { problems << "${label}: missing"; return }
-                java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(image)
-                if (img == null) { problems << "${label}: not a readable PNG"; return }
+                java.awt.image.BufferedImage img = VerifyCaptures.readCaptureImage(image, label, problems)
+                if (img == null) return
                 int w = img.width, h = img.height, n = w * h
                 double[] stats = VerifyCaptures.imageStats(img)
                 long magenta = (long) stats[0]
@@ -434,7 +447,8 @@ abstract class VerifyCaptures extends DefaultTask {
                 if (stddev < 4) problems << "${label}: flat frame (luminance stddev ${String.format('%.2f', stddev)})"
                 File golden = goldens.present ? new File(goldens.get().asFile, "${scenario}/${view.name}.png") : null
                 if (golden != null && golden.file) {
-                    java.awt.image.BufferedImage ref = javax.imageio.ImageIO.read(golden)
+                    java.awt.image.BufferedImage ref = VerifyCaptures.readCaptureImage(golden, "${label} golden", problems)
+                    if (ref == null) return
                     if (ref.width != w || ref.height != h) problems << "${label}: size ${w}x${h} differs from golden ${ref.width}x${ref.height}"
                     else {
                         long differing = 0
@@ -450,8 +464,10 @@ abstract class VerifyCaptures extends DefaultTask {
                 if (view.icons) problems.addAll(iconProblems(label, img, view.icons as List<String>))
                 checked++
             }
+            if (problems.size() > previousProblems) failedScenarios << scenario
         }
-        if (problems) throw new GradleException("Capture checks failed (run output ${root}):\n  " + problems.join('\n  '))
+        if (problems) throw new GradleException("Capture checks failed (run output ${root}):\n  " + problems.join('\n  ')
+                + '\n' + failedScenarios.collect { "Rerun: scripts/verify-capture.sh ${it}" }.join('\n'))
         logger.lifecycle("Captures verified: ${checked} images; screenshots under ${root}, report ${reportFile}")
     }
 

@@ -650,7 +650,14 @@ final class CaptureClient {
     private void fail(Minecraft minecraft, Exception e) {
         LOGGER.error("INFESTUS_CAPTURE_FAILURE stage={}", stage, e);
         try {
-            writeReport(outputDir, report, stage + ": " + e);
+            String failure = stage + ": " + e;
+            if (scenarioIndex < scenarios.size()
+                    && System.getProperty("infestusfrontier.capture.folder", "captures")
+                            .equals("captures")) {
+                failure += "\nRerun: scripts/verify-capture.sh "
+                        + scenarios.get(scenarioIndex).name();
+            }
+            writeReport(outputDir, report, failure);
         } catch (IOException io) {
             LOGGER.error("INFESTUS_CAPTURE_FAILURE report", io);
         }

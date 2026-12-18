@@ -85,7 +85,16 @@ record Scenario(String name, List<String> commands, List<String> play, List<View
     static List<Scenario> loadAll(String folder, String names) throws IOException {
         List<Scenario> scenarios = new ArrayList<>();
         for (String name : names.split(",")) {
-            if (!name.isBlank()) scenarios.add(load(folder, name.trim()));
+            if (name.isBlank()) continue;
+            String scenario = name.trim();
+            try {
+                scenarios.add(load(folder, scenario));
+            } catch (IOException | RuntimeException e) {
+                if (folder.equals("captures") && scenario.matches(NAME)) {
+                    throw new IOException(e + "\nRerun: scripts/verify-capture.sh " + scenario, e);
+                }
+                throw e;
+            }
         }
         if (scenarios.isEmpty()) throw new IOException("No capture scenarios named");
         return scenarios;
