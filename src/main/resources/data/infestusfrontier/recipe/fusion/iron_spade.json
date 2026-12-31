@@ -1,0 +1,65 @@
+{
+  "type": "infestusfrontier:organ_batch",
+  "organ": "mutation_chamber",
+  "ingredients": [
+    {
+      "type": "neoforge:components",
+      "items": "infestusfrontier:living_spade",
+      "components": {
+        "infestusfrontier:tool_growth": 32
+      },
+      "strict": false
+    },
+    {
+      "item": "infestusfrontier:ferrocyte_paste"
+    },
+    {
+      "item": "infestusfrontier:ferrocyte_paste"
+    },
+    {
+      "item": "infestusfrontier:ferrocyte_paste"
+    },
+    {
+      "item": "infestusfrontier:ferrocyte_paste"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    }
+  ],
+  "water": 0,
+  "biomass": 4000,
+  "result": {
+    "id": "infestusfrontier:living_spade",
+    "count": 1,
+    "components": {
+      "infestusfrontier:tool_growth": "iron",
+      "minecraft:max_damage": 512,
+      "minecraft:tool": {
+        "rules": [
+          {
+            "blocks": "#minecraft:incorrect_for_iron_tool",
+            "correct_for_drops": false
+          },
+          {
+            "blocks": "#minecraft:mineable/shovel",
+            "speed": 6,
+            "correct_for_drops": true
+          }
+        ]
+      }
+    }
+  },
+  "ticks": 2400,
+  "keeps": [
+    "minecraft:custom_name",
+    "minecraft:enchantments",
+    "minecraft:repair_cost",
+    "minecraft:lore",
+    "infestusfrontier:biomass_reserve",
+    "infestusfrontier:tool_mutation"
+  ],
+  "keeps_wear": true
+}

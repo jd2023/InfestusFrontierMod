@@ -85,7 +85,7 @@ Organs and tools start to improve with use, and the player starts researching DN
 
 | Step | ID | Player can | Done when | Needs | Status |
 |---|---|---|---|---|---|
-| 14 | EVOLVE-1 | Earn experience on the furnace and the pick by using them, and pick one permanent upgrade path for each | Two furnaces on different paths behave differently; the choice survives saving and moving the block and cannot be undone | BASE-2 | none |
+| 14 | EVOLVE-1 | Earn experience on the furnace and the pick by using them, and pick one permanent upgrade path for each | Two furnaces on different paths behave differently; the choice survives saving and moving the block and cannot be undone. The pick is complete and the furnace remains | BASE-2 | planned |
 | 15 | GENE-1 | Collect DNA samples from creatures and plants and see each species' research progress | One species reaches fully researched from samples the player gathered | BASE-3 | planned |
 | 16 | GENE-2 | Produce the material for one mutation from a researched species and apply it to an organ or tool | The target gains the new ability; the material and energy are used up; the research is kept | GENE-1 | planned |
 | 17 | MINE-3 | Mark a staircase, supply a mine and let it dig to a chosen depth while it sends the rock to storage | One marked section is dug with no hand work; the player walks to the bottom; all rock is in storage; the mine stops and resumes cleanly | MINE-2, GENE-2 | done |
@@ -93,7 +93,7 @@ Organs and tools start to improve with use, and the player starts researching DN
 | 19 | ANIMAL-4 | Grow meat in an organ with no animals, once that animal's DNA is fully researched | Beef is produced with no cow loaded anywhere | GENE-1 | none |
 | 20 | WOOD-3 | Keep one tree alive and fed, and take special wood, resin and fruit from it without cutting it down | A fed tree yields all three at the split the player set, stops when unfed and resumes | WOOD-2 | none |
 | 21 | EVOLVE-4 | Grow the ore grinder into a larger body with more capacity, and rebuild it in a new shape | The larger grinder handles more ore per minute; taking it apart and rebuilding keeps its experience and path | BASE-4, EVOLVE-1 | none |
-| 22 | EVOLVE-2 | Do the same for every living tool and each armor piece | Each tool and armor piece has at least two paths with a real trade-off | EVOLVE-1 | planned |
+| 22 | EVOLVE-2 | Do the same for every living tool and each armor piece | Each tool and armor piece has at least two paths with a real trade-off | EVOLVE-1 | done |
 | 23 | EVOLVE-3 | Use armor abilities that spend the suit's biomass, such as healing | An ability works, drains biomass at a shown rate and stops when the suit is empty | EVOLVE-2 | done |
 | 24 | GENE-3 | Make a mutation that needs two researched species | A two-species mutation is produced and applied | GENE-2 | none |
 

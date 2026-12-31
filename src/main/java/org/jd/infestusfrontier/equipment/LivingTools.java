@@ -5,21 +5,25 @@ import static org.jd.infestusfrontier.equipment.api.Reserves.spend;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jd.infestusfrontier.core.equipment.LivingTool;
+import org.jd.infestusfrontier.core.equipment.ToolGrowth;
 import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.equipment.api.Reserves;
@@ -36,7 +40,39 @@ final class LivingTools {
 
     private LivingTools() {}
 
+    private static ToolGrowth growth(ItemStack stack) {
+        return stack.getOrDefault(EquipmentModule.TOOL_GROWTH.get(), ToolGrowth.NEW);
+    }
+
+    static void practice(ItemStack stack, LivingEntity user) {
+        if (stack.isEmpty()
+                || !(user instanceof Player player)
+                || !EquipmentModule.survival(player)
+                || player.getData(EquipmentModule.SPREADING)) return;
+        ToolGrowth current = growth(stack);
+        if (current.work() < ToolGrowth.REQUIRED) stack.set(EquipmentModule.TOOL_GROWTH.get(), current.practice());
+    }
+
+    static InteractionResult transform(UseOnContext context, Function<UseOnContext, InteractionResult> action) {
+        if (context.getLevel().isClientSide) return action.apply(context);
+        BlockState before = context.getLevel().getBlockState(context.getClickedPos());
+        InteractionResult result = action.apply(context);
+        if (result.consumesAction() && context.getLevel().getBlockState(context.getClickedPos()) != before)
+            practice(context.getItemInHand(), context.getPlayer());
+        return result;
+    }
+
     static void describe(ItemStack stack, List<Component> tooltip) {
+        ToolGrowth progress = growth(stack);
+        String key = "item.infestusfrontier.living_tool.";
+        if (progress.path() == ToolGrowth.Path.LIVING) {
+            tooltip.add(Component.translatable(key + "work", progress.work(), ToolGrowth.REQUIRED));
+            if (progress.work() == ToolGrowth.REQUIRED) tooltip.add(Component.translatable(key + "ready"));
+        } else {
+            String path = progress.path() == ToolGrowth.Path.IRON ? "iron" : "auric";
+            tooltip.add(
+                    Component.translatable(key + path + (stack.is(EquipmentModule.LIVING_FANG.get()) ? "_fang" : "")));
+        }
         Reserves.of(stack)
                 .ifPresent(reserve -> tooltip.add(Component.translatable(
                         "item.infestusfrontier.awakened.reserve",
@@ -65,13 +101,15 @@ final class LivingTools {
      * for, as its player would break them one by one (drops, wear, events and protections included), while its
      * reserve pays {@link LivingTool#SPREAD_COST} BU for each. Nothing spreads from those breaks.
      */
-    static void spread(ItemStack stack, Level level, BlockPos pos, BlockState mined, LivingEntity miner) {
+    static void mined(ItemStack stack, Level level, BlockPos pos, BlockState mined, LivingEntity miner) {
         if (level.isClientSide
+                || stack.isEmpty()
                 || !stack.isCorrectToolForDrops(mined)
                 || stack.getDestroySpeed(mined) <= 1.0F
                 || !(miner instanceof ServerPlayer player)
-                || player.getData(EquipmentModule.SPREADING)
-                || stack.get(EquipmentModule.TOOL_MUTATION.get()) != ToolMutation.CONTRACTILE) return;
+                || player.getData(EquipmentModule.SPREADING)) return;
+        if (mined.getDestroySpeed(level, pos) > 0) practice(stack, player);
+        if (stack.get(EquipmentModule.TOOL_MUTATION.get()) != ToolMutation.CONTRACTILE) return;
         Optional<BiomassTank> reserve = Reserves.of(stack);
         if (reserve.isEmpty()) return;
         int left = LivingTool.spreads(reserve.get().stored().units());

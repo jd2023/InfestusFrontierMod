@@ -18,6 +18,12 @@ final class LivingFangItem extends SwordItem {
         super(LivingTiers.LIVING, properties);
     }
 
+    // Two-tool grid repair creates a fresh stack and would erase its history.
+    @Override
+    public boolean isRepairable(ItemStack stack) {
+        return false;
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         LivingTools.describe(stack, tooltip);
@@ -34,6 +40,7 @@ final class LivingFangItem extends SwordItem {
     @Override
     public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         super.postHurtEnemy(stack, target, attacker);
+        LivingTools.practice(stack, attacker);
         LivingTools.grip(stack, target);
     }
 }

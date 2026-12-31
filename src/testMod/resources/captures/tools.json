@@ -14,7 +14,31 @@
     "item replace entity @s hotbar.5 with infestusfrontier:living_hatchet",
     "item replace entity @s hotbar.6 with infestusfrontier:living_spade",
     "item replace entity @s hotbar.7 with infestusfrontier:living_hoe",
-    "item replace entity @s hotbar.8 with infestusfrontier:living_pick[infestusfrontier:tool_mutation=\"contractile\",infestusfrontier:biomass_reserve={stored:28,reserved:0,capacity:40}]"
+    "item replace entity @s hotbar.8 with infestusfrontier:living_pick[infestusfrontier:tool_mutation=\"contractile\",infestusfrontier:biomass_reserve={stored:28,reserved:0,capacity:40}]",
+    "fill 5 -61 2 10 -61 6 infestusfrontier:living_substrate[stage=mature]",
+    "setblock 6 -60 5 chest[facing=north]",
+    "setblock 9 -60 5 infestusfrontier:mutation_chamber{contents:{ingredients:[],output:{},water:0,biomass:{stored:4000,reserved:0,capacity:4000},history:{completed_batches:0}}}",
+    "setblock 7 -60 5 diamond_ore",
+    "setblock 8 -60 5 gold_ore",
+    "fill -6 -60 4 -4 -58 4 oak_log",
+    "fill -3 -60 4 -1 -58 4 hay_block",
+    "advancement grant @s through infestusfrontier:contact/biomass_bladder",
+    "setblock 6 -60 3 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"Trained tools\"','\"32 uses each\"','\"Pick one tool\"','\"and one path\"']}}",
+    "setblock 9 -60 3 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"Tool fusion\"','\"4 paste or myelin\"','\"2 binders\"','\"4000 BU ready\"']}}",
+    "setblock 1 -60 2 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"Mine in Survival\"','\"Practice 32 times\"','\"Iron cuts diamond\"','\"Auric digs faster\"']}}",
+    "item replace block 6 -60 5 container.0 with infestusfrontier:living_pick[infestusfrontier:tool_growth=32]",
+    "item replace block 6 -60 5 container.1 with infestusfrontier:living_hatchet[infestusfrontier:tool_growth=32]",
+    "item replace block 6 -60 5 container.2 with infestusfrontier:living_spade[infestusfrontier:tool_growth=32]",
+    "item replace block 6 -60 5 container.3 with infestusfrontier:living_hoe[infestusfrontier:tool_growth=32]",
+    "item replace block 6 -60 5 container.4 with infestusfrontier:living_fang[infestusfrontier:tool_growth=32]",
+    "item replace block 6 -60 5 container.5 with infestusfrontier:ferrocyte_paste 8",
+    "item replace block 6 -60 5 container.6 with infestusfrontier:auric_myelin 8",
+    "item replace block 6 -60 5 container.7 with infestusfrontier:fusion_binder 8",
+    "item replace block 6 -60 5 container.8 with infestusfrontier:biomass_bucket",
+    "item replace block 6 -60 5 container.9 with infestusfrontier:biomass_bucket",
+    "item replace block 6 -60 5 container.10 with infestusfrontier:biomass_bucket",
+    "item replace block 6 -60 5 container.11 with infestusfrontier:biomass_bucket",
+    "gamemode survival"
   ],
   "views": [
     {
@@ -44,6 +68,47 @@
       "yaw": 0,
       "pitch": 10,
       "gui": true
+    },
+    {
+      "name": "tool_fusion",
+      "x": 8,
+      "y": -60,
+      "z": 1,
+      "yaw": 0,
+      "pitch": 17
+    },
+    {
+      "name": "practice",
+      "x": 8,
+      "y": -60,
+      "z": 1,
+      "yaw": 0,
+      "pitch": 17,
+      "gui": true,
+      "book": "infestusfrontier:contact/tool_fusion",
+      "page": 0
+    },
+    {
+      "name": "paths",
+      "x": 8,
+      "y": -60,
+      "z": 1,
+      "yaw": 0,
+      "pitch": 17,
+      "gui": true,
+      "book": "infestusfrontier:contact/tool_fusion",
+      "page": 4
+    },
+    {
+      "name": "blades",
+      "x": 8,
+      "y": -60,
+      "z": 1,
+      "yaw": 0,
+      "pitch": 17,
+      "gui": true,
+      "book": "infestusfrontier:contact/tool_fusion",
+      "page": 8
     }
   ]
 }

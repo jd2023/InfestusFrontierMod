@@ -1,0 +1,64 @@
+{
+  "type": "infestusfrontier:organ_batch",
+  "organ": "mutation_chamber",
+  "ingredients": [
+    {
+      "type": "neoforge:components",
+      "items": "infestusfrontier:living_pick",
+      "components": {
+        "infestusfrontier:tool_growth": 32
+      },
+      "strict": false
+    },
+    {
+      "item": "infestusfrontier:auric_myelin"
+    },
+    {
+      "item": "infestusfrontier:auric_myelin"
+    },
+    {
+      "item": "infestusfrontier:auric_myelin"
+    },
+    {
+      "item": "infestusfrontier:auric_myelin"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    }
+  ],
+  "water": 0,
+  "biomass": 4000,
+  "result": {
+    "id": "infestusfrontier:living_pick",
+    "count": 1,
+    "components": {
+      "infestusfrontier:tool_growth": "auric",
+      "minecraft:tool": {
+        "rules": [
+          {
+            "blocks": "#minecraft:incorrect_for_stone_tool",
+            "correct_for_drops": false
+          },
+          {
+            "blocks": "#minecraft:mineable/pickaxe",
+            "speed": 10,
+            "correct_for_drops": true
+          }
+        ]
+      }
+    }
+  },
+  "ticks": 2400,
+  "keeps": [
+    "minecraft:custom_name",
+    "minecraft:enchantments",
+    "minecraft:repair_cost",
+    "minecraft:lore",
+    "infestusfrontier:biomass_reserve",
+    "infestusfrontier:tool_mutation"
+  ],
+  "keeps_wear": true
+}

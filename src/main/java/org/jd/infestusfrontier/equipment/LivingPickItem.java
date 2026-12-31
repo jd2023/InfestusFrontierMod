@@ -17,6 +17,12 @@ final class LivingPickItem extends PickaxeItem {
         super(LivingTiers.LIVING, properties);
     }
 
+    // Two-tool grid repair creates a fresh stack and would erase its history.
+    @Override
+    public boolean isRepairable(ItemStack stack) {
+        return false;
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         LivingTools.describe(stack, tooltip);
@@ -33,7 +39,7 @@ final class LivingPickItem extends PickaxeItem {
     @Override
     public boolean mineBlock(ItemStack stack, Level level, BlockState state, BlockPos pos, LivingEntity miner) {
         boolean mined = super.mineBlock(stack, level, state, pos, miner);
-        LivingTools.spread(stack, level, pos, state, miner);
+        if (mined) LivingTools.mined(stack, level, pos, state, miner);
         return mined;
     }
 }

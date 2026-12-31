@@ -1,0 +1,105 @@
+{
+  "category": "infestusfrontier:contact",
+  "name": "entry.infestusfrontier.contact.tool_fusion.name",
+  "description": "entry.infestusfrontier.contact.tool_fusion.description",
+  "icon": "infestusfrontier:living_pick",
+  "x": 5,
+  "y": 0,
+  "parents": [
+    {
+      "entry": "infestusfrontier:contact/living_tools"
+    }
+  ],
+  "condition": {
+    "type": "modonomicon:or",
+    "children": [
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:contact/biomass_bladder"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/living_pick"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/living_hatchet"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/living_spade"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/living_hoe"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/living_fang"
+      }
+    ]
+  },
+  "pages": [
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.tool_fusion.train_title",
+      "text": "entry.infestusfrontier.contact.tool_fusion.train"
+    },
+    {
+      "type": "modonomicon:crafting_recipe",
+      "recipe_id_1": "infestusfrontier:mutation_chamber"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.tool_fusion.fuse_title",
+      "text": "entry.infestusfrontier.contact.tool_fusion.fuse"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:activating/ferrocyte_paste",
+      "title1": "item.infestusfrontier.ferrocyte_paste",
+      "recipe_id_2": "infestusfrontier:activating/auric_myelin",
+      "title2": "item.infestusfrontier.auric_myelin"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.tool_fusion.choice_title",
+      "text": "entry.infestusfrontier.contact.tool_fusion.choice"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_pick",
+      "title1": "entry.infestusfrontier.contact.tool_fusion.iron_pick",
+      "recipe_id_2": "infestusfrontier:fusion/auric_pick",
+      "title2": "entry.infestusfrontier.contact.tool_fusion.auric_pick"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_hatchet",
+      "title1": "entry.infestusfrontier.contact.tool_fusion.iron_hatchet",
+      "recipe_id_2": "infestusfrontier:fusion/auric_hatchet",
+      "title2": "entry.infestusfrontier.contact.tool_fusion.auric_hatchet"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_spade",
+      "title1": "entry.infestusfrontier.contact.tool_fusion.iron_spade",
+      "recipe_id_2": "infestusfrontier:fusion/auric_spade",
+      "title2": "entry.infestusfrontier.contact.tool_fusion.auric_spade"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_hoe",
+      "title1": "entry.infestusfrontier.contact.tool_fusion.iron_hoe",
+      "recipe_id_2": "infestusfrontier:fusion/auric_hoe",
+      "title2": "entry.infestusfrontier.contact.tool_fusion.auric_hoe"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_fang",
+      "title1": "entry.infestusfrontier.contact.tool_fusion.iron_fang",
+      "recipe_id_2": "infestusfrontier:fusion/auric_fang",
+      "title2": "entry.infestusfrontier.contact.tool_fusion.auric_fang"
+    }
+  ]
+}

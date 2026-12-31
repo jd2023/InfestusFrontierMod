@@ -3,11 +3,13 @@ package org.jd.infestusfrontier.equipment;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -15,6 +17,12 @@ import net.minecraft.world.level.block.state.BlockState;
 final class LivingSpadeItem extends ShovelItem {
     LivingSpadeItem(Properties properties) {
         super(LivingTiers.LIVING, properties);
+    }
+
+    // Two-tool grid repair creates a fresh stack and would erase its history.
+    @Override
+    public boolean isRepairable(ItemStack stack) {
+        return false;
     }
 
     @Override
@@ -33,7 +41,12 @@ final class LivingSpadeItem extends ShovelItem {
     @Override
     public boolean mineBlock(ItemStack stack, Level level, BlockState state, BlockPos pos, LivingEntity miner) {
         boolean mined = super.mineBlock(stack, level, state, pos, miner);
-        LivingTools.spread(stack, level, pos, state, miner);
+        if (mined) LivingTools.mined(stack, level, pos, state, miner);
         return mined;
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        return LivingTools.transform(context, super::useOn);
     }
 }

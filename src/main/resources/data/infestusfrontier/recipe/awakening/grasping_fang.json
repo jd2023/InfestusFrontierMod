@@ -32,6 +32,14 @@
   "ticks": 600,
   "keeps_wear": true,
   "keeps": [
-    "infestusfrontier:biomass_reserve"
+    "minecraft:custom_name",
+    "minecraft:enchantments",
+    "minecraft:repair_cost",
+    "minecraft:lore",
+    "infestusfrontier:biomass_reserve",
+    "infestusfrontier:tool_growth",
+    "minecraft:max_damage",
+    "minecraft:tool",
+    "minecraft:attribute_modifiers"
   ]
 }

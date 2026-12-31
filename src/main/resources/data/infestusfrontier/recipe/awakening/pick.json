@@ -16,5 +16,11 @@
     "count": 1
   },
   "ticks": 600,
-  "keeps_wear": true
+  "keeps_wear": true,
+  "keeps": [
+    "minecraft:custom_name",
+    "minecraft:enchantments",
+    "minecraft:repair_cost",
+    "minecraft:lore"
+  ]
 }

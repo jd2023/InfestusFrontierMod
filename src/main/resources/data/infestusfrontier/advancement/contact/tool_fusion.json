@@ -1,0 +1,101 @@
+{
+  "parent": "infestusfrontier:contact/awakening",
+  "display": {
+    "icon": {
+      "id": "infestusfrontier:living_pick"
+    },
+    "title": {
+      "translate": "advancement.infestusfrontier.contact.tool_fusion.title"
+    },
+    "description": {
+      "translate": "advancement.infestusfrontier.contact.tool_fusion.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "iron_pick": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_pick"
+      }
+    },
+    "auric_pick": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_pick"
+      }
+    },
+    "iron_hatchet": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_hatchet"
+      }
+    },
+    "auric_hatchet": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_hatchet"
+      }
+    },
+    "iron_spade": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_spade"
+      }
+    },
+    "auric_spade": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_spade"
+      }
+    },
+    "iron_hoe": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_hoe"
+      }
+    },
+    "auric_hoe": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_hoe"
+      }
+    },
+    "iron_fang": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_fang"
+      }
+    },
+    "auric_fang": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_fang"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "iron_pick",
+      "auric_pick",
+      "iron_hatchet",
+      "auric_hatchet",
+      "iron_spade",
+      "auric_spade",
+      "iron_hoe",
+      "auric_hoe",
+      "iron_fang",
+      "auric_fang"
+    ]
+  ]
+}

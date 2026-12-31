@@ -1,0 +1,68 @@
+{
+  "type": "infestusfrontier:organ_batch",
+  "organ": "mutation_chamber",
+  "ingredients": [
+    {
+      "type": "neoforge:components",
+      "items": "infestusfrontier:living_fang",
+      "components": {
+        "infestusfrontier:tool_growth": 32
+      },
+      "strict": false
+    },
+    {
+      "item": "infestusfrontier:ferrocyte_paste"
+    },
+    {
+      "item": "infestusfrontier:ferrocyte_paste"
+    },
+    {
+      "item": "infestusfrontier:ferrocyte_paste"
+    },
+    {
+      "item": "infestusfrontier:ferrocyte_paste"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    }
+  ],
+  "water": 0,
+  "biomass": 4000,
+  "result": {
+    "id": "infestusfrontier:living_fang",
+    "count": 1,
+    "components": {
+      "infestusfrontier:tool_growth": "iron",
+      "minecraft:max_damage": 512,
+      "minecraft:attribute_modifiers": [
+        {
+          "type": "minecraft:generic.attack_damage",
+          "id": "minecraft:base_attack_damage",
+          "amount": 5.5,
+          "operation": "add_value",
+          "slot": "mainhand"
+        },
+        {
+          "type": "minecraft:generic.attack_speed",
+          "id": "minecraft:base_attack_speed",
+          "amount": -2.4,
+          "operation": "add_value",
+          "slot": "mainhand"
+        }
+      ]
+    }
+  },
+  "ticks": 2400,
+  "keeps": [
+    "minecraft:custom_name",
+    "minecraft:enchantments",
+    "minecraft:repair_cost",
+    "minecraft:lore",
+    "infestusfrontier:biomass_reserve",
+    "infestusfrontier:tool_mutation"
+  ],
+  "keeps_wear": true
+}

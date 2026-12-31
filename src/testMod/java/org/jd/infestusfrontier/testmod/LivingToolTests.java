@@ -285,6 +285,7 @@ public final class LivingToolTests {
         h.assertBlockPresent(Blocks.STONE, new BlockPos(2, 2, 4));
         ItemStack held = miner.getMainHandItem();
         h.assertValueEqual(Reserves.of(held).orElseThrow().stored(), Biomass.of(1), "8 BU paid");
+        h.assertValueEqual(held.get(EquipmentModule.TOOL_GROWTH.get()).work(), 1, "only the primary break teaches");
         h.assertValueEqual(held.getDamageValue(), 5, "each block wears the pick as it would by hand");
         h.assertValueEqual(
                 h.getEntities(EntityType.ITEM, centre, 3.0).stream()

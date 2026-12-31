@@ -18,7 +18,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.StatAwardEvent;
@@ -58,13 +57,6 @@ final class ArmorPractice {
         bus.addListener(ArmorPractice::land);
     }
 
-    private static boolean survival(Player player) {
-        return player instanceof ServerPlayer server
-                && !(player instanceof FakePlayer)
-                && server.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
-                && player.isAlive();
-    }
-
     private static boolean functional(ItemStack stack, EquipmentSlot slot) {
         return stack.getItem() instanceof AwakenedPieceItem armor
                 && armor.getEquipmentSlot() == slot
@@ -87,7 +79,7 @@ final class ArmorPractice {
     private static void tick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
         if (!(player instanceof ServerPlayer) || player instanceof FakePlayer) return;
-        boolean eligible = survival(player);
+        boolean eligible = EquipmentModule.survival(player);
         double speed = 0;
         for (EquipmentSlot slot : PIECES) {
             ItemStack stack = player.getItemBySlot(slot);
@@ -164,7 +156,7 @@ final class ArmorPractice {
     }
 
     private static void protect(LivingDamageEvent.Pre event) {
-        if (!(event.getEntity() instanceof Player player) || !survival(player)) return;
+        if (!(event.getEntity() instanceof Player player) || !EquipmentModule.survival(player)) return;
         injury(event.getSource()).ifPresent(hit -> {
             ItemStack stack = player.getItemBySlot(hit.slot);
             if (!functional(stack, hit.slot)) return;
@@ -175,7 +167,9 @@ final class ArmorPractice {
     }
 
     private static void damage(LivingDamageEvent.Post event) {
-        if (!(event.getEntity() instanceof Player player) || !survival(player) || !(event.getNewDamage() > 0)) return;
+        if (!(event.getEntity() instanceof Player player)
+                || !EquipmentModule.survival(player)
+                || !(event.getNewDamage() > 0)) return;
         injury(event.getSource()).ifPresent(hit -> {
             ItemStack stack = player.getItemBySlot(hit.slot);
             if (functional(stack, hit.slot))
@@ -186,7 +180,7 @@ final class ArmorPractice {
     }
 
     private static void breathe(LivingBreatheEvent event) {
-        if (!(event.getEntity() instanceof Player player) || !survival(player)) return;
+        if (!(event.getEntity() instanceof Player player) || !EquipmentModule.survival(player)) return;
         ItemStack hood = player.getItemBySlot(EquipmentSlot.HEAD);
         if (!functional(hood, EquipmentSlot.HEAD)) return;
         Worn worn = of(player).wear(EquipmentSlot.HEAD, hood);
@@ -209,7 +203,7 @@ final class ArmorPractice {
 
     private static void travel(StatAwardEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
-                || !survival(player)
+                || !EquipmentModule.survival(player)
                 || player.isPassenger()
                 || !player.onGround()
                 || player.hurtTime > 0) return;
@@ -226,7 +220,8 @@ final class ArmorPractice {
     }
 
     private static void land(LivingFallEvent event) {
-        if (!(event.getEntity() instanceof Player player) || !survival(player) || player.isPassenger()) return;
+        if (!(event.getEntity() instanceof Player player) || !EquipmentModule.survival(player) || player.isPassenger())
+            return;
         ItemStack boots = player.getItemBySlot(EquipmentSlot.FEET);
         float excess = event.getDistance() - FREE_FALL;
         if (!functional(boots, EquipmentSlot.FEET) || !(excess > 0)) return;

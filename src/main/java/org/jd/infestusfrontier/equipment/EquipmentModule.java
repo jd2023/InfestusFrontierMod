@@ -11,7 +11,9 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
@@ -24,6 +26,7 @@ import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -37,6 +40,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -45,6 +49,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jd.infestusfrontier.InfestusFrontier;
 import org.jd.infestusfrontier.core.equipment.ArmorFrame;
 import org.jd.infestusfrontier.core.equipment.ArmorLearning;
+import org.jd.infestusfrontier.core.equipment.ToolGrowth;
 import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.render.LivingArmor;
@@ -134,7 +139,29 @@ public final class EquipmentModule {
             COMPONENTS.registerComponentType(
                     "biomass_reserve",
                     builder -> builder.persistent(BiomassCodecs.TANK).networkSynchronized(BiomassCodecs.TANK_STREAM));
-    /** The branch a living tool has taken; absent on a tool that has none. */
+    // Unfused tools store the work count. Either mineral name denotes a fully trained tool.
+    private static final Codec<ToolGrowth> GROWTH_CODEC = Codec.either(
+                    Codec.intRange(0, ToolGrowth.REQUIRED),
+                    Codec.<ToolGrowth.Path>stringResolver(
+                            path -> path.name().toLowerCase(java.util.Locale.ROOT), name -> switch (name) {
+                                case "iron" -> ToolGrowth.Path.IRON;
+                                case "auric" -> ToolGrowth.Path.AURIC;
+                                default -> null;
+                            }))
+            .xmap(
+                    value -> value.map(
+                            work -> new ToolGrowth(work, ToolGrowth.Path.LIVING),
+                            path -> new ToolGrowth(ToolGrowth.REQUIRED, path)),
+                    growth -> growth.path() == ToolGrowth.Path.LIVING
+                            ? com.mojang.datafixers.util.Either.left(growth.work())
+                            : com.mojang.datafixers.util.Either.right(growth.path()));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ToolGrowth>> TOOL_GROWTH =
+            COMPONENTS.registerComponentType(
+                    "tool_growth",
+                    b -> b.persistent(GROWTH_CODEC).networkSynchronized(ByteBufCodecs.fromCodec(GROWTH_CODEC)));
+
+    /** A graft is independent of a tool's mineral path. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ToolMutation>> TOOL_MUTATION =
             COMPONENTS.registerComponentType(
                     "tool_mutation",
@@ -253,7 +280,15 @@ public final class EquipmentModule {
     private static Item.Properties living(ItemAttributeModifiers attributes) {
         return new Item.Properties()
                 .attributes(attributes)
+                .component(TOOL_GROWTH.get(), ToolGrowth.NEW)
                 .component(RESERVE.get(), BiomassTank.empty(RESERVE_CAPACITY));
+    }
+
+    static boolean survival(Player player) {
+        return player instanceof ServerPlayer server
+                && !(player instanceof FakePlayer)
+                && server.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
+                && player.isAlive();
     }
 
     private static DeferredItem<ArmorItem> awakened(String name, ArmorItem.Type type) {
