@@ -36,14 +36,15 @@ final class ActivationCystScreen extends OrganScreen<BatchOrganMenu> {
         Bounds out = menu.outputWell();
         add(new Well(out.x(), Sheet.ROW2_LABEL_Y, out.y(), menu.getSlot(menu.outputSlot()), OUT));
         add(new Vein(out.right() + Sheet.GAP, Sheet.ROW2_LABEL_Y, menu::percent));
-        add(new Trough(
-                Sheet.FIRST_PART_X,
-                TROUGH_Y,
-                Sheet.LEFT_X,
-                Sheet.PARTS_END,
-                WATER,
-                menu::water,
-                menu::waterCapacity,
-                Unit.WATER));
+        if (menu.waterCapacity() > 0)
+            add(new Trough(
+                    Sheet.FIRST_PART_X,
+                    TROUGH_Y,
+                    Sheet.LEFT_X,
+                    Sheet.PARTS_END,
+                    WATER,
+                    menu::water,
+                    menu::waterCapacity,
+                    Unit.WATER));
     }
 }

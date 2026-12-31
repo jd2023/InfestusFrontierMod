@@ -1,0 +1,22 @@
+{
+  "type": "infestusfrontier:organ_batch",
+  "organ": "culture_bowl",
+  "ingredients": [
+    {
+      "item": "infestusfrontier:membrane_sheet"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    },
+    {
+      "item": "infestusfrontier:elastic_gel"
+    }
+  ],
+  "water": 0,
+  "biomass": 100,
+  "result": {
+    "id": "infestusfrontier:healing_graft",
+    "count": 1
+  },
+  "ticks": 600
+}

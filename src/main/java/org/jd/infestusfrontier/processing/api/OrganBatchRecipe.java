@@ -184,6 +184,9 @@ public record OrganBatchRecipe(
      */
     public ItemStack resultFor(List<ItemStack> inputs) {
         ItemStack made = result.copy();
+        // Only equipment carries its history. A renamed reagent must never rename the host.
+        if (made.isDamageableItem())
+            inputs = inputs.stream().filter(ItemStack::isDamageableItem).toList();
         for (DataComponentType<?> type : keeps)
             for (ItemStack input : inputs)
                 if (!input.isEmpty() && input.has(type)) {

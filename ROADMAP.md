@@ -93,8 +93,8 @@ Organs and tools start to improve with use, and the player starts researching DN
 | 19 | ANIMAL-4 | Grow meat in an organ with no animals, once that animal's DNA is fully researched | Beef is produced with no cow loaded anywhere | GENE-1 | none |
 | 20 | WOOD-3 | Keep one tree alive and fed, and take special wood, resin and fruit from it without cutting it down | A fed tree yields all three at the split the player set, stops when unfed and resumes | WOOD-2 | none |
 | 21 | EVOLVE-4 | Grow the ore grinder into a larger body with more capacity, and rebuild it in a new shape | The larger grinder handles more ore per minute; taking it apart and rebuilding keeps its experience and path | BASE-4, EVOLVE-1 | none |
-| 22 | EVOLVE-2 | Do the same for every living tool and each armor piece | Each tool and armor piece has at least two paths with a real trade-off | EVOLVE-1 | none |
-| 23 | EVOLVE-3 | Use armor abilities that spend the suit's biomass, such as healing | An ability works, drains biomass at a shown rate and stops when the suit is empty | EVOLVE-2 | none |
+| 22 | EVOLVE-2 | Do the same for every living tool and each armor piece | Each tool and armor piece has at least two paths with a real trade-off | EVOLVE-1 | planned |
+| 23 | EVOLVE-3 | Use armor abilities that spend the suit's biomass, such as healing | An ability works, drains biomass at a shown rate and stops when the suit is empty | EVOLVE-2 | done |
 | 24 | GENE-3 | Make a mutation that needs two researched species | A two-species mutation is produced and applied | GENE-2 | none |
 
 ## Phase 4 — The Nether base

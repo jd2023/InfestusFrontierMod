@@ -1,11 +1,15 @@
 package org.jd.infestusfrontier.equipment;
 
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.inventory.MenuType;
@@ -39,6 +43,8 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jd.infestusfrontier.InfestusFrontier;
+import org.jd.infestusfrontier.core.equipment.ArmorFrame;
+import org.jd.infestusfrontier.core.equipment.ArmorLearning;
 import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.render.LivingArmor;
@@ -78,7 +84,49 @@ public final class EquipmentModule {
     /** Durability multipliers from ARMOR_EVOLUTION.md "Frame statistics": 33/48/45/39 and 88/128/120/104. */
     static final int DORMANT_DURABILITY = 3;
 
-    static final int AWAKENED_DURABILITY = 8;
+    private static final Codec<ArmorFrame> FRAME_CODEC =
+            Codec.stringResolver(frame -> frame.name().toLowerCase(java.util.Locale.ROOT), name -> switch (name) {
+                case "living" -> ArmorFrame.LIVING;
+                case "iron" -> ArmorFrame.IRON;
+                case "auric" -> ArmorFrame.AURIC;
+                default -> null;
+            });
+
+    private record RawLearning(int first, int second) {
+        DataResult<ArmorLearning> decode() {
+            if ((long) first + second > ArmorLearning.MAX)
+                return DataResult.error(() -> "Armor practice over capacity");
+            return DataResult.success(new ArmorLearning(first, second));
+        }
+    }
+
+    private static final Codec<ArmorLearning> LEARNING_CODEC = RecordCodecBuilder.<RawLearning>create(instance ->
+                    instance.group(
+                                    Codec.intRange(0, ArmorLearning.MAX)
+                                            .fieldOf("first")
+                                            .forGetter(RawLearning::first),
+                                    Codec.intRange(0, ArmorLearning.MAX)
+                                            .fieldOf("second")
+                                            .forGetter(RawLearning::second))
+                            .apply(instance, RawLearning::new))
+            .comapFlatMap(RawLearning::decode, value -> new RawLearning(value.first(), value.second()));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ArmorFrame>> FRAME =
+            COMPONENTS.registerComponentType(
+                    "armor_frame",
+                    b -> b.persistent(FRAME_CODEC).networkSynchronized(ByteBufCodecs.fromCodec(FRAME_CODEC)));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ArmorLearning>> LEARNING =
+            COMPONENTS.registerComponentType(
+                    "armor_learning",
+                    b -> b.persistent(LEARNING_CODEC).networkSynchronized(ByteBufCodecs.fromCodec(LEARNING_CODEC)));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> HEALING =
+            COMPONENTS.registerComponentType(
+                    "healing_membrane", b -> b.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<ArmorPractice>> PRACTICE = ATTACHMENTS.register(
+            "armor_practice", () -> AttachmentType.builder(ArmorPractice::new).build());
+    public static final DeferredItem<Item> FERROCYTE_PASTE = ITEMS.registerSimpleItem("ferrocyte_paste");
+    public static final DeferredItem<Item> AURIC_MYELIN = ITEMS.registerSimpleItem("auric_myelin");
+    public static final DeferredItem<Item> HEALING_GRAFT = ITEMS.registerSimpleItem("healing_graft");
+
     /** Every awakened piece starts with this reserve, empty. */
     public static final Biomass RESERVE_CAPACITY = Biomass.of(40);
 
@@ -215,11 +263,14 @@ public final class EquipmentModule {
                         AWAKENED,
                         type,
                         new Item.Properties()
-                                .durability(type.getDurability(AWAKENED_DURABILITY))
+                                .durability(type.getDurability(ArmorFrame.LIVING.durability))
+                                .component(FRAME.get(), ArmorFrame.LIVING)
+                                .component(HEALING.get(), false)
                                 .component(RESERVE.get(), BiomassTank.empty(RESERVE_CAPACITY))));
     }
 
     public static void register(IEventBus modBus) {
+        ArmorPractice.register();
         MATERIALS.register(modBus);
         COMPONENTS.register(modBus);
         BLOCKS.register(modBus);

@@ -1,0 +1,63 @@
+{
+  "type": "infestusfrontier:organ_batch",
+  "organ": "mutation_chamber",
+  "ingredients": [
+    {
+      "type": "neoforge:compound",
+      "children": [
+        {
+          "type": "neoforge:components",
+          "items": "infestusfrontier:awakened_legwraps",
+          "components": {
+            "infestusfrontier:armor_frame": "living",
+            "minecraft:damage": 119
+          },
+          "strict": false
+        },
+        {
+          "type": "neoforge:components",
+          "items": "infestusfrontier:awakened_legwraps",
+          "components": {
+            "infestusfrontier:armor_frame": "iron",
+            "minecraft:damage": 239
+          },
+          "strict": false
+        },
+        {
+          "type": "neoforge:components",
+          "items": "infestusfrontier:awakened_legwraps",
+          "components": {
+            "infestusfrontier:armor_frame": "auric",
+            "minecraft:damage": 179
+          },
+          "strict": false
+        }
+      ]
+    },
+    {
+      "item": "infestusfrontier:membrane_sheet"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    }
+  ],
+  "water": 0,
+  "biomass": 500,
+  "result": {
+    "id": "infestusfrontier:awakened_legwraps",
+    "count": 1
+  },
+  "ticks": 600,
+  "keeps": [
+    "minecraft:custom_name",
+    "minecraft:dyed_color",
+    "minecraft:trim",
+    "minecraft:enchantments",
+    "minecraft:repair_cost",
+    "minecraft:lore",
+    "infestusfrontier:biomass_reserve",
+    "infestusfrontier:armor_learning",
+    "infestusfrontier:armor_frame",
+    "infestusfrontier:healing_membrane"
+  ]
+}

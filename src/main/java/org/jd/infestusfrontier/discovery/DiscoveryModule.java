@@ -132,8 +132,12 @@ public final class DiscoveryModule {
                         for (ItemStack tailings : MineralModule.freshTailings()) output.accept(tailings);
                         output.accept(MineralModule.ROCK_RESIDUE.get());
                         output.accept(ProcessingModule.ACTIVATION_CYST_ITEM.get());
+                        output.accept(ProcessingModule.MUTATION_CHAMBER_ITEM.get());
                         for (var treatment : List.of(
                                 ProcessingModule.FUSION_BINDER,
+                                EquipmentModule.FERROCYTE_PASTE,
+                                EquipmentModule.AURIC_MYELIN,
+                                EquipmentModule.HEALING_GRAFT,
                                 ProcessingModule.ELASTIC_GEL,
                                 CultivationModule.ROOTING_GEL,
                                 LogisticsModule.CAPILLARY_GEL,

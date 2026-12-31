@@ -1,0 +1,85 @@
+{
+  "parent": "infestusfrontier:contact/awakening",
+  "display": {
+    "icon": {
+      "id": "infestusfrontier:mutation_chamber"
+    },
+    "title": {
+      "translate": "advancement.infestusfrontier.contact.armor_fusion.title"
+    },
+    "description": {
+      "translate": "advancement.infestusfrontier.contact.armor_fusion.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "iron_hood": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_hood"
+      }
+    },
+    "iron_thorax": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_thorax"
+      }
+    },
+    "iron_legwraps": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_legwraps"
+      }
+    },
+    "iron_treads": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_treads"
+      }
+    },
+    "auric_hood": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_hood"
+      }
+    },
+    "auric_thorax": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_thorax"
+      }
+    },
+    "auric_legwraps": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_legwraps"
+      }
+    },
+    "auric_treads": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_treads"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "iron_hood",
+      "iron_thorax",
+      "iron_legwraps",
+      "iron_treads",
+      "auric_hood",
+      "auric_thorax",
+      "auric_legwraps",
+      "auric_treads"
+    ]
+  ]
+}

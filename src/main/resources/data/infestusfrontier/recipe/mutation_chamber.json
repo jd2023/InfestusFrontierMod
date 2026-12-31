@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "infestusfrontier:organ_bud"
+    },
+    {
+      "item": "infestusfrontier:bone_plate"
+    },
+    {
+      "item": "infestusfrontier:bone_plate"
+    },
+    {
+      "item": "infestusfrontier:membrane_sheet"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    },
+    {
+      "item": "infestusfrontier:synaptic_gel"
+    }
+  ],
+  "result": {
+    "id": "infestusfrontier:mutation_chamber",
+    "count": 1
+  }
+}

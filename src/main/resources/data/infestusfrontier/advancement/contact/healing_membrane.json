@@ -1,0 +1,53 @@
+{
+  "parent": "infestusfrontier:contact/awakening",
+  "display": {
+    "icon": {
+      "id": "infestusfrontier:healing_graft"
+    },
+    "title": {
+      "translate": "advancement.infestusfrontier.contact.healing_membrane.title"
+    },
+    "description": {
+      "translate": "advancement.infestusfrontier.contact.healing_membrane.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "healing_hood": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:awakening_cradle",
+        "recipe": "infestusfrontier:awakening/healing_hood"
+      }
+    },
+    "healing_thorax": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:awakening_cradle",
+        "recipe": "infestusfrontier:awakening/healing_thorax"
+      }
+    },
+    "healing_legwraps": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:awakening_cradle",
+        "recipe": "infestusfrontier:awakening/healing_legwraps"
+      }
+    },
+    "healing_treads": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:awakening_cradle",
+        "recipe": "infestusfrontier:awakening/healing_treads"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "healing_hood",
+      "healing_thorax",
+      "healing_legwraps",
+      "healing_treads"
+    ]
+  ]
+}

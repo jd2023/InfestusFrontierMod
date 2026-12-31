@@ -1,0 +1,30 @@
+{
+  "type": "infestusfrontier:organ_batch",
+  "organ": "activation_cyst",
+  "ingredients": [
+    {
+      "item": "infestusfrontier:gold_dust"
+    },
+    {
+      "type": "neoforge:components",
+      "items": "infestusfrontier:mineral_tailings",
+      "components": {
+        "infestusfrontier:parcel": {
+          "metal": "gold",
+          "units": 3
+        }
+      },
+      "strict": false
+    },
+    {
+      "item": "infestusfrontier:spore_culture"
+    }
+  ],
+  "water": 0,
+  "biomass": 100,
+  "result": {
+    "id": "infestusfrontier:auric_myelin",
+    "count": 2
+  },
+  "ticks": 400
+}

@@ -11,6 +11,15 @@ import org.jd.infestusfrontier.equipment.EquipmentModule;
 public final class Reserves {
     private Reserves() {}
 
+    /** Takes {@code amount} from the piece's reserve; false, taking nothing, when it has less. */
+    public static boolean spend(ItemStack stack, Biomass amount) {
+        Optional<BiomassTank> reserve = Reserves.of(stack);
+        if (reserve.isEmpty() || reserve.get().stored().units() < amount.units()) return false;
+        if (!(reserve.get().drain(amount) instanceof Outcome.Done<BiomassTank> drained)) return false;
+        stack.set(EquipmentModule.RESERVE.get(), drained.value());
+        return true;
+    }
+
     /** The reserve on {@code stack}, or empty when it is not an awakened piece. */
     public static Optional<BiomassTank> of(ItemStack stack) {
         return Optional.ofNullable(stack.get(EquipmentModule.RESERVE.get()));

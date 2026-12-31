@@ -1,0 +1,30 @@
+{
+  "type": "infestusfrontier:organ_batch",
+  "organ": "activation_cyst",
+  "ingredients": [
+    {
+      "item": "infestusfrontier:iron_dust"
+    },
+    {
+      "type": "neoforge:components",
+      "items": "infestusfrontier:mineral_tailings",
+      "components": {
+        "infestusfrontier:parcel": {
+          "metal": "iron",
+          "units": 3
+        }
+      },
+      "strict": false
+    },
+    {
+      "item": "infestusfrontier:spore_culture"
+    }
+  ],
+  "water": 0,
+  "biomass": 100,
+  "result": {
+    "id": "infestusfrontier:ferrocyte_paste",
+    "count": 2
+  },
+  "ticks": 400
+}

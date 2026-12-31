@@ -1,5 +1,7 @@
 package org.jd.infestusfrontier.equipment;
 
+import static org.jd.infestusfrontier.equipment.api.Reserves.spend;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -19,7 +21,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jd.infestusfrontier.core.equipment.LivingTool;
 import org.jd.infestusfrontier.core.foundation.Biomass;
-import org.jd.infestusfrontier.core.foundation.Outcome;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.equipment.api.Reserves;
 
@@ -113,15 +114,6 @@ final class LivingTools {
         if (!spend(stack, Biomass.of(LivingTool.GRIP_COST))) return;
         target.addEffect(
                 new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, LivingTool.GRIP_TICKS, LivingTool.GRIP_LEVEL));
-    }
-
-    /** Takes {@code amount} from the tool's reserve; false, taking nothing, when it has less. */
-    private static boolean spend(ItemStack stack, Biomass amount) {
-        Optional<BiomassTank> reserve = Reserves.of(stack);
-        if (reserve.isEmpty() || reserve.get().stored().units() < amount.units()) return false;
-        if (!(reserve.get().drain(amount) instanceof Outcome.Done<BiomassTank> drained)) return false;
-        stack.set(EquipmentModule.RESERVE.get(), drained.value());
-        return true;
     }
 
     /** The face of {@code pos} the player struck: what they look at, or the side facing them when the look misses. */

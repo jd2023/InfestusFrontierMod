@@ -214,6 +214,20 @@ public final class ProcessingModule {
             () -> ProcessingModule.ACTIVATION_CYST_ENTITY.get(),
             () -> ProcessingModule.ACTIVATION_CYST_MENU.get());
 
+    static final BatchOrganKind CHAMBER = new BatchOrganKind(
+            "mutation_chamber",
+            new BatchBook.Data("mutation_chamber"),
+            Growth.NONE,
+            3,
+            0,
+            Biomass.of(4000),
+            2,
+            Block.box(1, 0, 1, 15, 15, 15),
+            CystBrew.INSTANCE,
+            () -> ProcessingModule.MUTATION_CHAMBER.get(),
+            () -> ProcessingModule.MUTATION_CHAMBER_ENTITY.get(),
+            () -> ProcessingModule.MUTATION_CHAMBER_MENU.get());
+
     /** The Compost Gland: one scrap slot and water, no biomass, on the plain panel; four scraps make bone meal. */
     static final BatchOrganKind COMPOST = new BatchOrganKind(
             "compost_gland",
@@ -296,6 +310,14 @@ public final class ProcessingModule {
             batchEntity(CYST, () -> ProcessingModule.ACTIVATION_CYST.get());
     public static final DeferredHolder<MenuType<?>, MenuType<BatchOrganMenu>> ACTIVATION_CYST_MENU =
             batchMenu(CYST, () -> ProcessingModule.ACTIVATION_CYST_MENU.get());
+
+    public static final DeferredBlock<Block> MUTATION_CHAMBER = batchOrgan(CHAMBER, MapColor.COLOR_PURPLE);
+    public static final DeferredItem<OrganItem> MUTATION_CHAMBER_ITEM = ITEMS.register(
+            "mutation_chamber", () -> new OrganItem(MUTATION_CHAMBER.get(), new Item.Properties(), "idle"));
+    static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BatchOrganBlockEntity>> MUTATION_CHAMBER_ENTITY =
+            batchEntity(CHAMBER, () -> ProcessingModule.MUTATION_CHAMBER.get());
+    public static final DeferredHolder<MenuType<?>, MenuType<BatchOrganMenu>> MUTATION_CHAMBER_MENU =
+            batchMenu(CHAMBER, () -> ProcessingModule.MUTATION_CHAMBER_MENU.get());
     /**
      * The intermediate treatments the Bowl and the Cyst make, which only other treatments consume. A treatment that
      * acts on the world is an item of the module that owns the act; the Cyst makes it through data alone.
@@ -430,6 +452,7 @@ public final class ProcessingModule {
             OrganRenderers.register(modBus, "mineral_gizzard", MINERAL_GIZZARD_ENTITY, MINERAL_GIZZARD_ITEM);
             OrganRenderers.register(modBus, "washing_kidney", WASHING_KIDNEY_ENTITY, WASHING_KIDNEY_ITEM);
             OrganRenderers.register(modBus, "activation_cyst", ACTIVATION_CYST_ENTITY, ACTIVATION_CYST_ITEM);
+            OrganRenderers.register(modBus, "activation_cyst", MUTATION_CHAMBER_ENTITY, MUTATION_CHAMBER_ITEM);
             OrganRenderers.register(modBus, "compost_gland", COMPOST_GLAND_ENTITY, COMPOST_GLAND_ITEM);
             OrganRenderers.register(modBus, "shaping_palm", SHAPING_PALM_ENTITY, SHAPING_PALM_ITEM);
             modBus.addListener((RegisterMenuScreensEvent event) -> {
@@ -442,6 +465,7 @@ public final class ProcessingModule {
                 event.register(MINERAL_GIZZARD_MENU.get(), MineralGizzardScreen::new);
                 event.register(WASHING_KIDNEY_MENU.get(), WashingKidneyScreen::new);
                 event.register(ACTIVATION_CYST_MENU.get(), ActivationCystScreen::new);
+                event.register(MUTATION_CHAMBER_MENU.get(), ActivationCystScreen::new);
                 event.register(COMPOST_GLAND_MENU.get(), CompostGlandScreen::new);
                 event.register(SHAPING_PALM_MENU.get(), ShapingPalmScreen::new);
             });
@@ -471,6 +495,7 @@ public final class ProcessingModule {
                     MINERAL_GIZZARD_ENTITY,
                     WASHING_KIDNEY_ENTITY,
                     ACTIVATION_CYST_ENTITY,
+                    MUTATION_CHAMBER_ENTITY,
                     COMPOST_GLAND_ENTITY)) {
                 event.registerBlockEntity(BiomassCapabilities.BLOCK, entity.get(), (organ, side) -> organ);
                 event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, entity.get(), (organ, side) -> organ.ports());

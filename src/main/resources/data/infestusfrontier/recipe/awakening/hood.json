@@ -16,5 +16,13 @@
     "count": 1
   },
   "ticks": 600,
-  "keeps_wear": true
+  "keeps_wear": true,
+  "keeps": [
+    "minecraft:custom_name",
+    "minecraft:dyed_color",
+    "minecraft:trim",
+    "minecraft:enchantments",
+    "minecraft:repair_cost",
+    "minecraft:lore"
+  ]
 }

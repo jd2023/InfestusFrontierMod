@@ -1,0 +1,39 @@
+{
+  "type": "infestusfrontier:organ_batch",
+  "organ": "awakening_cradle",
+  "ingredients": [
+    {
+      "type": "neoforge:components",
+      "items": "infestusfrontier:awakened_legwraps",
+      "components": {
+        "infestusfrontier:healing_membrane": false
+      },
+      "strict": false
+    },
+    {
+      "item": "infestusfrontier:healing_graft"
+    }
+  ],
+  "water": 0,
+  "biomass": 200,
+  "result": {
+    "id": "infestusfrontier:awakened_legwraps",
+    "count": 1,
+    "components": {
+      "infestusfrontier:healing_membrane": true
+    }
+  },
+  "ticks": 600,
+  "keeps": [
+    "minecraft:custom_name",
+    "minecraft:dyed_color",
+    "minecraft:trim",
+    "minecraft:enchantments",
+    "minecraft:repair_cost",
+    "minecraft:lore",
+    "infestusfrontier:biomass_reserve",
+    "infestusfrontier:armor_learning",
+    "infestusfrontier:armor_frame"
+  ],
+  "keeps_wear": true
+}

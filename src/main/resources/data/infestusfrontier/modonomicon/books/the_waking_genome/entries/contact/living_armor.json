@@ -1,0 +1,116 @@
+{
+  "category": "infestusfrontier:contact",
+  "name": "entry.infestusfrontier.contact.living_armor.name",
+  "description": "entry.infestusfrontier.contact.living_armor.description",
+  "icon": "infestusfrontier:mutation_chamber",
+  "x": 5,
+  "y": 1,
+  "parents": [
+    {
+      "entry": "infestusfrontier:contact/awakening_cradle"
+    }
+  ],
+  "condition": {
+    "type": "modonomicon:or",
+    "children": [
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:contact/biomass_bladder"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/mutation_chamber"
+      }
+    ]
+  },
+  "pages": [
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_armor.choice_title",
+      "text": "entry.infestusfrontier.contact.living_armor.choice"
+    },
+    {
+      "type": "modonomicon:crafting_recipe",
+      "recipe_id_1": "infestusfrontier:mutation_chamber"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_armor.prepare_title",
+      "text": "entry.infestusfrontier.contact.living_armor.prepare"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:activating/ferrocyte_paste",
+      "title1": "item.infestusfrontier.ferrocyte_paste",
+      "recipe_id_2": "infestusfrontier:activating/auric_myelin",
+      "title2": "item.infestusfrontier.auric_myelin"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_armor.fuse_title",
+      "text": "entry.infestusfrontier.contact.living_armor.fuse"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_hood",
+      "title1": "item.infestusfrontier.armor.iron",
+      "recipe_id_2": "infestusfrontier:fusion/auric_hood",
+      "title2": "item.infestusfrontier.armor.auric"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_thorax",
+      "title1": "item.infestusfrontier.armor.iron",
+      "recipe_id_2": "infestusfrontier:fusion/auric_thorax",
+      "title2": "item.infestusfrontier.armor.auric"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_legwraps",
+      "title1": "item.infestusfrontier.armor.iron",
+      "recipe_id_2": "infestusfrontier:fusion/auric_legwraps",
+      "title2": "item.infestusfrontier.armor.auric"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_treads",
+      "title1": "item.infestusfrontier.armor.iron",
+      "recipe_id_2": "infestusfrontier:fusion/auric_treads",
+      "title2": "item.infestusfrontier.armor.auric"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_armor.heal_title",
+      "text": "entry.infestusfrontier.contact.living_armor.heal"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:culturing/healing_graft",
+      "title1": "item.infestusfrontier.healing_graft",
+      "recipe_id_2": "infestusfrontier:awakening/healing_thorax",
+      "title2": "advancement.infestusfrontier.contact.healing_membrane.title"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/restore_thorax",
+      "title1": "item.infestusfrontier.awakened_thorax",
+      "recipe_id_2": "infestusfrontier:culturing/fusion_binder",
+      "title2": "item.infestusfrontier.fusion_binder"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_armor.train_title",
+      "text": "entry.infestusfrontier.contact.living_armor.train"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_armor.guard_title",
+      "text": "entry.infestusfrontier.contact.living_armor.guard"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_armor.travel_title",
+      "text": "entry.infestusfrontier.contact.living_armor.travel"
+    }
+  ]
+}

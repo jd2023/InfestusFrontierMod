@@ -387,7 +387,8 @@ final class BatchOrganBlockEntity extends BlockEntity implements BiomassHandler,
     /** Remembers who loaded the organ by hand; the batches that follow are credited to them. */
     void fedBy(Player player) {
         feeder = Optional.of(player.getUUID());
-        setChanged();
+        // Shift-click can grow a stack in place without notifying its item handler.
+        inputChanged();
     }
 
     /** Moves one item from {@code stack} into the first slot that holds the same item and has room, else the first empty slot. */

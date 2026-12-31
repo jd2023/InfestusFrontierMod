@@ -1,0 +1,66 @@
+{
+  "type": "infestusfrontier:organ_batch",
+  "organ": "mutation_chamber",
+  "ingredients": [
+    {
+      "type": "neoforge:difference",
+      "base": {
+        "type": "neoforge:components",
+        "items": "infestusfrontier:awakened_thorax",
+        "components": {
+          "infestusfrontier:armor_frame": "living"
+        },
+        "strict": false
+      },
+      "subtracted": {
+        "type": "neoforge:components",
+        "items": "infestusfrontier:awakened_thorax",
+        "components": {
+          "infestusfrontier:armor_frame": "living",
+          "minecraft:damage": 127
+        },
+        "strict": false
+      }
+    },
+    {
+      "item": "infestusfrontier:auric_myelin"
+    },
+    {
+      "item": "infestusfrontier:auric_myelin"
+    },
+    {
+      "item": "infestusfrontier:auric_myelin"
+    },
+    {
+      "item": "infestusfrontier:auric_myelin"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    },
+    {
+      "item": "infestusfrontier:fusion_binder"
+    }
+  ],
+  "water": 0,
+  "biomass": 4000,
+  "result": {
+    "id": "infestusfrontier:awakened_thorax",
+    "count": 1,
+    "components": {
+      "infestusfrontier:armor_frame": "auric"
+    }
+  },
+  "ticks": 2400,
+  "keeps": [
+    "minecraft:custom_name",
+    "minecraft:dyed_color",
+    "minecraft:trim",
+    "minecraft:enchantments",
+    "minecraft:repair_cost",
+    "minecraft:lore",
+    "infestusfrontier:biomass_reserve",
+    "infestusfrontier:armor_learning",
+    "infestusfrontier:healing_membrane"
+  ],
+  "keeps_wear": true
+}
