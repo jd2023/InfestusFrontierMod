@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
@@ -18,12 +19,16 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.GameType;
@@ -32,6 +37,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -39,6 +45,7 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -49,6 +56,8 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jd.infestusfrontier.InfestusFrontier;
 import org.jd.infestusfrontier.core.equipment.ArmorFrame;
 import org.jd.infestusfrontier.core.equipment.ArmorLearning;
+import org.jd.infestusfrontier.core.equipment.CombatGear;
+import org.jd.infestusfrontier.core.equipment.LivingTool;
 import org.jd.infestusfrontier.core.equipment.ToolGrowth;
 import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
@@ -243,6 +252,24 @@ public final class EquipmentModule {
     public static final DeferredItem<SwordItem> LIVING_FANG = ITEMS.register(
             "living_fang", () -> new LivingFangItem(living(SwordItem.createAttributes(LivingTiers.LIVING, 2, -2.4F))));
 
+    public static final DeferredItem<BowItem> DORMANT_BOW =
+            ITEMS.register("dormant_bow", () -> new BowItem(new Item.Properties().durability(LivingTool.DORMANT_USES)));
+    public static final DeferredItem<BowItem> LIVING_BOW =
+            ITEMS.register("living_bow", () -> new LivingBowItem(living().durability(LivingTool.LIVING_USES)));
+    public static final DeferredItem<CrossbowItem> DORMANT_CROSSBOW = ITEMS.register(
+            "dormant_crossbow",
+            () -> new CrossbowItem(new Item.Properties()
+                    .durability(LivingTool.DORMANT_USES)
+                    .component(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY)));
+    public static final DeferredItem<CrossbowItem> LIVING_CROSSBOW = ITEMS.register(
+            "living_crossbow",
+            () -> new LivingCrossbowItem(living().durability(LivingTool.LIVING_USES)
+                    .component(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY)));
+    public static final DeferredItem<ShieldItem> DORMANT_SHIELD = ITEMS.register(
+            "dormant_shield", () -> new ShieldItem(new Item.Properties().durability(LivingTool.DORMANT_USES)));
+    public static final DeferredItem<ShieldItem> LIVING_SHIELD =
+            ITEMS.register("living_shield", () -> new LivingShieldItem(living().durability(CombatGear.SHIELD_USES)));
+
     /** The dormant tools and the fang in their fixed order. */
     public static final List<DeferredItem<? extends Item>> DORMANT_TOOLS =
             List.of(DORMANT_PICK, DORMANT_HATCHET, DORMANT_SPADE, DORMANT_HOE, DORMANT_FANG);
@@ -278,8 +305,11 @@ public final class EquipmentModule {
 
     /** A living tool's properties: its attributes and an empty reserve. */
     private static Item.Properties living(ItemAttributeModifiers attributes) {
+        return living().attributes(attributes);
+    }
+
+    private static Item.Properties living() {
         return new Item.Properties()
-                .attributes(attributes)
                 .component(TOOL_GROWTH.get(), ToolGrowth.NEW)
                 .component(RESERVE.get(), BiomassTank.empty(RESERVE_CAPACITY));
     }
@@ -304,8 +334,18 @@ public final class EquipmentModule {
                                 .component(RESERVE.get(), BiomassTank.empty(RESERVE_CAPACITY))));
     }
 
+    private static void useProperties(Item vanilla, Item target, String... keys) {
+        for (String name : keys) {
+            var key = ResourceLocation.withDefaultNamespace(name);
+            var property =
+                    net.minecraft.client.renderer.item.ItemProperties.getProperty(vanilla.getDefaultInstance(), key);
+            if (property != null) net.minecraft.client.renderer.item.ItemProperties.register(target, key, property);
+        }
+    }
+
     public static void register(IEventBus modBus) {
         ArmorPractice.register();
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LivingShieldItem::blocked);
         MATERIALS.register(modBus);
         COMPONENTS.register(modBus);
         BLOCKS.register(modBus);
@@ -316,6 +356,12 @@ public final class EquipmentModule {
         if (FMLEnvironment.dist == Dist.CLIENT) {
             modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) ->
                     event.enqueueWork(() -> {
+                        for (Item item : List.of(DORMANT_BOW.get(), LIVING_BOW.get()))
+                            useProperties(Items.BOW, item, "pull", "pulling");
+                        for (Item item : List.of(DORMANT_CROSSBOW.get(), LIVING_CROSSBOW.get()))
+                            useProperties(Items.CROSSBOW, item, "pull", "pulling", "charged", "firework");
+                        for (Item item : List.of(DORMANT_SHIELD.get(), LIVING_SHIELD.get()))
+                            useProperties(Items.SHIELD, item, "blocking");
                         for (Item item : List.of(
                                 LIVING_PICK.get(), LIVING_HATCHET.get(), LIVING_SPADE.get(), LIVING_FANG.get())) {
                             net.minecraft.client.renderer.item.ItemProperties.register(
@@ -358,7 +404,10 @@ public final class EquipmentModule {
                     LIVING_HATCHET,
                     LIVING_SPADE,
                     LIVING_HOE,
-                    LIVING_FANG);
+                    LIVING_FANG,
+                    LIVING_BOW,
+                    LIVING_CROSSBOW,
+                    LIVING_SHIELD);
             event.registerBlockEntity(BiomassCapabilities.BLOCK, FUEL_PAPILLA_ENTITY.get(), (papilla, side) -> papilla);
             event.registerBlockEntity(
                     Capabilities.FluidHandler.BLOCK,

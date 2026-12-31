@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/crossbow",
+  "textures": {
+    "layer0": "infestusfrontier:item/dormant_crossbow_1"
+  }
+}

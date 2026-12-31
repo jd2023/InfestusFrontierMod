@@ -1,0 +1,26 @@
+{
+  "type": "infestusfrontier:organ_batch",
+  "organ": "awakening_cradle",
+  "ingredients": [
+    {
+      "item": "infestusfrontier:dormant_bow"
+    },
+    {
+      "item": "infestusfrontier:spore_culture"
+    }
+  ],
+  "water": 0,
+  "biomass": 100,
+  "result": {
+    "id": "infestusfrontier:living_bow",
+    "count": 1
+  },
+  "ticks": 600,
+  "keeps_wear": true,
+  "keeps": [
+    "minecraft:custom_name",
+    "minecraft:enchantments",
+    "minecraft:repair_cost",
+    "minecraft:lore"
+  ]
+}

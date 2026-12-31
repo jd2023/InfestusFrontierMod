@@ -174,6 +174,12 @@ public final class DiscoveryModule {
                                 EquipmentModule.AWAKENED_TREADS)) output.accept(piece.get());
                         for (var tool : EquipmentModule.DORMANT_TOOLS) output.accept(tool.get());
                         for (var tool : EquipmentModule.LIVING_TOOLS) output.accept(tool.get());
+                        output.accept(EquipmentModule.DORMANT_BOW.get());
+                        output.accept(EquipmentModule.DORMANT_CROSSBOW.get());
+                        output.accept(EquipmentModule.DORMANT_SHIELD.get());
+                        output.accept(EquipmentModule.LIVING_BOW.get());
+                        output.accept(EquipmentModule.LIVING_CROSSBOW.get());
+                        output.accept(EquipmentModule.LIVING_SHIELD.get());
                         output.accept(DefenseModule.SPINE_SENTRY_ITEM.get());
                         output.accept(DefenseModule.AEROCYTE_BLOOM_ITEM.get());
                         output.accept(InteractionModule.SYNAPTIC_PROBE.get());

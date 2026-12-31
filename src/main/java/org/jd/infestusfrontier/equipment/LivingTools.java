@@ -16,12 +16,15 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import org.jd.infestusfrontier.core.equipment.CombatGear;
 import org.jd.infestusfrontier.core.equipment.LivingTool;
 import org.jd.infestusfrontier.core.equipment.ToolGrowth;
 import org.jd.infestusfrontier.core.foundation.Biomass;
@@ -40,7 +43,7 @@ final class LivingTools {
 
     private LivingTools() {}
 
-    private static ToolGrowth growth(ItemStack stack) {
+    static ToolGrowth growth(ItemStack stack) {
         return stack.getOrDefault(EquipmentModule.TOOL_GROWTH.get(), ToolGrowth.NEW);
     }
 
@@ -51,6 +54,18 @@ final class LivingTools {
                 || player.getData(EquipmentModule.SPREADING)) return;
         ToolGrowth current = growth(stack);
         if (current.work() < ToolGrowth.REQUIRED) stack.set(EquipmentModule.TOOL_GROWTH.get(), current.practice());
+    }
+
+    /** One practice point per full draw or discharged volley, regardless of Multishot. Rockets retain vanilla flight. */
+    static ToolGrowth.Path volley(ItemStack weapon, LivingEntity shooter, List<ItemStack> ammo, boolean fullDraw) {
+        if (fullDraw && ammo.stream().anyMatch(stack -> !stack.isEmpty())) practice(weapon, shooter);
+        if (ammo.stream().anyMatch(stack -> stack.is(Items.FIREWORK_ROCKET))) return ToolGrowth.Path.LIVING;
+        return growth(weapon).path();
+    }
+
+    static AbstractArrow arrow(AbstractArrow arrow, ItemStack weapon) {
+        arrow.setBaseDamage(CombatGear.damage(growth(weapon).path(), arrow.getBaseDamage()));
+        return arrow;
     }
 
     static InteractionResult transform(UseOnContext context, Function<UseOnContext, InteractionResult> action) {
@@ -70,8 +85,11 @@ final class LivingTools {
             if (progress.work() == ToolGrowth.REQUIRED) tooltip.add(Component.translatable(key + "ready"));
         } else {
             String path = progress.path() == ToolGrowth.Path.IRON ? "iron" : "auric";
-            tooltip.add(
-                    Component.translatable(key + path + (stack.is(EquipmentModule.LIVING_FANG.get()) ? "_fang" : "")));
+            if (stack.is(EquipmentModule.LIVING_FANG.get())) path += "_fang";
+            else if (stack.is(EquipmentModule.LIVING_SHIELD.get())) path += "_shield";
+            else if (stack.is(EquipmentModule.LIVING_BOW.get()) || stack.is(EquipmentModule.LIVING_CROSSBOW.get()))
+                path += "_ranged";
+            tooltip.add(Component.translatable(key + path));
         }
         Reserves.of(stack)
                 .ifPresent(reserve -> tooltip.add(Component.translatable(

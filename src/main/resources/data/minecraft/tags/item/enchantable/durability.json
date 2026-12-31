@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "infestusfrontier:dormant_bow",
+    "infestusfrontier:living_bow",
+    "infestusfrontier:dormant_crossbow",
+    "infestusfrontier:living_crossbow",
+    "infestusfrontier:dormant_shield",
+    "infestusfrontier:living_shield"
+  ]
+}

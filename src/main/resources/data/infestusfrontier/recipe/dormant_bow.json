@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " #s",
+    "# s",
+    " #s"
+  ],
+  "key": {
+    "#": {
+      "item": "infestusfrontier:bone_plate"
+    },
+    "s": {
+      "item": "minecraft:string"
+    }
+  },
+  "result": {
+    "id": "infestusfrontier:dormant_bow",
+    "count": 1
+  }
+}

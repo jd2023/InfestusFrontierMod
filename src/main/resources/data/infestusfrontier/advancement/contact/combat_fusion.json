@@ -1,0 +1,69 @@
+{
+  "parent": "infestusfrontier:contact/awakening",
+  "display": {
+    "icon": {
+      "id": "infestusfrontier:living_shield"
+    },
+    "title": {
+      "translate": "advancement.infestusfrontier.contact.combat_fusion.title"
+    },
+    "description": {
+      "translate": "advancement.infestusfrontier.contact.combat_fusion.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "iron_bow": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_bow"
+      }
+    },
+    "auric_bow": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_bow"
+      }
+    },
+    "iron_crossbow": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_crossbow"
+      }
+    },
+    "auric_crossbow": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_crossbow"
+      }
+    },
+    "iron_shield": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/iron_shield"
+      }
+    },
+    "auric_shield": {
+      "trigger": "infestusfrontier:organ_batch_completed",
+      "conditions": {
+        "organ": "infestusfrontier:mutation_chamber",
+        "recipe": "infestusfrontier:fusion/auric_shield"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "iron_bow",
+      "auric_bow",
+      "iron_crossbow",
+      "auric_crossbow",
+      "iron_shield",
+      "auric_shield"
+    ]
+  ]
+}

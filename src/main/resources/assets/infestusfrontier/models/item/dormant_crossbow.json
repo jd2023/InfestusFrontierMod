@@ -1,0 +1,42 @@
+{
+  "parent": "minecraft:item/crossbow",
+  "textures": {
+    "layer0": "infestusfrontier:item/dormant_crossbow"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "pulling": 1,
+        "pull": 0
+      },
+      "model": "infestusfrontier:item/dormant_crossbow_1"
+    },
+    {
+      "predicate": {
+        "pulling": 1,
+        "pull": 0.65
+      },
+      "model": "infestusfrontier:item/dormant_crossbow_2"
+    },
+    {
+      "predicate": {
+        "pulling": 1,
+        "pull": 0.9
+      },
+      "model": "infestusfrontier:item/dormant_crossbow_3"
+    },
+    {
+      "predicate": {
+        "charged": 1
+      },
+      "model": "infestusfrontier:item/dormant_crossbow_arrow"
+    },
+    {
+      "predicate": {
+        "charged": 1,
+        "firework": 1
+      },
+      "model": "infestusfrontier:item/dormant_crossbow_firework"
+    }
+  ]
+}

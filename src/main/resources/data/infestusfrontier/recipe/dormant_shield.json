@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "#m#",
+    "###",
+    " # "
+  ],
+  "key": {
+    "#": {
+      "item": "infestusfrontier:bone_plate"
+    },
+    "m": {
+      "item": "infestusfrontier:membrane_sheet"
+    }
+  },
+  "result": {
+    "id": "infestusfrontier:dormant_shield",
+    "count": 1
+  }
+}

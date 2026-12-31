@@ -1,0 +1,132 @@
+{
+  "category": "infestusfrontier:contact",
+  "name": "entry.infestusfrontier.contact.living_arms.name",
+  "description": "entry.infestusfrontier.contact.living_arms.description",
+  "icon": "infestusfrontier:living_bow",
+  "x": 6,
+  "y": 0,
+  "parents": [
+    {
+      "entry": "infestusfrontier:contact/awakening_cradle"
+    }
+  ],
+  "condition": {
+    "type": "modonomicon:or",
+    "children": [
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:contact/biomass_bladder"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/dormant_bow"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/living_bow"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/dormant_crossbow"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/living_crossbow"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/dormant_shield"
+      },
+      {
+        "type": "modonomicon:advancement",
+        "advancement_id": "infestusfrontier:acquired/living_shield"
+      }
+    ]
+  },
+  "pages": [
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_arms.wake_title",
+      "text": "entry.infestusfrontier.contact.living_arms.wake"
+    },
+    {
+      "type": "modonomicon:crafting_recipe",
+      "recipe_id_1": "infestusfrontier:dormant_bow"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:awakening/bow",
+      "title1": "item.infestusfrontier.living_bow"
+    },
+    {
+      "type": "modonomicon:crafting_recipe",
+      "recipe_id_1": "infestusfrontier:dormant_crossbow"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:awakening/crossbow",
+      "title1": "item.infestusfrontier.living_crossbow"
+    },
+    {
+      "type": "modonomicon:crafting_recipe",
+      "recipe_id_1": "infestusfrontier:dormant_shield"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:awakening/shield",
+      "title1": "item.infestusfrontier.living_shield"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_arms.train_title",
+      "text": "entry.infestusfrontier.contact.living_arms.train"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_arms.fuel_title",
+      "text": "entry.infestusfrontier.contact.living_arms.fuel"
+    },
+    {
+      "type": "modonomicon:crafting_recipe",
+      "recipe_id_1": "infestusfrontier:mutation_chamber"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_arms.flight_title",
+      "text": "entry.infestusfrontier.contact.living_arms.flight"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "entry.infestusfrontier.contact.living_arms.guard_title",
+      "text": "entry.infestusfrontier.contact.living_arms.guard"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_bow",
+      "title1": "entry.infestusfrontier.contact.living_arms.iron_bow",
+      "recipe_id_2": "infestusfrontier:fusion/auric_bow",
+      "title2": "entry.infestusfrontier.contact.living_arms.auric_bow"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_crossbow",
+      "title1": "entry.infestusfrontier.contact.living_arms.iron_crossbow",
+      "recipe_id_2": "infestusfrontier:fusion/auric_crossbow",
+      "title2": "entry.infestusfrontier.contact.living_arms.auric_crossbow"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:fusion/iron_shield",
+      "title1": "entry.infestusfrontier.contact.living_arms.iron_shield",
+      "recipe_id_2": "infestusfrontier:fusion/auric_shield",
+      "title2": "entry.infestusfrontier.contact.living_arms.auric_shield"
+    },
+    {
+      "type": "infestusfrontier:organ_batch",
+      "recipe_id_1": "infestusfrontier:activating/ferrocyte_paste",
+      "title1": "item.infestusfrontier.ferrocyte_paste",
+      "recipe_id_2": "infestusfrontier:activating/auric_myelin",
+      "title2": "item.infestusfrontier.auric_myelin"
+    }
+  ]
+}

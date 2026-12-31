@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "infestusfrontier:item/dormant_bow_1"
+  }
+}
