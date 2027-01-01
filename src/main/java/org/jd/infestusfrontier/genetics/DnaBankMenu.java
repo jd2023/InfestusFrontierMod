@@ -1,6 +1,5 @@
 package org.jd.infestusfrontier.genetics;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.IntSupplier;
@@ -145,23 +144,14 @@ public final class DnaBankMenu extends OrganMenu {
         reads[CONSTRUCT_STOP] = () -> bank.production() instanceof Outcome.Refused<?> refused
                 ? Genetics.CONSTRUCT_STOPS.indexOf(refused.refusal()) + 1
                 : 0;
-        reads[CONSTRUCT_ITEM] = () -> matched(bank)
+        reads[CONSTRUCT_ITEM] = () -> bank.matchedMaterials()
                 .map(match ->
                         BuiltInRegistries.ITEM.getId(match.recipe().result().getItem()) + 1)
                 .orElse(0);
-        reads[CONSTRUCT_BIOMASS] = () ->
-                matched(bank).map(match -> match.recipe().biomass().units()).orElse(0);
+        reads[CONSTRUCT_BIOMASS] = () -> bank.matchedMaterials()
+                .map(match -> match.recipe().biomass().units())
+                .orElse(0);
         return reads;
-    }
-
-    /** The recipe the bank's materials answer, whether or not it can be made now. */
-    private static Optional<GeneticConstructRecipe.Match> matched(DnaBankBlockEntity bank) {
-        Level level = bank.getLevel();
-        if (level == null) return Optional.empty();
-        List<ItemStack> slots = new ArrayList<>(Genetics.MATERIAL_SLOTS);
-        for (int slot = 0; slot < Genetics.MATERIAL_SLOTS; slot++)
-            slots.add(bank.materials().getStackInSlot(slot));
-        return GeneticConstructRecipe.matching(level, slots);
     }
 
     private static Optional<Genome> genome(DnaBankBlockEntity bank, int index) {

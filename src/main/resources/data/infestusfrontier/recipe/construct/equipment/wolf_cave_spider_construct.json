@@ -1,0 +1,26 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:wolf",
+    "minecraft:cave_spider"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:spider_eye",
+      "count": 2
+    },
+    {
+      "item": "infestusfrontier:wolf_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 2
+    }
+  ],
+  "biomass": 800,
+  "result": {
+    "id": "infestusfrontier:wolf_cave_spider_construct",
+    "count": 1
+  }
+}

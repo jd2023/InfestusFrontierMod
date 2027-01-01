@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:bat",
+    "minecraft:squid",
+    "minecraft:bee"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:honeycomb",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:bat_squid_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:bat_squid_bee_construct",
+    "count": 1
+  }
+}

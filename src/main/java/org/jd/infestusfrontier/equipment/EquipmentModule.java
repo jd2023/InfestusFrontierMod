@@ -4,8 +4,10 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -46,6 +48,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.crafting.IngredientType;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -57,9 +60,12 @@ import org.jd.infestusfrontier.InfestusFrontier;
 import org.jd.infestusfrontier.core.equipment.ArmorFrame;
 import org.jd.infestusfrontier.core.equipment.ArmorLearning;
 import org.jd.infestusfrontier.core.equipment.CombatGear;
+import org.jd.infestusfrontier.core.equipment.Evolution;
+import org.jd.infestusfrontier.core.equipment.Lineage;
 import org.jd.infestusfrontier.core.equipment.LivingTool;
 import org.jd.infestusfrontier.core.equipment.ToolGrowth;
 import org.jd.infestusfrontier.core.foundation.Biomass;
+import org.jd.infestusfrontier.core.foundation.TickQuota;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
 import org.jd.infestusfrontier.foundation.render.LivingArmor;
 import org.jd.infestusfrontier.storage.api.BiomassCapabilities;
@@ -86,6 +92,8 @@ public final class EquipmentModule {
             DeferredRegister.create(Registries.MENU, InfestusFrontier.MOD_ID);
     public static final DeferredHolder<MenuType<?>, MenuType<FuelPapillaMenu>> FUEL_PAPILLA_MENU =
             MENUS.register("fuel_papilla", () -> IMenuTypeExtension.create(FuelPapillaMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<EvolutionMenu>> EVOLUTION_MENU =
+            MENUS.register("evolution", () -> IMenuTypeExtension.create(EvolutionMenu::new));
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, InfestusFrontier.MOD_ID);
     /** True on a player while their Contractile tool breaks the blocks round a mined one, so those do not spread. */
@@ -95,9 +103,42 @@ public final class EquipmentModule {
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, InfestusFrontier.MOD_ID);
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> MEAL =
+            COMPONENTS.registerComponentType(
+                    "tendril_meal",
+                    b -> b.persistent(Codec.intRange(0, 1000)).networkSynchronized(ByteBufCodecs.VAR_INT));
+    private static final Codec<Lineage> LINEAGE = RecordCodecBuilder.create(i -> i.group(
+                    Codec.STRING.fieldOf("node").forGetter(Lineage::node),
+                    Codec.intRange(0, Lineage.MAX_WORK).fieldOf("work").forGetter(Lineage::work),
+                    Codec.intRange(0, 63).fieldOf("grafts").forGetter(Lineage::grafts),
+                    Codec.BOOL.fieldOf("enabled").forGetter(Lineage::enabled),
+                    Codec.intRange(0, Lineage.LAST_CHANCE - 1)
+                            .fieldOf("failures")
+                            .forGetter(Lineage::failures),
+                    Codec.intRange(0, Lineage.CHARGE_LIMIT).fieldOf("charge").forGetter(Lineage::charge))
+            .apply(i, Lineage::new));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Lineage>> EVOLUTION =
+            COMPONENTS.registerComponentType(
+                    "evolution", b -> b.persistent(LINEAGE).networkSynchronized(ByteBufCodecs.fromCodec(LINEAGE)));
+    public static final Map<String, DeferredItem<Item>> CONSTRUCTS = Arrays.stream(Evolution.values())
+            .map(e -> e.construct)
+            .distinct()
+            .collect(Collectors.toUnmodifiableMap(id -> id, id -> ITEMS.registerSimpleItem(id)));
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<Metabolism>> FEEDING = ATTACHMENTS.register(
+            "feeding", () -> AttachmentType.builder(Metabolism::new).build());
     /** Durability multipliers from ARMOR_EVOLUTION.md "Frame statistics": 33/48/45/39 and 88/128/120/104. */
     static final int DORMANT_DURABILITY = 3;
 
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<TickQuota>> LOCAL = ATTACHMENTS.register(
+            "local_specialties",
+            () -> AttachmentType.builder(() -> new TickQuota(128)).build());
+    static final DeferredHolder<AttachmentType<?>, AttachmentType<TickQuota>> GLOBAL = ATTACHMENTS.register(
+            "global_specialties",
+            () -> AttachmentType.builder(() -> new TickQuota(256)).build());
+    private static final DeferredRegister<IngredientType<?>> INGREDIENTS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.INGREDIENT_TYPES, InfestusFrontier.MOD_ID);
+    static final DeferredHolder<IngredientType<?>, IngredientType<AnatomyIngredient>> ANATOMY =
+            INGREDIENTS.register("anatomy", () -> new IngredientType<>(AnatomyIngredient.CODEC));
     private static final Codec<ArmorFrame> FRAME_CODEC =
             Codec.stringResolver(frame -> frame.name().toLowerCase(java.util.Locale.ROOT), name -> switch (name) {
                 case "living" -> ArmorFrame.LIVING;
@@ -277,6 +318,8 @@ public final class EquipmentModule {
     public static final List<DeferredItem<? extends Item>> LIVING_TOOLS =
             List.of(LIVING_PICK, LIVING_HATCHET, LIVING_SPADE, LIVING_HOE, LIVING_FANG);
 
+    static final ResourceLocation HUD_ID = ResourceLocation.fromNamespaceAndPath(InfestusFrontier.MOD_ID, "equipment");
+
     private EquipmentModule() {}
 
     private static ArmorMaterial material(String layer, int hood, int thorax, int legwraps, int treads) {
@@ -344,10 +387,17 @@ public final class EquipmentModule {
     }
 
     public static void register(IEventBus modBus) {
+        NeoForge.EVENT_BUS.addListener(EvolutionMenu::open);
+        EquipmentEvents.register();
+        Battle.register();
+        ArmorEffects.register();
+        NeoForge.EVENT_BUS.addListener((org.jd.infestusfrontier.processing.api.InspectEquipmentEvent event) ->
+                EvolutionMenu.inspect(event.player, event.chamber));
         ArmorPractice.register();
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LivingShieldItem::blocked);
         MATERIALS.register(modBus);
         COMPONENTS.register(modBus);
+        INGREDIENTS.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
@@ -356,6 +406,27 @@ public final class EquipmentModule {
         if (FMLEnvironment.dist == Dist.CLIENT) {
             modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) ->
                     event.enqueueWork(() -> {
+                        for (Item item : List.of(
+                                LIVING_PICK.get(),
+                                LIVING_HATCHET.get(),
+                                LIVING_SPADE.get(),
+                                LIVING_HOE.get(),
+                                LIVING_FANG.get(),
+                                LIVING_BOW.get(),
+                                LIVING_CROSSBOW.get(),
+                                LIVING_SHIELD.get(),
+                                AWAKENED_HOOD.get(),
+                                AWAKENED_THORAX.get(),
+                                AWAKENED_LEGWRAPS.get(),
+                                AWAKENED_TREADS.get())) {
+                            net.minecraft.client.renderer.item.ItemProperties.register(
+                                    item,
+                                    ResourceLocation.fromNamespaceAndPath(InfestusFrontier.MOD_ID, "specialization"),
+                                    (stack, level, entity, seed) -> Traits.state(stack)
+                                            .current()
+                                            .map(n -> (float) (n.host.tree().indexOf(n) + 1))
+                                            .orElse(0f));
+                        }
                         for (Item item : List.of(DORMANT_BOW.get(), LIVING_BOW.get()))
                             useProperties(Items.BOW, item, "pull", "pulling");
                         for (Item item : List.of(DORMANT_CROSSBOW.get(), LIVING_CROSSBOW.get()))
@@ -372,6 +443,9 @@ public final class EquipmentModule {
                     }));
             modBus.addListener((RegisterMenuScreensEvent event) ->
                     event.register(FUEL_PAPILLA_MENU.get(), FuelPapillaScreen::new));
+            modBus.addListener(
+                    (RegisterMenuScreensEvent event) -> event.register(EVOLUTION_MENU.get(), EvolutionScreen::new));
+            modBus.addListener(EquipmentHudScreen::register);
             LivingArmor armor = new LivingArmor(modBus);
             armor.register(
                     ResourceLocation.fromNamespaceAndPath(InfestusFrontier.MOD_ID, "dormant"),

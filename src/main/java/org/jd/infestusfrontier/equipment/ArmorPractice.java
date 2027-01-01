@@ -34,8 +34,6 @@ import org.jd.infestusfrontier.equipment.api.Reserves;
 final class ArmorPractice {
     private static final List<EquipmentSlot> PIECES =
             List.of(EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.LEGS, EquipmentSlot.FEET);
-    private static final int MEND_TICKS = 200;
-    private static final Biomass MEND_COST = Biomass.of(2);
     private static final int TRAVEL_TICKS_PER_BU = 200;
     private static final int MAX_TRAVEL_CM = 100;
     private static final int SPRINT_CM = 15000;
@@ -80,6 +78,7 @@ final class ArmorPractice {
         Player player = event.getEntity();
         if (!(player instanceof ServerPlayer) || player instanceof FakePlayer) return;
         boolean eligible = EquipmentModule.survival(player);
+        if (eligible) player.getData(EquipmentModule.FEEDING).tick((ServerPlayer) player);
         double speed = 0;
         for (EquipmentSlot slot : PIECES) {
             ItemStack stack = player.getItemBySlot(slot);
@@ -99,30 +98,6 @@ final class ArmorPractice {
         else
             movement.addOrUpdateTransientModifier(
                     new AttributeModifier(STRIDE, speed, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-    }
-
-    /** Prefer the host. Only a complete suit may cover a shortfall, from real reserves in slot order. */
-    private static boolean payForHealing(Player player, ItemStack host) {
-        if (Reserves.spend(host, MEND_COST)) return true;
-        Biomass available = Biomass.ZERO;
-        for (EquipmentSlot slot : PIECES) {
-            ItemStack piece = player.getItemBySlot(slot);
-            if (!functional(piece, slot)) return false;
-            var reserve = Reserves.of(piece);
-            if (reserve.isEmpty()) return false;
-            available = available.plus(reserve.get().stored().min(MEND_COST));
-        }
-        if (!available.atLeast(MEND_COST)) return false;
-        Biomass remaining = MEND_COST;
-        for (EquipmentSlot slot : PIECES) {
-            ItemStack piece = player.getItemBySlot(slot);
-            Biomass debit = Reserves.of(piece).orElseThrow().stored().min(remaining);
-            if (debit.isZero()) continue;
-            Reserves.spend(piece, debit);
-            remaining = remaining.minus(debit);
-            if (remaining.isZero()) break;
-        }
-        return true;
     }
 
     private enum Injury {
@@ -257,10 +232,8 @@ final class ArmorPractice {
 
         void tick(Player player) {
             ticks++;
-            if (ticks % MEND_TICKS == 0 && healing(stack) && stack.isDamaged() && payForHealing(player, stack)) {
-                stack.setDamageValue(stack.getDamageValue() - 1);
-            }
             if (ticks < WINDOW) return;
+            Traits.train(stack, (int) Math.min(POINT, first + second));
             ArmorLearning before = learning(stack);
             ArmorLearning after = before.settle(frame(stack), (int) first, (int) second);
             if (!after.equals(before)) stack.set(EquipmentModule.LEARNING.get(), after);

@@ -753,6 +753,7 @@ public final class GeneticConstructTests {
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
     public static void constructRecipesAreDataAndTheGuideTeachesThem(GameTestHelper h) {
         List<ResourceLocation> recipes = GeneticConstructRecipe.all(h.getLevel()).stream()
+                .filter(holder -> !holder.id().getPath().startsWith("construct/equipment/"))
                 .map(holder -> holder.id())
                 .toList();
         h.assertValueEqual(
@@ -760,6 +761,7 @@ public final class GeneticConstructTests {
                 List.of(id("construct/rift"), id("construct/stairs"), id("construct/wider_section")),
                 "three construct recipes");
         var mining = GeneticConstructRecipe.all(h.getLevel()).stream()
+                .filter(holder -> !holder.id().getPath().startsWith("construct/equipment/"))
                 .filter(holder -> !holder.id().equals(id("construct/rift")))
                 .toList();
         Set<Item> overworld = Set.of(

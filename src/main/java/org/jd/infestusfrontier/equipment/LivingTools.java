@@ -13,7 +13,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -38,9 +37,6 @@ import org.jd.infestusfrontier.equipment.api.Reserves;
  * hits.
  */
 final class LivingTools {
-    /** A carried tool mends on the ticks that are a multiple of this. */
-    static final int MEND_TICKS = 20;
-
     private LivingTools() {}
 
     static ToolGrowth growth(ItemStack stack) {
@@ -52,6 +48,7 @@ final class LivingTools {
                 || !(user instanceof Player player)
                 || !EquipmentModule.survival(player)
                 || player.getData(EquipmentModule.SPREADING)) return;
+        Traits.train(stack, 1);
         ToolGrowth current = growth(stack);
         if (current.work() < ToolGrowth.REQUIRED) stack.set(EquipmentModule.TOOL_GROWTH.get(), current.practice());
     }
@@ -65,10 +62,14 @@ final class LivingTools {
 
     static AbstractArrow arrow(AbstractArrow arrow, ItemStack weapon) {
         arrow.setBaseDamage(CombatGear.damage(growth(weapon).path(), arrow.getBaseDamage()));
+        Battle.tune(weapon, arrow);
         return arrow;
     }
 
     static InteractionResult transform(UseOnContext context, Function<UseOnContext, InteractionResult> action) {
+        if (Traits.down(context.getItemInHand())) return InteractionResult.FAIL;
+        var specialty = Fieldwork.use(context);
+        if (specialty != InteractionResult.PASS) return specialty;
         if (context.getLevel().isClientSide) return action.apply(context);
         BlockState before = context.getLevel().getBlockState(context.getClickedPos());
         InteractionResult result = action.apply(context);
@@ -78,6 +79,7 @@ final class LivingTools {
     }
 
     static void describe(ItemStack stack, List<Component> tooltip) {
+        Traits.describe(stack, tooltip);
         ToolGrowth progress = growth(stack);
         String key = "item.infestusfrontier.living_tool.";
         if (progress.path() == ToolGrowth.Path.LIVING) {
@@ -100,20 +102,6 @@ final class LivingTools {
         if (mutation != null) tooltip.add(Component.translatable(mutation.translationKey()));
     }
 
-    /** Once a second, a worn tool in a player's inventory mends up to {@link LivingTool#MEND_PER_SECOND} points. */
-    static void mend(ItemStack stack, Level level, Entity carrier) {
-        if (level.isClientSide
-                || !(carrier instanceof Player)
-                || level.getGameTime() % MEND_TICKS != 0
-                || !stack.isDamaged()) return;
-        Optional<BiomassTank> reserve = Reserves.of(stack);
-        if (reserve.isEmpty()) return;
-        int points =
-                LivingTool.mend(stack.getDamageValue(), reserve.get().stored().units());
-        if (points == 0 || !spend(stack, Biomass.of(points))) return;
-        stack.setDamageValue(stack.getDamageValue() - points);
-    }
-
     /**
      * A Contractile tool, having mined {@code pos}, breaks the blocks of the 3x3 face round it that it is the tool
      * for, as its player would break them one by one (drops, wear, events and protections included), while its
@@ -122,11 +110,18 @@ final class LivingTools {
     static void mined(ItemStack stack, Level level, BlockPos pos, BlockState mined, LivingEntity miner) {
         if (level.isClientSide
                 || stack.isEmpty()
-                || !stack.isCorrectToolForDrops(mined)
+                || (!stack.isCorrectToolForDrops(mined)
+                        && !(Traits.has(stack, org.jd.infestusfrontier.core.equipment.Evolution.FORESTER)
+                                && mined.is(net.minecraft.tags.BlockTags.LEAVES)))
                 || stack.getDestroySpeed(mined) <= 1.0F
                 || !(miner instanceof ServerPlayer player)
                 || player.getData(EquipmentModule.SPREADING)) return;
         if (mined.getDestroySpeed(level, pos) > 0) practice(stack, player);
+        if (Traits.down(stack) || !Traits.state(stack).enabled()) return;
+        if (Traits.active(stack).isPresent()) {
+            if (EquipmentModule.survival(player)) Fieldwork.mine(player, stack, pos, mined, facing(player, pos));
+            return;
+        }
         if (stack.get(EquipmentModule.TOOL_MUTATION.get()) != ToolMutation.CONTRACTILE) return;
         Optional<BiomassTank> reserve = Reserves.of(stack);
         if (reserve.isEmpty()) return;
@@ -135,8 +130,8 @@ final class LivingTools {
         player.setData(EquipmentModule.SPREADING, true);
         try {
             for (BlockPos next : around(pos, facing(player, pos))) {
-                if (left == 0 || stack.isEmpty() || player.getMainHandItem() != stack) return;
-                if (!level.isLoaded(next)) continue;
+                if (left == 0 || Traits.down(stack) || stack.isEmpty() || player.getMainHandItem() != stack) return;
+                if (!EquipmentEvents.safe(player, next)) continue;
                 BlockState state = level.getBlockState(next);
                 if (state.isAir()
                         || state.getDestroySpeed(level, next) < 0

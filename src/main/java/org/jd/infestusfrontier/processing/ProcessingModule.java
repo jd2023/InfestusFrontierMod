@@ -49,6 +49,12 @@ import org.slf4j.Logger;
 
 /** Owner of reserved batch execution. Ships the Digestive Sac, the batch organs, the Shaping Palm, the treatments and the two recipe types. */
 public final class ProcessingModule {
+    public static boolean idleChamber(net.minecraft.world.level.block.entity.BlockEntity entity) {
+        return entity instanceof BatchOrganBlockEntity organ
+                && organ.kind() == CHAMBER
+                && organ.state() == BatchOrganMenu.IDLE;
+    }
+
     static final Logger LOGGER = LogUtils.getLogger();
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(InfestusFrontier.MOD_ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(InfestusFrontier.MOD_ID);

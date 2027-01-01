@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:iron_golem",
+    "minecraft:cow",
+    "minecraft:horse"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:wheat",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:iron_golem_cow_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:iron_golem_cow_horse_construct",
+    "count": 1
+  }
+}

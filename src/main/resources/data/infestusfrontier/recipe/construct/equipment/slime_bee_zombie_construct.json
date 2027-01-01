@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:slime",
+    "minecraft:bee",
+    "minecraft:zombie"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:rotten_flesh",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:slime_bee_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:slime_bee_zombie_construct",
+    "count": 1
+  }
+}

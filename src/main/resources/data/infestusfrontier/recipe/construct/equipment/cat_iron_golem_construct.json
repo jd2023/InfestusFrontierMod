@@ -1,0 +1,26 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:cat",
+    "minecraft:iron_golem"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 2
+    },
+    {
+      "item": "infestusfrontier:cat_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 2
+    }
+  ],
+  "biomass": 800,
+  "result": {
+    "id": "infestusfrontier:cat_iron_golem_construct",
+    "count": 1
+  }
+}

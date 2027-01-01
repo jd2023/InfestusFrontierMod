@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:skeleton",
+    "minecraft:wolf",
+    "minecraft:iron_golem"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:skeleton_wolf_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:skeleton_wolf_iron_golem_construct",
+    "count": 1
+  }
+}

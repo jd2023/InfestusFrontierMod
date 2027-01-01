@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:cat",
+    "minecraft:wolf",
+    "minecraft:rabbit"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:rabbit_hide",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:cat_wolf_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:cat_wolf_rabbit_construct",
+    "count": 1
+  }
+}

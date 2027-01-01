@@ -3,36 +3,9 @@
   "organ": "mutation_chamber",
   "ingredients": [
     {
-      "type": "neoforge:compound",
-      "children": [
-        {
-          "type": "neoforge:components",
-          "items": "infestusfrontier:awakened_hood",
-          "components": {
-            "infestusfrontier:armor_frame": "living",
-            "minecraft:damage": 87
-          },
-          "strict": false
-        },
-        {
-          "type": "neoforge:components",
-          "items": "infestusfrontier:awakened_hood",
-          "components": {
-            "infestusfrontier:armor_frame": "iron",
-            "minecraft:damage": 175
-          },
-          "strict": false
-        },
-        {
-          "type": "neoforge:components",
-          "items": "infestusfrontier:awakened_hood",
-          "components": {
-            "infestusfrontier:armor_frame": "auric",
-            "minecraft:damage": 131
-          },
-          "strict": false
-        }
-      ]
+      "type": "infestusfrontier:anatomy",
+      "host": "infestusfrontier:awakened_hood",
+      "restore": true
     },
     {
       "item": "infestusfrontier:membrane_sheet"
@@ -55,6 +28,8 @@
     "minecraft:enchantments",
     "minecraft:repair_cost",
     "minecraft:lore",
+    "infestusfrontier:evolution",
+    "infestusfrontier:tendril_meal",
     "infestusfrontier:biomass_reserve",
     "infestusfrontier:armor_learning",
     "infestusfrontier:armor_frame",

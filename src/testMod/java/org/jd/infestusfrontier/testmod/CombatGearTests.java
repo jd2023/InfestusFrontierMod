@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jd.infestusfrontier.core.equipment.CombatGear;
+import org.jd.infestusfrontier.core.equipment.Lineage;
 import org.jd.infestusfrontier.core.equipment.ToolGrowth;
 import org.jd.infestusfrontier.core.foundation.Biomass;
 import org.jd.infestusfrontier.ecology.EcologyModule;
@@ -58,6 +59,54 @@ public final class CombatGearTests {
 
     private static int work(ItemStack stack) {
         return stack.get(EquipmentModule.TOOL_GROWTH.get()).work();
+    }
+
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
+    public static void extraProjectilesSpendActualOffhandArrowsAndFuel(GameTestHelper h) {
+        var p = fighter(h);
+        for (boolean bow : List.of(true, false)) {
+            var weapon = recipe(h, bow ? "fusion/iron_bow" : "fusion/iron_crossbow")
+                    .result()
+                    .copy();
+            var line = new Lineage(bow ? "burst_bow" : "fan_volley", 0, 0, true, 0, 0);
+            weapon.set(EquipmentModule.EVOLUTION.get(), line);
+            p.setItemInHand(InteractionHand.MAIN_HAND, weapon);
+            p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW, 2));
+            Reserves.fill(weapon, Biomass.of(4));
+            if (!bow) weapon.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(new ItemStack(Items.ARROW)));
+            weapon.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
+            if (bow) {
+                weapon.releaseUsing(h.getLevel(), p, weapon.getUseDuration(p) - BowItem.MAX_DRAW_DURATION);
+                p.stopUsingItem();
+            }
+            var shots = h.getEntities(EntityType.ARROW, AT, 3).stream()
+                    .filter(a -> a.getOwner() == p && a.isAlive())
+                    .toList();
+            h.assertValueEqual(shots.size(), bow ? 2 : 3, "limited by actual arrows");
+            h.assertTrue(p.getOffhandItem().isEmpty(), "two arrows consumed");
+            h.assertValueEqual(Reserves.of(weapon).orElseThrow().stored(), Biomass.of(bow ? 2 : 0), "paid extras");
+            shots.forEach(arrow -> arrow.discard());
+        }
+        h.succeed();
+    }
+
+    @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
+    public static void timelyRiposteSpendsFuelToHitTheAttacker(GameTestHelper h) {
+        var p = fighter(h);
+        for (int i = 0; i < SPAWN_PROTECTION_TICKS; i++) p.tick();
+        var shield = recipe(h, "fusion/iron_shield").result().copy();
+        shield.set(EquipmentModule.EVOLUTION.get(), new Lineage("riposte_guard", 0, 0, true, 0, 0));
+        Reserves.fill(shield, Biomass.of(2));
+        p.setItemInHand(InteractionHand.OFF_HAND, shield);
+        var foe = h.spawn(EntityType.HUSK, AT.south(2));
+        foe.setNoAi(true);
+        shield.use(h.getLevel(), p, InteractionHand.OFF_HAND);
+        for (int i = 0; i < ShieldItem.EFFECTIVE_BLOCK_DELAY; i++) p.doTick();
+        p.setYHeadRot(0);
+        p.hurt(p.damageSources().mobAttack(foe), 4);
+        h.assertTrue(foe.getHealth() < foe.getMaxHealth(), "counter damage");
+        h.assertTrue(Reserves.of(shield).orElseThrow().stored().isZero(), "paid counter");
+        h.succeed();
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
@@ -262,6 +311,7 @@ public final class CombatGearTests {
         var shield = new ItemStack(EquipmentModule.LIVING_SHIELD.get());
         shield.set(EquipmentModule.TOOL_GROWTH.get(), READY);
         Reserves.fill(shield, Biomass.of(19));
+        crossbow.set(EquipmentModule.EVOLUTION.get(), new Lineage("impaler", 0, 2, false, 0, 0));
         chest.setItem(0, crossbow.copy());
         chest.setItem(1, shield.copy());
         site.level().save(null, true, false);

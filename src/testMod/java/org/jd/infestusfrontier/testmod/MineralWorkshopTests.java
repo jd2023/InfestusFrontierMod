@@ -49,6 +49,8 @@ import org.jd.infestusfrontier.core.mineral.Parcel;
 import org.jd.infestusfrontier.core.organ.OrganHistory;
 import org.jd.infestusfrontier.core.processing.Batch;
 import org.jd.infestusfrontier.core.storage.BiomassTank;
+import org.jd.infestusfrontier.ecology.EcologyModule;
+import org.jd.infestusfrontier.equipment.EquipmentModule;
 import org.jd.infestusfrontier.logistics.LogisticsModule;
 import org.jd.infestusfrontier.logistics.MouthMode;
 import org.jd.infestusfrontier.mineral.MineralModule;
@@ -255,6 +257,7 @@ public final class MineralWorkshopTests {
         int washes = 0;
         int settles = 0;
         int dustSmelts = 0;
+        int fusionMedia = 0;
         int discards = 0;
         int tailingsWashes = 0;
         for (RecipeHolder<?> holder : h.getLevel().getRecipeManager().getRecipes()) {
@@ -298,11 +301,35 @@ public final class MineralWorkshopTests {
             }
             for (Item dust : dusts) {
                 if (ingredients.stream().noneMatch(i -> i.test(new ItemStack(dust)))) continue;
+                if (recipe instanceof OrganBatchRecipe medium && medium.organ().equals("activation_cyst")) {
+                    boolean iron = dust == MineralModule.IRON_DUST.get();
+                    h.assertTrue(iron || dust == MineralModule.GOLD_DUST.get(), "only frame metals");
+                    var metal = iron ? Metal.IRON : Metal.GOLD;
+                    var output = iron ? EquipmentModule.FERROCYTE_PASTE : EquipmentModule.AURIC_MYELIN;
+                    h.assertValueEqual(
+                            holder.id(),
+                            TestAdvancements.id(iron ? "activating/ferrocyte_paste" : "activating/auric_myelin"),
+                            "known medium");
+                    h.assertValueEqual(medium.ingredients().size(), 3, "dust, washed Tailings and culture");
+                    h.assertTrue(
+                            medium.uses(MineralModule.tailings(new Parcel(metal, 3)))
+                                    && medium.uses(new ItemStack(EcologyModule.SPORE_CULTURE.get())),
+                            "matching washed parcel and culture");
+                    h.assertFalse(
+                            medium.uses(MineralModule.tailings(Parcel.ground(metal))),
+                            "fresh Tailings cannot substitute");
+                    h.assertTrue(
+                            medium.byproducts().isEmpty()
+                                    && ItemStack.matches(medium.result(), new ItemStack(output.get(), 2)),
+                            "only two doses of the matching medium");
+                    fusionMedia++;
+                    continue;
+                }
                 h.assertTrue(
                         recipe instanceof OrganBatchRecipe batch
                                 && batch.organ().equals("bio_furnace")
                                 && holder.id().toString().startsWith(FURNACE_DUST_RECIPE),
-                        holder.id() + " uses dust outside the furnace");
+                        holder.id() + " uses dust outside the furnace or mineral fusion");
                 dustSmelts++;
             }
             if (ingredients.stream().anyMatch(i -> i.test(tailings))) {
@@ -320,6 +347,7 @@ public final class MineralWorkshopTests {
         h.assertValueEqual(washes, 6, "three washes, each with a dust and a Tailings result");
         h.assertValueEqual(settles, 1, "one settle makes Rock Residue from dirty water");
         h.assertValueEqual(tailingsWashes, 1, "of the three washes only the iron one takes a fresh iron Tailings");
+        h.assertValueEqual(fusionMedia, 2, "one medium for each frame");
         h.assertValueEqual(dustSmelts, 3 * 1, "one dust smelt per metal, counted once per dust it takes");
         h.assertValueEqual(discards, 1, "one craft takes Tailings");
         h.succeed();

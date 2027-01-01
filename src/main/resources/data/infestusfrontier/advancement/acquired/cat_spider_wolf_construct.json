@@ -1,0 +1,14 @@
+{
+  "criteria": {
+    "acquired": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "infestusfrontier:cat_spider_wolf_construct"
+          }
+        ]
+      }
+    }
+  }
+}

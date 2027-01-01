@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:spider",
+    "minecraft:slime",
+    "minecraft:squid"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:ink_sac",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:spider_slime_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:spider_slime_squid_construct",
+    "count": 1
+  }
+}

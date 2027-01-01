@@ -1,0 +1,26 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:spider",
+    "minecraft:chicken"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:feather",
+      "count": 2
+    },
+    {
+      "item": "infestusfrontier:spider_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 2
+    }
+  ],
+  "biomass": 800,
+  "result": {
+    "id": "infestusfrontier:spider_chicken_construct",
+    "count": 1
+  }
+}

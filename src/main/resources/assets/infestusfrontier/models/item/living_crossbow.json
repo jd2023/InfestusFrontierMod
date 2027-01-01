@@ -6,6 +6,132 @@
   "overrides": [
     {
       "predicate": {
+        "infestusfrontier:specialization": 1
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_1"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 2
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_2"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 3
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_3"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 4
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_4"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 5
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_5"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 6
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_6"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 7
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_7"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 8
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_8"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 9
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_9"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 10
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_10"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 11
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_11"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 12
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_12"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 13
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_13"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 14
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_14"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 15
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_15"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 16
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_16"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 17
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_17"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 18
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_18"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 19
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_19"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 20
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_20"
+    },
+    {
+      "predicate": {
+        "infestusfrontier:specialization": 21
+      },
+      "model": "infestusfrontier:item/lineage/living_crossbow_21"
+    },
+    {
+      "predicate": {
         "pulling": 1,
         "pull": 0
       },

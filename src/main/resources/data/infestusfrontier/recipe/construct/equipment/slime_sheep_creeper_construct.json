@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:slime",
+    "minecraft:sheep",
+    "minecraft:creeper"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:gunpowder",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:slime_sheep_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:slime_sheep_creeper_construct",
+    "count": 1
+  }
+}

@@ -67,7 +67,29 @@
     "item replace block 9 -60 13 container.11 with infestusfrontier:biomass_bucket",
     "item replace block 9 -60 13 container.12 with infestusfrontier:biomass_bucket",
     "advancement grant @s through infestusfrontier:contact/biomass_bladder",
-    "gamemode survival"
+    "gamemode survival",
+    "setblock 14 -60 13 chest[facing=north]",
+    "setblock 14 -60 11 oak_sign[rotation=8]{is_waxed:1b,front_text:{messages:['\"Living trees\"','\"Crouch-use gear\"','\"on the Chamber\"','\"in Survival\"']}}",
+    "item replace block 14 -60 13 container.0 with infestusfrontier:living_pick[infestusfrontier:tool_growth=\"iron\"]",
+    "item replace block 14 -60 13 container.1 with infestusfrontier:turtle_construct",
+    "item replace block 14 -60 13 container.2 with infestusfrontier:turtle_spider_construct",
+    "item replace block 14 -60 13 container.3 with infestusfrontier:turtle_spider_iron_golem_construct",
+    "item replace block 14 -60 13 container.4 with infestusfrontier:fusion_binder 12",
+    "item replace block 14 -60 13 container.5 with infestusfrontier:biomass_bucket",
+    "item replace block 14 -60 13 container.6 with infestusfrontier:biomass_bucket",
+    "item replace block 14 -60 13 container.7 with infestusfrontier:biomass_bucket",
+    "item replace block 14 -60 13 container.8 with infestusfrontier:living_pick[infestusfrontier:tool_growth=\"iron\",infestusfrontier:evolution={node:\"gallery_cutter\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.9 with infestusfrontier:living_hatchet[infestusfrontier:tool_growth=\"iron\",infestusfrontier:evolution={node:\"fruit_gatherer\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.10 with infestusfrontier:living_spade[infestusfrontier:tool_growth=\"iron\",infestusfrontier:evolution={node:\"road_roller\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.11 with infestusfrontier:living_hoe[infestusfrontier:tool_growth=\"iron\",infestusfrontier:evolution={node:\"row_reaper\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.12 with infestusfrontier:living_fang[infestusfrontier:tool_growth=\"iron\",infestusfrontier:evolution={node:\"crescent_cleaver\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.13 with infestusfrontier:living_bow[infestusfrontier:tool_growth=\"iron\",infestusfrontier:evolution={node:\"paralytic_arrow\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.14 with infestusfrontier:living_crossbow[infestusfrontier:tool_growth=\"iron\",infestusfrontier:evolution={node:\"impaler\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.15 with infestusfrontier:living_shield[infestusfrontier:tool_growth=\"iron\",infestusfrontier:evolution={node:\"riposte_guard\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.16 with infestusfrontier:awakened_hood[infestusfrontier:armor_frame=\"iron\",infestusfrontier:evolution={node:\"organ_inspector\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.17 with infestusfrontier:awakened_thorax[infestusfrontier:armor_frame=\"iron\",infestusfrontier:evolution={node:\"fortress_plates\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.18 with infestusfrontier:awakened_legwraps[infestusfrontier:armor_frame=\"iron\",infestusfrontier:evolution={node:\"hauling_tendons\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]",
+    "item replace block 14 -60 13 container.19 with infestusfrontier:awakened_treads[infestusfrontier:armor_frame=\"iron\",infestusfrontier:evolution={node:\"river_fins\",work:0,grafts:0,enabled:1b,failures:0,charge:0},infestusfrontier:biomass_reserve={stored:40,reserved:0,capacity:40}]"
   ],
   "views": [
     {
@@ -77,6 +99,21 @@
       "z": 6.5,
       "yaw": 0,
       "pitch": 22
+    },
+    {
+      "name": "specialists",
+      "holding": "infestusfrontier:living_pick",
+      "x": 14.5,
+      "y": -60,
+      "z": 12,
+      "yaw": 0,
+      "pitch": 20,
+      "gui": true,
+      "use": [
+        14,
+        -60,
+        13
+      ]
     },
     {
       "name": "armor_chamber",
@@ -92,6 +129,22 @@
         -60,
         13
       ]
+    },
+    {
+      "name": "evolution",
+      "holding": "infestusfrontier:living_pick",
+      "x": 6.5,
+      "y": -60,
+      "z": 12,
+      "yaw": 0,
+      "pitch": 20,
+      "gui": true,
+      "use": [
+        6,
+        -60,
+        13
+      ],
+      "menuButton": 1
     },
     {
       "name": "armor_guide",

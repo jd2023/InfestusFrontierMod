@@ -104,6 +104,10 @@ public final class DiscoveryModule {
                         output.accept(MiningModule.STRUCTURE_GROWER_ITEM.get());
                         output.accept(GeneticsModule.SAMPLING_NEEDLE.get());
                         output.accept(GeneticsModule.PIG_DNA_SAMPLE.get());
+                        GeneticsModule.SAMPLES.forEach(sample -> output.accept(sample.get()));
+                        EquipmentModule.CONSTRUCTS.entrySet().stream()
+                                .sorted(java.util.Map.Entry.comparingByKey())
+                                .forEach(c -> output.accept(c.getValue().get()));
                         output.accept(GeneticsModule.ENDERMAN_DNA_SAMPLE.get());
                         output.accept(GeneticsModule.DNA_BANK_ITEM.get());
                         output.accept(MiningModule.STAIRS_CONSTRUCT.get());

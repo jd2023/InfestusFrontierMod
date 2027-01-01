@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:cod",
+    "minecraft:sheep",
+    "minecraft:bee"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:honeycomb",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:cod_sheep_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:cod_sheep_bee_construct",
+    "count": 1
+  }
+}

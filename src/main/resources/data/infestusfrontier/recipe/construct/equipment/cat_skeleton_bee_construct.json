@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:cat",
+    "minecraft:skeleton",
+    "minecraft:bee"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:honeycomb",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:cat_skeleton_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:cat_skeleton_bee_construct",
+    "count": 1
+  }
+}

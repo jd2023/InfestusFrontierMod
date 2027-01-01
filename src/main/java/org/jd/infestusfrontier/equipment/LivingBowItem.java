@@ -4,7 +4,6 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.BowItem;
@@ -20,6 +19,11 @@ final class LivingBowItem extends BowItem {
 
     // Two-tool grid repair creates a fresh stack and would erase its history.
     @Override
+    public int getMaxDamage(ItemStack stack) {
+        return Traits.capacity(stack, super.getMaxDamage(stack));
+    }
+
+    @Override
     public boolean isRepairable(ItemStack stack) {
         return false;
     }
@@ -31,9 +35,9 @@ final class LivingBowItem extends BowItem {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        super.inventoryTick(stack, level, entity, slot, selected);
-        LivingTools.mend(stack, level, entity);
+    public <T extends net.minecraft.world.entity.LivingEntity> int damageItem(
+            ItemStack stack, int amount, T entity, java.util.function.Consumer<net.minecraft.world.item.Item> broken) {
+        return Math.min(amount, Math.max(0, stack.getMaxDamage() - 1 - stack.getDamageValue()));
     }
 
     @Override
@@ -53,11 +57,31 @@ final class LivingBowItem extends BowItem {
                 shooter,
                 hand,
                 weapon,
-                ammo,
-                CombatGear.velocity(path, velocity),
-                CombatGear.spread(path, inaccuracy),
+                Battle.volley(weapon, shooter, ammo),
+                Battle.velocity(weapon, shooter, CombatGear.velocity(path, velocity), critical),
+                Battle.spread(weapon, CombatGear.spread(path, inaccuracy)),
                 critical,
                 target);
+    }
+
+    @Override
+    protected net.minecraft.world.entity.projectile.Projectile createProjectile(
+            Level level, LivingEntity shooter, ItemStack weapon, ItemStack ammo, boolean crit) {
+        return super.createProjectile(
+                level, shooter, Battle.projectileWeapon(level, shooter, weapon, ammo), ammo, crit);
+    }
+
+    @Override
+    protected void shootProjectile(
+            LivingEntity shooter,
+            net.minecraft.world.entity.projectile.Projectile projectile,
+            int index,
+            float velocity,
+            float inaccuracy,
+            float angle,
+            LivingEntity target) {
+        super.shootProjectile(
+                shooter, projectile, index, velocity, inaccuracy, Battle.angle(projectile, index, angle), target);
     }
 
     @Override

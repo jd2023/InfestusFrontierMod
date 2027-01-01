@@ -1,0 +1,26 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:spider",
+    "minecraft:turtle"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:seagrass",
+      "count": 2
+    },
+    {
+      "item": "infestusfrontier:spider_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 2
+    }
+  ],
+  "biomass": 800,
+  "result": {
+    "id": "infestusfrontier:spider_turtle_construct",
+    "count": 1
+  }
+}

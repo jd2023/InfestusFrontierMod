@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:chicken",
+    "minecraft:spider",
+    "minecraft:zombie"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:rotten_flesh",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:chicken_spider_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:chicken_spider_zombie_construct",
+    "count": 1
+  }
+}

@@ -22,7 +22,8 @@ public final class WorkshopActionEvent extends Event {
         /** The player applied Stairs to a Tunnel Root head, which became a Descending Rootstock. */
         STAIRS_INSTALLED("stairs_installed"),
         /** The player applied Wider Section to a Rootstock. */
-        WIDER_SECTION_INSTALLED("wider_section_installed");
+        WIDER_SECTION_INSTALLED("wider_section_installed"),
+        SPECIALIZED("specialized");
 
         private final String id;
 

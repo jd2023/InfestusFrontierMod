@@ -348,7 +348,7 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
     Outcome<GeneticConstructRecipe.Match> production() {
         if (saved.unreadable()) return Outcome.refused(Persistence.CORRUPT);
         if (level == null || !Organs.hasFoundation(level, worldPosition)) return Outcome.refused(Genetics.UNROOTED);
-        Optional<GeneticConstructRecipe.Match> match = GeneticConstructRecipe.matching(level, materialStacks());
+        Optional<GeneticConstructRecipe.Match> match = matchedMaterials();
         if (match.isEmpty()) return Outcome.refused(Genetics.NO_CONSTRUCT);
         GeneticConstructRecipe recipe = match.get().recipe();
         if (research.lacking(recipe.species()).isPresent()) return Outcome.refused(Genetics.GENOME_INCOMPLETE);
@@ -384,6 +384,22 @@ final class DnaBankBlockEntity extends BlockEntity implements BiomassHandler, St
         if (level != null)
             level.playSound(null, worldPosition, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 0.8F, 0.9F);
         NeoForge.EVENT_BUS.post(new WorkshopActionEvent(player, WorkshopActionEvent.Action.CONSTRUCT_PRODUCED));
+    }
+
+    private Optional<GeneticConstructRecipe.Match> match = Optional.empty();
+    private List<ItemStack> checked = List.of();
+    private Optional<net.minecraft.world.item.crafting.RecipeManager> manager = Optional.empty();
+    /** All three synced fields and the confirmation see the same recipe until inputs or data change. */
+    Optional<GeneticConstructRecipe.Match> matchedMaterials() {
+        if (level == null) return Optional.empty();
+        var slots = materialStacks();
+        var recipes = level.getRecipeManager();
+        if (manager.orElse(null) != recipes || !ItemStack.listMatches(checked, slots)) {
+            manager = Optional.of(recipes);
+            checked = slots.stream().map(ItemStack::copy).toList();
+            match = GeneticConstructRecipe.matching(level, slots);
+        }
+        return match;
     }
 
     private List<ItemStack> materialStacks() {

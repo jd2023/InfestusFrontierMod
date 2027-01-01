@@ -49,9 +49,13 @@ final class AwakenedPieceItem extends ArmorItem {
 
     @Override
     public int getMaxDamage(ItemStack stack) {
-        return type.getDurability(frame(stack).durability);
+        return Traits.capacity(stack, type.getDurability(frame(stack).durability));
     }
 
+    @Override
+    public boolean canWalkOnPowderedSnow(ItemStack stack, LivingEntity wearer) {
+        return Traits.has(stack, org.jd.infestusfrontier.core.equipment.Evolution.SNOW_PADS);
+    }
     // The final durability unit holds the collapsed lineage until repaired.
     static boolean collapsed(ItemStack stack) {
         return stack.getDamageValue() >= stack.getMaxDamage() - 1;
@@ -77,7 +81,10 @@ final class AwakenedPieceItem extends ArmorItem {
         return ItemAttributeModifiers.builder()
                 .add(
                         Attributes.ARMOR,
-                        new AttributeModifier(id, frame.protection(piece), AttributeModifier.Operation.ADD_VALUE),
+                        new AttributeModifier(
+                                id,
+                                Math.max(0, frame.protection(piece) - ArmorEffects.penalty(stack)),
+                                AttributeModifier.Operation.ADD_VALUE),
                         slot)
                 .add(
                         Attributes.ARMOR_TOUGHNESS,
@@ -88,12 +95,22 @@ final class AwakenedPieceItem extends ArmorItem {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        Traits.describe(stack, tooltip);
         ArmorFrame frame = frame(stack);
         ArmorLearning learned = learning(stack);
         tooltip.add(Component.translatable(KEY + frame.name().toLowerCase(Locale.ROOT)));
         if (collapsed(stack)) tooltip.add(Component.translatable(KEY + "collapsed"));
         tooltip.add(Component.translatable(
-                KEY + "capacity", points(learned.total()), frame.capacity, healing(stack) ? 1 : 0, frame.slots));
+                KEY + "capacity",
+                points(learned.total()),
+                frame.capacity,
+                (healing(stack) ? 1 : 0)
+                        + Integer.bitCount(Traits.state(stack).grafts())
+                        + Traits.state(stack)
+                                .current()
+                                .map(n -> n.stage() == 3 ? 4 : n.stage())
+                                .orElse(0),
+                frame.slots));
         String path = KEY + piece.name().toLowerCase(Locale.ROOT);
         describe(tooltip, path + ".first", learned.first());
         describe(tooltip, path + ".second", learned.second());

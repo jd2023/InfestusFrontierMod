@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:bee",
+    "minecraft:skeleton",
+    "minecraft:horse"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:wheat",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:bee_skeleton_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:bee_skeleton_horse_construct",
+    "count": 1
+  }
+}

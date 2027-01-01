@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:pig",
+    "minecraft:bee",
+    "minecraft:chicken"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:feather",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:pig_bee_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:pig_bee_chicken_construct",
+    "count": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "criteria": {
+    "acquired": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "infestusfrontier:pig_squid_turtle_construct"
+          }
+        ]
+      }
+    }
+  }
+}

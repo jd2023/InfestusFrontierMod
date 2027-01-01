@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:skeleton",
+    "minecraft:chicken",
+    "minecraft:cat"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:salmon",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:skeleton_chicken_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:skeleton_chicken_cat_construct",
+    "count": 1
+  }
+}

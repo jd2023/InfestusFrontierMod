@@ -4,12 +4,10 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import org.jd.infestusfrontier.core.equipment.CombatGear;
 import org.jd.infestusfrontier.core.equipment.ToolGrowth;
@@ -23,6 +21,11 @@ final class LivingShieldItem extends ShieldItem {
 
     // Two-tool grid repair creates a fresh stack and would erase its history.
     @Override
+    public int getMaxDamage(ItemStack stack) {
+        return Traits.capacity(stack, super.getMaxDamage(stack));
+    }
+
+    @Override
     public boolean isRepairable(ItemStack stack) {
         return false;
     }
@@ -34,9 +37,9 @@ final class LivingShieldItem extends ShieldItem {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        super.inventoryTick(stack, level, entity, slot, selected);
-        LivingTools.mend(stack, level, entity);
+    public <T extends net.minecraft.world.entity.LivingEntity> int damageItem(
+            ItemStack stack, int amount, T entity, java.util.function.Consumer<net.minecraft.world.item.Item> broken) {
+        return Math.min(amount, Math.max(0, stack.getMaxDamage() - 1 - stack.getDamageValue()));
     }
 
     @Override
@@ -52,7 +55,12 @@ final class LivingShieldItem extends ShieldItem {
                 || !EquipmentModule.survival(player)) return;
         var shield = player.getUseItem();
         if (!shield.is(EquipmentModule.LIVING_SHIELD.get())) return;
+        if (Traits.down(shield)) {
+            event.setBlocked(false);
+            return;
+        }
         LivingTools.practice(shield, player);
+        Battle.block((net.minecraft.server.level.ServerPlayer) player, shield, event);
         if (LivingTools.growth(shield).path() != ToolGrowth.Path.AURIC || player.hasEffect(MobEffects.MOVEMENT_SPEED))
             return;
         var cost = Biomass.of(CombatGear.STEP_COST);

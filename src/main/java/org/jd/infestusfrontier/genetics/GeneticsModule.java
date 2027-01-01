@@ -85,6 +85,29 @@ public final class GeneticsModule {
     public static final DeferredItem<Item> ENDERMAN_DNA_SAMPLE =
             ITEMS.registerSimpleItem("enderman_dna_sample", new Item.Properties().stacksTo(Genetics.MAX_SAMPLES));
 
+    public static final java.util.List<DeferredItem<Item>> SAMPLES = java.util.List.of(
+                    "bat",
+                    "bee",
+                    "cat",
+                    "cave_spider",
+                    "chicken",
+                    "cod",
+                    "cow",
+                    "creeper",
+                    "horse",
+                    "iron_golem",
+                    "rabbit",
+                    "sheep",
+                    "skeleton",
+                    "slime",
+                    "spider",
+                    "squid",
+                    "turtle",
+                    "wolf",
+                    "zombie")
+            .stream()
+            .map(s -> ITEMS.registerSimpleItem(s + "_dna_sample", new Item.Properties().stacksTo(Genetics.MAX_SAMPLES)))
+            .toList();
     /** An organ that extracts DNA samples and keeps the genomes they research. Crafted from a bud. */
     public static final DeferredBlock<DnaBankBlock> DNA_BANK = BLOCKS.registerBlock(
             "dna_bank",

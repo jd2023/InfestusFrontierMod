@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:cat",
+    "minecraft:bat",
+    "minecraft:sheep"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:white_wool",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:cat_bat_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:cat_bat_sheep_construct",
+    "count": 1
+  }
+}

@@ -36,6 +36,11 @@ final class ActivationCystScreen extends OrganScreen<BatchOrganMenu> {
         Bounds out = menu.outputWell();
         add(new Well(out.x(), Sheet.ROW2_LABEL_Y, out.y(), menu.getSlot(menu.outputSlot()), OUT));
         add(new Vein(out.right() + Sheet.GAP, Sheet.ROW2_LABEL_Y, menu::percent));
+        if (menu.chamber())
+            button(Sheet.FIRST_PART_X, TROUGH_Y, Component.translatable("evolution.infestusfrontier.title"), b -> {
+                if (minecraft != null && minecraft.gameMode != null)
+                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, BatchOrganMenu.INSPECT);
+            });
         if (menu.waterCapacity() > 0)
             add(new Trough(
                     Sheet.FIRST_PART_X,

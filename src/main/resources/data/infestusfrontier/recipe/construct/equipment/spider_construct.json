@@ -1,0 +1,25 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:spider"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:string",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:membrane_sheet",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 1
+    }
+  ],
+  "biomass": 400,
+  "result": {
+    "id": "infestusfrontier:spider_construct",
+    "count": 1
+  }
+}

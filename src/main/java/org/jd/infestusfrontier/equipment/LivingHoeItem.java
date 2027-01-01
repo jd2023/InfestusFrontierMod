@@ -4,7 +4,6 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.ItemStack;
@@ -21,6 +20,11 @@ final class LivingHoeItem extends HoeItem {
 
     // Two-tool grid repair creates a fresh stack and would erase its history.
     @Override
+    public int getMaxDamage(ItemStack stack) {
+        return Traits.capacity(stack, super.getMaxDamage(stack));
+    }
+
+    @Override
     public boolean isRepairable(ItemStack stack) {
         return false;
     }
@@ -32,9 +36,9 @@ final class LivingHoeItem extends HoeItem {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        super.inventoryTick(stack, level, entity, slot, selected);
-        LivingTools.mend(stack, level, entity);
+    public <T extends net.minecraft.world.entity.LivingEntity> int damageItem(
+            ItemStack stack, int amount, T entity, java.util.function.Consumer<net.minecraft.world.item.Item> broken) {
+        return Math.min(amount, Math.max(0, stack.getMaxDamage() - 1 - stack.getDamageValue()));
     }
 
     @Override

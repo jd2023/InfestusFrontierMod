@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:bat",
+    "minecraft:wolf",
+    "minecraft:squid"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:ink_sac",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:bat_wolf_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:bat_wolf_squid_construct",
+    "count": 1
+  }
+}

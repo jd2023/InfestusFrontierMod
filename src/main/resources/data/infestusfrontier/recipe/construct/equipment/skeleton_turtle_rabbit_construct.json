@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:skeleton",
+    "minecraft:turtle",
+    "minecraft:rabbit"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:rabbit_hide",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:skeleton_turtle_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:skeleton_turtle_rabbit_construct",
+    "count": 1
+  }
+}

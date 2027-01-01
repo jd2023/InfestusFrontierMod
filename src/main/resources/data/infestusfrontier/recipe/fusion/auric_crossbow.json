@@ -45,6 +45,8 @@
     "minecraft:repair_cost",
     "minecraft:lore",
     "minecraft:charged_projectiles",
+    "infestusfrontier:evolution",
+    "infestusfrontier:tendril_meal",
     "infestusfrontier:biomass_reserve"
   ],
   "keeps_wear": true

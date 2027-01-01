@@ -1,0 +1,11 @@
+{
+  "type": "infestusfrontier:dna_sample",
+  "species": "minecraft:creeper",
+  "sample": {
+    "id": "infestusfrontier:creeper_dna_sample",
+    "count": 1
+  },
+  "points": 10,
+  "biomass": 100,
+  "ticks": 100
+}

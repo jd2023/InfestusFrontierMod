@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:turtle",
+    "minecraft:creeper",
+    "minecraft:slime"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:slime_ball",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:turtle_creeper_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:turtle_creeper_slime_construct",
+    "count": 1
+  }
+}

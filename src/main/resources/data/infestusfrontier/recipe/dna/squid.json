@@ -1,0 +1,11 @@
+{
+  "type": "infestusfrontier:dna_sample",
+  "species": "minecraft:squid",
+  "sample": {
+    "id": "infestusfrontier:squid_dna_sample",
+    "count": 1
+  },
+  "points": 10,
+  "biomass": 100,
+  "ticks": 100
+}

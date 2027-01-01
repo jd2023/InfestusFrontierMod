@@ -64,8 +64,7 @@ public final class OrganTests {
         surgeon.setOnGround(true);
         List<Block> organs = new ArrayList<>();
         BuiltInRegistries.BLOCK.getTagOrEmpty(Organs.ORGANS).forEach(holder -> organs.add(holder.value()));
-        h.assertValueEqual(
-                organs.size(), 39, "thirty-nine organs, including the nest, three power cores and two Rift cores");
+        h.assertValueEqual(organs.size(), 40, "forty organs including the Mutation Chamber");
         for (String id : List.of(
                 "digestive_sac",
                 "biomass_bladder",
@@ -75,6 +74,7 @@ public final class OrganTests {
                 "bone_loom",
                 "awakening_cradle",
                 "bio_furnace",
+                "mutation_chamber",
                 "activation_cyst",
                 "compost_gland",
                 "mineral_gizzard",

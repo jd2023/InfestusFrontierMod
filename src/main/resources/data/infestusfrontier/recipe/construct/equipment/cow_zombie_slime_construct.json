@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:cow",
+    "minecraft:zombie",
+    "minecraft:slime"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:slime_ball",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:cow_zombie_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:cow_zombie_slime_construct",
+    "count": 1
+  }
+}

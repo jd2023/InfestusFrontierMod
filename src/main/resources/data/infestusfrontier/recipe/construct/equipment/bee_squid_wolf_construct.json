@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:bee",
+    "minecraft:squid",
+    "minecraft:wolf"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:beef",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:bee_squid_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:bee_squid_wolf_construct",
+    "count": 1
+  }
+}

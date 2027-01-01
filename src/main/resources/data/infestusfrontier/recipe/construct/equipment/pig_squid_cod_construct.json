@@ -1,0 +1,27 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:pig",
+    "minecraft:squid",
+    "minecraft:cod"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:cod",
+      "count": 3
+    },
+    {
+      "item": "infestusfrontier:pig_squid_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 3
+    }
+  ],
+  "biomass": 1200,
+  "result": {
+    "id": "infestusfrontier:pig_squid_cod_construct",
+    "count": 1
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/crossbow",
+  "textures": {
+    "layer0": "infestusfrontier:item/living_crossbow",
+    "layer1": "infestusfrontier:item/lineage_20"
+  }
+}

@@ -27,6 +27,25 @@ import org.jd.infestusfrontier.ui.SlotGrid;
  * changed the ingredients.
  */
 public final class BatchOrganMenu extends OrganMenu {
+    static final int INSPECT = 1;
+
+    boolean chamber() {
+        return kind == ProcessingModule.CHAMBER;
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int button) {
+        if (button != INSPECT
+                || !chamber()
+                || organ.isEmpty()
+                || !stillValid(player)
+                || !(player instanceof net.minecraft.server.level.ServerPlayer server)) return false;
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+                new org.jd.infestusfrontier.processing.api.InspectEquipmentEvent(
+                        server, organ.orElseThrow().getBlockPos()));
+        return true;
+    }
+
     public static final int IDLE = 0;
     public static final int WORKING = 1;
     public static final int PAUSED = 2;

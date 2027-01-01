@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "infestusfrontier:item/living_bow",
+    "layer1": "infestusfrontier:item/lineage_7"
+  }
+}

@@ -204,7 +204,7 @@ public final class DnaBankTests {
 
     /**
      * The needle used on a pig puts one Pig DNA Sample in the inventory, as the pig recipe names it, wears by one and
-     * rests; the pig is not hurt. Used again at once it does nothing. Used on a cow, which no recipe names, or with no
+     * rests; the pig is not hurt. Used again at once it does nothing. Used on a fox, which no recipe names, or with no
      * room in the inventory, it takes nothing and keeps its wear.
      */
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
@@ -212,9 +212,9 @@ public final class DnaBankTests {
         Optional<DnaSampleRecipe> recipe = DnaSampleRecipe.forCreature(h.getLevel(), EntityType.PIG);
         h.assertTrue(recipe.isPresent(), "the pig recipe names the pig");
         h.assertTrue(recipe.get().sample().is(GeneticsModule.PIG_DNA_SAMPLE.get()), "and its sample");
-        h.assertTrue(DnaSampleRecipe.forCreature(h.getLevel(), EntityType.COW).isEmpty(), "no recipe names a cow");
+        h.assertTrue(DnaSampleRecipe.forCreature(h.getLevel(), EntityType.FOX).isEmpty(), "no recipe names a fox");
         Mob pig = h.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(1, 2, 1));
-        Mob cow = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(3, 2, 1));
+        Mob fox = h.spawnWithNoFreeWill(EntityType.FOX, new BlockPos(3, 2, 1));
         ServerPlayer player = player(h);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(GeneticsModule.SAMPLING_NEEDLE.get()));
         ItemStack needle = player.getMainHandItem();
@@ -228,8 +228,8 @@ public final class DnaBankTests {
         h.assertValueEqual(
                 player.getInventory().countItem(GeneticsModule.PIG_DNA_SAMPLE.get()), 1, "resting, it takes nothing");
 
-        sample(player, cow);
-        h.assertValueEqual(player.getInventory().countItem(GeneticsModule.PIG_DNA_SAMPLE.get()), 1, "a cow: none");
+        sample(player, fox);
+        h.assertValueEqual(player.getInventory().countItem(GeneticsModule.PIG_DNA_SAMPLE.get()), 1, "a fox: none");
         h.assertValueEqual(needle.getDamageValue(), 1, "and no wear");
 
         for (int slot = 0; slot < player.getInventory().items.size(); slot++)
@@ -625,8 +625,29 @@ public final class DnaBankTests {
                         .map(recipe -> recipe.value().species().toString())
                         .sorted()
                         .toList(),
-                List.of("minecraft:enderman", "minecraft:pig"),
-                "pig DNA and the Enderman DNA of water freight");
+                List.of(
+                        "minecraft:bat",
+                        "minecraft:bee",
+                        "minecraft:cat",
+                        "minecraft:cave_spider",
+                        "minecraft:chicken",
+                        "minecraft:cod",
+                        "minecraft:cow",
+                        "minecraft:creeper",
+                        "minecraft:enderman",
+                        "minecraft:horse",
+                        "minecraft:iron_golem",
+                        "minecraft:pig",
+                        "minecraft:rabbit",
+                        "minecraft:sheep",
+                        "minecraft:skeleton",
+                        "minecraft:slime",
+                        "minecraft:spider",
+                        "minecraft:squid",
+                        "minecraft:turtle",
+                        "minecraft:wolf",
+                        "minecraft:zombie"),
+                "all research species");
         var advancements = h.getLevel().getServer().getAdvancements();
         for (String path : List.of(
                 "acquired/sampling_needle",

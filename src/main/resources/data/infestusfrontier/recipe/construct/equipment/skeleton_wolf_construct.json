@@ -1,0 +1,26 @@
+{
+  "type": "infestusfrontier:genetic_construct",
+  "genomes": [
+    "minecraft:skeleton",
+    "minecraft:wolf"
+  ],
+  "materials": [
+    {
+      "item": "minecraft:beef",
+      "count": 2
+    },
+    {
+      "item": "infestusfrontier:skeleton_construct",
+      "count": 1
+    },
+    {
+      "item": "infestusfrontier:bone_plate",
+      "count": 2
+    }
+  ],
+  "biomass": 800,
+  "result": {
+    "id": "infestusfrontier:skeleton_wolf_construct",
+    "count": 1
+  }
+}

@@ -3,18 +3,9 @@
   "organ": "awakening_cradle",
   "ingredients": [
     {
-      "type": "neoforge:difference",
-      "base": {
-        "item": "infestusfrontier:living_fang"
-      },
-      "subtracted": {
-        "type": "neoforge:components",
-        "items": "infestusfrontier:living_fang",
-        "components": {
-          "infestusfrontier:tool_mutation": "grasping"
-        },
-        "strict": false
-      }
+      "type": "infestusfrontier:anatomy",
+      "host": "infestusfrontier:living_fang",
+      "restore": false
     },
     {
       "item": "infestusfrontier:contractile_fiber"
@@ -36,6 +27,8 @@
     "minecraft:enchantments",
     "minecraft:repair_cost",
     "minecraft:lore",
+    "infestusfrontier:evolution",
+    "infestusfrontier:tendril_meal",
     "infestusfrontier:biomass_reserve",
     "infestusfrontier:tool_growth",
     "minecraft:max_damage",

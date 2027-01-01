@@ -141,13 +141,18 @@ public final class LivingToolTests {
         ItemStack tool = new ItemStack(EquipmentModule.LIVING_SPADE.get());
         tool.setDamageValue(10);
         fill(tool, 6);
-        Player carrier = TestPlayers.holding(h, GameType.SURVIVAL, Items.AIR, 0);
+        var carrier = TestAdvancements.player(h);
+        carrier.setGameMode(GameType.SURVIVAL);
+        carrier.setInvulnerable(true);
         carrier.setItemInHand(InteractionHand.MAIN_HAND, tool);
         ItemStack idle = new ItemStack(EquipmentModule.LIVING_HOE.get());
         idle.setDamageValue(10);
         carrier.setItemInHand(InteractionHand.OFF_HAND, idle); // dry, so it cannot mend
         for (int tick = 1; tick <= 41; tick++)
-            h.runAfterDelay(tick, () -> carrier.getInventory().tick());
+            h.runAfterDelay(
+                    tick,
+                    () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+                            new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(carrier)));
         h.runAfterDelay(42, () -> {
             ItemStack carried = carrier.getMainHandItem();
             h.assertValueEqual(
@@ -319,17 +324,21 @@ public final class LivingToolTests {
     }
 
     @GameTest(templateNamespace = "infestusfrontier_tests", template = "empty")
-    public static void aContractilePickThatBreaksMidSpreadStopsThere(GameTestHelper h) {
+    public static void aContractilePickThatCollapsesMidSpreadStopsThere(GameTestHelper h) {
         BlockPos centre = new BlockPos(2, 2, 3);
         for (int x = 1; x <= 3; x++) for (int y = 1; y <= 3; y++) h.setBlock(new BlockPos(x, y, 3), Blocks.STONE);
         ItemStack worn = new ItemStack(EquipmentModule.LIVING_PICK.get());
         worn.set(EquipmentModule.TOOL_MUTATION.get(), ToolMutation.CONTRACTILE);
-        worn.setDamageValue(LivingTool.LIVING_USES - 2); // the centre and one neighbour are all it has left
+        worn.setDamageValue(LivingTool.LIVING_USES
+                - 3); // reserve one for collapse, the centre and one neighbour are all it has left
         fill(worn, 40);
         ServerPlayer miner = miner(h, worn, new BlockPos(2, 1, 0), centre);
         miner.gameMode.destroyBlock(h.absolutePos(centre));
-        h.assertValueEqual(stone(h), 7, "the centre and one neighbour broke, then the pick was gone");
-        h.assertTrue(miner.getMainHandItem().isEmpty(), "the hand is empty");
+        h.assertValueEqual(stone(h), 7, "the centre and one neighbour broke, then the pick collapsed");
+        h.assertValueEqual(
+                miner.getMainHandItem().getDamageValue(), LivingTool.LIVING_USES - 1, "collapsed instead of broken");
+        h.assertValueEqual(
+                Reserves.of(miner.getMainHandItem()).orElseThrow().stored(), Biomass.of(38), "only one extra paid");
         h.succeed();
     }
 
